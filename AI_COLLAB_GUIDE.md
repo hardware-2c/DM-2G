@@ -4,10 +4,10 @@
 - **`main` 分支**：僅存放非程式類的注意事項與說明文件（基本不變動），以及最終確認發布的穩定版本。**嚴禁**直接 `push` 或讓 AI Agent 直接修改；任何合併至 `main` 的 PR **必須經過全員（四人）確認**後方可合併。
 - **`develop` 分支**：作為日常開發與功能整合的主分支。隊員完成階段性開發後，發起 PR 合併至此分支；合併前**必須由至少另外兩位隊友（不可為該 PR 推送者本人）審核通過**。
 - **個人功能分支**：每人從最新的 `develop` 開出自己的開發分支進行工作，例如：
-  - `feat/member1-xxx`
-  - `feat/member2-xxx`
-  - `feat/member3-xxx`
-  - `feat/member4-xxx`
+  - `feat/RimuruTempest0417-xxx`
+  - `feat/shimianyizhimiao-xxx`
+  - `feat/daniellei0087-xxx`
+  - `feat/Maires-xxx`
 
 ## 2. 明確分工與模組邊界
 - **劃分責任範圍**：四人事前明確分配各自負責的頁面、功能模組、元件、資料／後端邏輯或文件／測試等範圍，並在團隊內記錄清楚。
