@@ -90,6 +90,8 @@ DM-2G/
 
 **連線**：用 `@neondatabase/serverless`（HTTP driver，Vercel serverless 上用一般 `pg` 容易踩連線池上限）；`DATABASE_URL` 只放 Vercel 環境變數，不進 repo。Migration 以 `psql "$DATABASE_URL" -f db/migrations/000x_*.sql` 依檔名順序手動執行。
 
+**API 網域**：用 Vercel 指派的 `https://<專案名>.vercel.app`（已定案，不另外買網域）。開發階段在開發者工具勾「不校驗合法域名」即可連；上真機用開發版／體驗版時開調試模式繞過域名檢查。若日後要正式對外，才需要已備案的網域並填進微信「伺服器域名」。
+
 ```sql
 -- db/migrations/0001_init.sql（草案，PR 討論後定稿）
 create table users (
@@ -180,7 +182,7 @@ create index sessions_user_idx on sessions(user_id);
 
 - [x] 後端：**不用微信雲開發，走自建 API**（已定案）
 - [x] 資料庫：**Neon Postgres**（已定案）
-- [ ] API 網域：先直接用 Vercel 指派的 `*.vercel.app` 開發，還是買／借一個網域？（正式對外才需要備案）
+- [x] API 網域：**先用 Vercel 指派的 `*.vercel.app`**（已定案）
 - [ ] tabBar 要幾個、分別叫什麼？
 - [ ] 卡片要顯示哪些欄位？使用者可否自行新增卡片？
 - [ ] 是否需要 `admin` 角色？
