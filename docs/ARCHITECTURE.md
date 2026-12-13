@@ -23,7 +23,7 @@
 | UI | **自建 `components/`**，不引入 UI 庫 | 4~6 個卡片類元件自己寫更快；避免 npm 建置與包體 | Vant Weapp：改別人的樣式比自寫更慢 |
 | 樣式 | 原生 WXSS + `rpx`，設計 token 集中 `app.wxss` | 一人改一處、全站一致 | 各自硬寫色碼 |
 | 狀態 | 不引入套件（頁面 `data` + `utils/store.js`） | 規模小 | MobX / Westore |
-| 後端 | **自建 HTTP API：Vercel Serverless（Node）+ PostgreSQL** | 免綁死微信平台、本機可 `curl` 除錯、日後能搬 | **微信雲開發**：測試號不可用、資料綁在微信側 |
+| 後端 | **自建 HTTP API：Vercel Serverless（Node）+ Neon Postgres** | 免綁死微信平台、本機可 `curl` 除錯、日後能搬 | **微信雲開發**：測試號不可用、資料綁在微信側 |
 | 版控 | GitHub，`main` / `develop` + `feat/<帳號>-xxx` | 已有 `AI_COLLAB_GUIDE.md` §1 | 直接在 `main` 開發：禁止 |
 
 ---
@@ -84,9 +84,11 @@ DM-2G/
 
 ---
 
-## 5. 資料模型（#6，PostgreSQL）
+## 5. 資料模型（#6，Neon Postgres）
 
 命名 snake_case；時間一律 `timestamptz`，不存「本地時區格式字串」。
+
+**連線**：用 `@neondatabase/serverless`（HTTP driver，Vercel serverless 上用一般 `pg` 容易踩連線池上限）；`DATABASE_URL` 只放 Vercel 環境變數，不進 repo。Migration 以 `psql "$DATABASE_URL" -f db/migrations/000x_*.sql` 依檔名順序手動執行。
 
 ```sql
 -- db/migrations/0001_init.sql（草案，PR 討論後定稿）
@@ -177,7 +179,7 @@ create index sessions_user_idx on sessions(user_id);
 ## 10. 待決事項（請在 #7 留言表態）
 
 - [x] 後端：**不用微信雲開發，走自建 API**（已定案）
-- [ ] 資料庫用 Neon 還是 Supabase Postgres？（都是 Postgres，預設 Neon）
+- [x] 資料庫：**Neon Postgres**（已定案）
 - [ ] API 網域：先直接用 Vercel 指派的 `*.vercel.app` 開發，還是買／借一個網域？（正式對外才需要備案）
 - [ ] tabBar 要幾個、分別叫什麼？
 - [ ] 卡片要顯示哪些欄位？使用者可否自行新增卡片？
