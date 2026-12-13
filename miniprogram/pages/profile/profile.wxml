@@ -1,0 +1,28 @@
+<view class="page">
+  <view class="card">
+    <view class="row">
+      <view class="left">
+        <view class="item-title">{{user.nickname || '未登入'}}</view>
+        <view class="item-meta">本週完成 {{stats.done}}／{{stats.total}} 件</view>
+      </view>
+      <view class="num">{{stats.ratePercent}}%</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row">
+      <view class="item-title">已綁定裝置</view>
+      <view class="tag tap" bindtap="onPair">配對</view>
+    </view>
+    <view class="divider"></view>
+    <view wx:if="{{devices.length}}">
+      <view class="item-meta" wx:for="{{devices}}" wx:key="id">{{item.name}} · {{item.place}}</view>
+    </view>
+    <view wx:else class="item-meta">還沒有裝置。配對後，硬件到點會提醒你。</view>
+  </view>
+
+  <view class="footer">
+    <view class="btn btn-ghost tap" bindtap="goChores">管理家務</view>
+    <view class="btn btn-ghost tap logout" bindtap="onLogout">登出</view>
+  </view>
+</view>

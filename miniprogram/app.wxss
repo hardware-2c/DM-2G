@@ -1,0 +1,122 @@
+/* 設計 token —— 唯一來源見 docs/DESIGN.md
+   品牌色未定案：--brand 為佔位，改主色只改這三行 */
+page {
+  --brand: #4A4F55;
+  --brand-dark: #33373C;
+  --brand-weak: #EDEEF0;
+
+  --warn: #E8963C;
+  --danger: #D9534F;
+  --text: #1F2529;
+  --muted: #8A9099;
+  --bg: #F7F6F3;
+  --card: #FFFFFF;
+  --line: #ECEAE5;
+
+  background: var(--bg);
+  color: var(--text);
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.page {
+  padding: 24rpx 32rpx 48rpx;
+}
+
+.title {
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.subtitle {
+  font-size: 24rpx;
+  color: var(--muted);
+  margin-top: 8rpx;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 24rpx;
+  padding: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(31, 37, 41, 0.06);
+}
+
+.card + .card {
+  margin-top: 16rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.item-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.item-meta {
+  font-size: 24rpx;
+  color: var(--muted);
+  margin-top: 4rpx;
+}
+
+.num {
+  font-size: 56rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  display: inline-block;
+  font-size: 24rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--brand-weak);
+  color: var(--brand-dark);
+}
+
+.tag-warn {
+  background: #FDF1E4;
+  color: #B26A1E;
+}
+
+/* 可點元素必須有即時回饋（DESIGN.md §4 硬規範） */
+.tap {
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+
+.tap:active {
+  transform: scale(0.98);
+  opacity: 0.85;
+}
+
+.btn {
+  background: var(--brand);
+  color: #FFFFFF;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  text-align: center;
+}
+
+.btn-ghost {
+  background: var(--card);
+  color: var(--text);
+  border: 1rpx solid var(--line);
+}
+
+.divider {
+  height: 1rpx;
+  background: var(--line);
+  margin: 16rpx 0;
+}
+
+.muted {
+  color: var(--muted);
+}

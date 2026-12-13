@@ -1,0 +1,12 @@
+.list {
+  margin-top: 24rpx;
+}
+
+.left {
+  flex: 1;
+  min-width: 0;
+}
+
+.footer {
+  margin-top: 32rpx;
+}
