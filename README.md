@@ -53,7 +53,7 @@ docs/                 架構、規格、設計規範、本機設定
 | 範圍 | 負責 |
 | --- | --- |
 | 架構、登入、資料庫、API | @RimuruTempest0417 |
-| 介面與美化（含品牌主色定案） | 待認領 |
+| 介面、設計規範、美化 | @shimianyizhimiao |
 | 待認領（見看板） | @daniellei0087 |
 
 任務與進度在 [專案看板](https://github.com/orgs/hardware-2c/projects/1) 追蹤。
