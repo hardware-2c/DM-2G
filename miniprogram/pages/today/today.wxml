@@ -1,0 +1,33 @@
+<view class="page">
+  <view class="title">{{dateText}}</view>
+  <view class="subtitle" wx:if="{{!loading}}">今天還有 {{undone}} 件未做</view>
+
+  <view class="list">
+    <view
+      class="card tap"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onToggle"
+      hover-class="none"
+    >
+      <view class="row">
+        <view class="left">
+          <view class="item-title {{item.done ? 'done' : ''}}">{{item.title}}</view>
+          <view class="item-meta">{{item.place}} · {{item.ruleText}}</view>
+        </view>
+        <view class="check {{item.done ? 'on' : ''}}">{{item.done ? '✓' : ''}}</view>
+      </view>
+    </view>
+  </view>
+
+  <empty
+    wx:if="{{!loading && !items.length}}"
+    text="今天沒有家務"
+    hint="去「家務」新增第一件"
+  />
+
+  <view class="footer">
+    <view class="btn btn-ghost tap" bindtap="goChores">管理家務</view>
+  </view>
+</view>

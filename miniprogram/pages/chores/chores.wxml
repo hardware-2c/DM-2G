@@ -1,0 +1,22 @@
+<view class="page">
+  <view class="title">家務</view>
+  <view class="subtitle">共 {{items.length}} 件</view>
+
+  <view class="list">
+    <view class="card" wx:for="{{items}}" wx:key="id">
+      <view class="row">
+        <view class="left">
+          <view class="item-title">{{item.title}}</view>
+          <view class="item-meta">{{item.place}} · {{item.ruleText}}</view>
+        </view>
+        <view class="tag {{item.active === false ? 'tag-warn' : ''}}">{{item.active === false ? '已停用' : '進行中'}}</view>
+      </view>
+    </view>
+  </view>
+
+  <empty wx:if="{{!loading && !items.length}}" text="還沒有家務" hint="點下面新增第一件" />
+
+  <view class="footer">
+    <view class="btn tap" bindtap="onAdd">新增家務</view>
+  </view>
+</view>

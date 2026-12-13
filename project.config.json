@@ -1,6 +1,7 @@
 {
   "appid": "",
   "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
   "libVersion": "3.18.2",
   "packOptions": {
     "ignore": [],

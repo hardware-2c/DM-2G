@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "家務",
+  "usingComponents": {
+    "empty": "/components/empty/empty"
+  }
+}

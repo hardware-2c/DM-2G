@@ -1,0 +1,23 @@
+.empty {
+  padding: 80rpx 0;
+  text-align: center;
+}
+
+.circle {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid var(--line);
+  margin: 0 auto 24rpx;
+}
+
+.text {
+  font-size: 28rpx;
+  color: var(--text);
+}
+
+.hint {
+  font-size: 24rpx;
+  color: var(--muted);
+  margin-top: 8rpx;
+}

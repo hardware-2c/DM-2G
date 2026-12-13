@@ -1,0 +1,35 @@
+.list {
+  margin-top: 24rpx;
+}
+
+.left {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.check {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid var(--line);
+  color: #FFFFFF;
+  font-size: 26rpx;
+  line-height: 44rpx;
+  text-align: center;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+.check.on {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.footer {
+  margin-top: 32rpx;
+}
