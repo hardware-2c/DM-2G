@@ -31,10 +31,25 @@ create table if not exists devices (
   token_hash  text,
   last_seen_at timestamptz,
   battery     int,
+  state       text,
+  state_at    timestamptz,
   created_at  timestamptz not null default now()
 );
 create index if not exists devices_user_idx on devices(user_id);
 create index if not exists devices_pair_idx on devices(pair_code);
+
+-- 感測證據：每次偵測到的動作/分數，用來支撐「自動確認」與時間軸
+create table if not exists device_evidence (
+  id          bigserial primary key,
+  device_uid  text not null,
+  user_id     bigint references users(id) on delete cascade,
+  chore_id    bigint references chores(id) on delete set null,
+  kind        text not null,               -- tool_off / tool_on / motion / current / manual
+  score       int,                          -- 0-100 置信度
+  detail      jsonb not null default '{}'::jsonb,
+  created_at  timestamptz not null default now()
+);
+create index if not exists device_evidence_idx on device_evidence(user_id, created_at desc);
 
 create table if not exists chores (
   id          bigserial primary key,

@@ -98,6 +98,31 @@ async function checkin(token, choreId) {
     await checkin(token, Number(autoCheck))
   }
 
+  // --demo：走一次完整狀態機（工具離架 → 動作 → 詢問確認 → 打卡 → 完成）
+  if (arg('demo', false)) {
+    const tasks = await call('GET', '/api/device/tasks', null, token)
+    const first = ((tasks.json || {}).tasks || []).find((t) => !t.done)
+    if (!first) {
+      console.log('[robot] 今天沒有未完成的家務，demo 略過')
+    } else {
+      console.log('[robot] 工具離架 → state=session（' + first.title + '）')
+      await call('POST', '/api/device/state', { state: 'session', detail: { chore_id: first.id, tool: '掃把' } }, token)
+      for (const e of [
+        { kind: 'tool_off', score: 40, detail: { tof_mm: 420 } },
+        { kind: 'motion', score: 40, detail: { samples: 312, g_rms: 0.84, seconds: 186 } },
+        { kind: 'tool_on', score: 10, detail: { tof_mm: 55 } }
+      ]) {
+        await call('POST', '/api/device/evidence', Object.assign({ chore_id: first.id }, e), token)
+        console.log('  evidence', e.kind, 'score', e.score)
+      }
+      console.log('[robot] 置信度 90 → 直接確認，state=done')
+      await checkin(token, first.id)
+      await call('POST', '/api/device/state', { state: 'done', detail: { chore_id: first.id } }, token)
+    }
+    await poll(token)
+    return
+  }
+
   if (arg('once', false)) {
     await poll(token)
     return

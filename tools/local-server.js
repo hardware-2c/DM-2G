@@ -16,7 +16,10 @@ const ROUTES = {
   'POST /api/device/pair': require('../api/device/pair'),
   'GET /api/device/tasks': require('../api/device/tasks'),
   'POST /api/device/checkin': require('../api/device/checkin'),
-  'POST /api/device/heartbeat': require('../api/device/heartbeat')
+  'POST /api/device/heartbeat': require('../api/device/heartbeat'),
+  'POST /api/device/state': require('../api/device/state'),
+  'POST /api/device/evidence': require('../api/device/evidence'),
+  'GET /api/device/status': require('../api/device/status')
 }
 
 const port = Number(process.argv[2] || 8787)

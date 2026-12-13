@@ -213,8 +213,52 @@ async function deviceHeartbeat(store, device, body) {
   return { ok: true }
 }
 
+const STATES = ['idle', 'reminding', 'session', 'confirm', 'done', 'skip_today', 'offline']
+
+async function deviceState(store, device, body) {
+  const state = String(body.state || '')
+  if (STATES.indexOf(state) < 0) throw bad('BAD_STATE', '未知狀態：' + state)
+  await store.setDeviceState(device.device_uid, state, body.detail)
+  return { ok: true, state }
+}
+
+async function deviceEvidence(store, device, body) {
+  await store.touchDevice(device.device_uid)
+  const row = await store.addEvidence(device.user_id, device.device_uid, {
+    chore_id: body.chore_id ? Number(body.chore_id) : null,
+    kind: body.kind,
+    score: body.score,
+    detail: body.detail
+  })
+  return { ok: true, evidence: row }
+}
+
+// 小程序用：機器人現在在幹什麼
+async function deviceStatus(store, user) {
+  const devices = await store.listDevices(user.id)
+  const now = Date.now()
+  const data = await today(store, user)
+  const pending = data.items.filter((c) => !c.done).length
+  return {
+    pending,
+    devices: devices.map((d) => {
+      const last = d.last_seen_at ? new Date(d.last_seen_at).getTime() : 0
+      return {
+        uid: d.device_uid,
+        name: d.name,
+        place: d.place,
+        battery: d.battery == null ? null : d.battery,
+        state: d.state || 'unknown',
+        online: last > 0 && now - last < 180000, // 3 分鐘沒心跳就算離線
+        last_seen_seconds: last ? Math.round((now - last) / 1000) : null
+      }
+    })
+  }
+}
+
 module.exports = {
   login, requireUser, requireDevice,
   createChore, updateChore, removeChore, today, complete, stats,
-  createPairCode, pairDevice, deviceTasks, deviceCheckin, deviceHeartbeat, bad
+  createPairCode, pairDevice, deviceTasks, deviceCheckin, deviceHeartbeat,
+  deviceState, deviceEvidence, deviceStatus, bad
 }

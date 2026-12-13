@@ -175,6 +175,44 @@ function fileStore(file) {
       return d
     },
 
+    async setDeviceState(deviceUid, state, detail) {
+      const db = load()
+      const d = db.devices.find((x) => x.device_uid === deviceUid)
+      if (!d) return null
+      d.state = state
+      d.state_at = Date.now()
+      d.state_detail = detail || null
+      d.last_seen_at = Date.now()
+      save(db)
+      return d
+    },
+
+    async addEvidence(userId, deviceUid, e) {
+      const db = load()
+      if (!db.evidence) db.evidence = []
+      const row = {
+        id: db.evidence.length + 1,
+        device_uid: deviceUid,
+        user_id: userId,
+        chore_id: e.chore_id || null,
+        kind: e.kind || 'motion',
+        score: typeof e.score === 'number' ? e.score : null,
+        detail: e.detail || {},
+        created_at: Date.now()
+      }
+      db.evidence.push(row)
+      save(db)
+      return row
+    },
+
+    async listEvidence(userId, limit) {
+      const db = load()
+      return (db.evidence || [])
+        .filter((x) => x.user_id === userId)
+        .slice(-1 * (limit || 20))
+        .reverse()
+    },
+
     async listDevices(userId) {
       const db = load()
       return db.devices.filter((x) => x.user_id === userId)
@@ -309,6 +347,28 @@ function pgStore(url) {
         update devices set last_seen_at = now(), battery = coalesce(${typeof battery === 'number' ? battery : null}, battery)
         where device_uid = ${deviceUid} returning id, device_uid, last_seen_at`
       return rows[0] || null
+    },
+
+    async setDeviceState(deviceUid, state, detail) {
+      const rows = await sql`
+        update devices set state = ${state}, state_at = now(), last_seen_at = now()
+        where device_uid = ${deviceUid} returning id, device_uid, state`
+      if (detail) await sql`update devices set state_detail = ${JSON.stringify(detail)}::jsonb where device_uid = ${deviceUid}`
+      return rows[0] || null
+    },
+
+    async addEvidence(userId, deviceUid, e) {
+      const rows = await sql`
+        insert into device_evidence (device_uid, user_id, chore_id, kind, score, detail)
+        values (${deviceUid}, ${userId}, ${e.chore_id || null}, ${e.kind || 'motion'},
+                ${typeof e.score === 'number' ? e.score : null}, ${JSON.stringify(e.detail || {})}::jsonb)
+        returning id, kind, score, created_at`
+      return rows[0]
+    },
+
+    async listEvidence(userId, limit) {
+      return sql`select id, chore_id, kind, score, detail, created_at from device_evidence
+                 where user_id = ${userId} order by created_at desc limit ${limit || 20}`
     },
 
     async listDevices(userId) {
