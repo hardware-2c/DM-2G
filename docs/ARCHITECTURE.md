@@ -2,7 +2,7 @@
 
 > 對應 Issue：[#7 規劃](../../issues/7)
 > 狀態：**後端選型已定案：不用微信雲開發**；其餘章節待四人確認
-> v0.1 → v0.2：§1.1 由「雲開發 vs 自建」的決策矩陣，改為已定案的自建 API 架構
+> v0.2：後端定案為自建 API（Vercel Serverless + PostgreSQL），不使用微信雲開發
 > 維護者：@RimuruTempest0417（AI 協助草擬，每一節需人工逐條確認）
 > 適用範圍：只講「骨架怎麼搭、誰負責哪塊」。產品功能細節仍在 #7 討論串收斂。
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | #7 | 規劃整體架構、框架 | 全篇 |
 | #4 | 建立基礎框架 | §2 目錄結構、§3 導航、§9 M1 |
-| #6 | 連接後台資料庫 | §1.1 後端架構、§5 資料模型 |
+| #6 | 連接後台資料庫 | §5 資料模型、§2 `api/` 目錄 |
 | #5 | 美化 | §4 介面規範、§9 M3 |
 
 ---
@@ -23,44 +23,8 @@
 | UI | **自建 `components/`**，不引入 UI 庫 | 4~6 個卡片類元件自己寫更快；避免 npm 建置與包體 | Vant Weapp：改別人的樣式比自寫更慢 |
 | 樣式 | 原生 WXSS + `rpx`，設計 token 集中 `app.wxss` | 一人改一處、全站一致 | 各自硬寫色碼 |
 | 狀態 | 不引入套件（頁面 `data` + `utils/store.js`） | 規模小 | MobX / Westore |
-| 後端 | **自建 HTTP API：Vercel Serverless（Node）+ PostgreSQL** | 見 §1.1 | **微信雲開發**：已否決，理由見 §1.1 |
+| 後端 | **自建 HTTP API：Vercel Serverless（Node）+ PostgreSQL** | 免綁死微信平台、本機可 `curl` 除錯、日後能搬 | **微信雲開發**：測試號不可用、資料綁在微信側 |
 | 版控 | GitHub，`main` / `develop` + `feat/<帳號>-xxx` | 已有 `AI_COLLAB_GUIDE.md` §1 | 直接在 `main` 開發：禁止 |
-
-### 1.1 後端架構（**已定案：不用微信雲開發**）
-
-**決策**：不採用微信雲開發（CloudBase），改自建 HTTP API。
-
-**為什麼不用微信雲**
-1. **綁死平台**：資料、雲函數、儲存在微信側，日後想搬走要全部重寫；換 AppID 等於資料歸屬跟著換。
-2. **測試號不可用**：微信官方文件明載「小程序測試號不支援雲開發」，開發環境會被卡。
-3. **除錯差**：雲函數本機跑不起來，變成「改一行 → 上傳 → 等」；自建 API 可以本機 `curl` 打。
-
-**要接受的代價**（團隊要知道，不是隱藏成本）
-- 需要一個 **HTTPS 網域**；正式對外時微信要求請求域名已 **ICP 備案**。校內開發與測試可繞過：開發者工具勾「不校驗合法域名」，真機用開發版／體驗版開調試模式。
-- 資料庫、部署、日誌分散在兩個平台（但都在免費額度內）。
-
-**架構圖**
-
-```text
-微信小程序（原生）
-  │  1. wx.login() → code
-  ├──────────────► Vercel Serverless API ──► 微信 jscode2session（appid + AppSecret）
-  │  2. code                        │            └─ 取得 openid
-  │                                 ├──► PostgreSQL：users / cards / sessions
-  │  3. Authorization: Bearer …     │
-  ├──────────────► /api/cards …     │
-  └──────────────► JSON ◄───────────┘
-```
-
-**技術細節**
-- 執行環境：Vercel Serverless Functions（Node 20）。**API 路徑保持單段**（`/api/cards`、`/api/card?id=`），因為 Vercel 的 catch-all 只匹配一段，`/api/cards/123` 這種二段路由會在平台層 404。
-- 資料庫存取：`@neondatabase/serverless`（HTTP driver）或 `pg` + **參數化 SQL**，不引入 ORM。Migration 放 `db/migrations/000x_*.sql`，依檔名順序手動執行。
-- 身分：`wx.login` → `code` → `POST /api/login` → 後端用 `appid + AppSecret` 呼叫 `jscode2session` 換 `openid` → 後端建 `sessions` 列並回傳 32 bytes 隨機 token → 小程序 `wx.setStorageSync` 保存，之後帶 `Authorization: Bearer <token>`。**用可撤銷的 session token，不用 JWT**：登出／換裝置／踢人只要刪一列。
-- 端點（第一版只要這 6 個）：`POST /api/login`、`GET /api/me`、`GET /api/cards`、`GET /api/card?id=`、`POST /api/cards`、`PATCH /api/card`。
-- 環境變數（**只放 Vercel，不進 repo**）：`WX_APPID`、`WX_SECRET`、`DATABASE_URL`、`SESSION_TTL_HOURS`。
-- 檔案／圖片：第一版不做上傳（卡片先純文字）；要做另開 issue，屆時選 Vercel Blob 或 Supabase Storage。
-
-> 待確認（不影響開工）：資料庫用 **Neon**（預設）還是 **Supabase Postgres**——兩者都是 Postgres，差別只在連線方式與是否附帶 Storage，決定後只改 `db/` 的連線設定。
 
 ---
 
