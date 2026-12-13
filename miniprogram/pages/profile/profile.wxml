@@ -2,10 +2,23 @@
   <view class="card">
     <view class="row">
       <view class="left">
-        <view class="item-title">{{user.nickname || '未登入'}}</view>
-        <view class="item-meta">本週完成 {{stats.done}}／{{stats.total}} 件</view>
+        <view class="item-title">本週完成率</view>
+        <view class="item-meta">已做 {{stats.done}} 件 · 應做 {{stats.expected}} 件</view>
       </view>
       <view class="num">{{stats.ratePercent}}%</view>
+    </view>
+    <view class="bar"><view class="bar-in" style="width: {{stats.ratePercent}}%"></view></view>
+  </view>
+
+  <view class="card">
+    <view class="row">
+      <view class="item-title">連續打卡</view>
+      <view class="item-meta">{{stats.streak}} 天</view>
+    </view>
+    <view class="divider"></view>
+    <view class="row">
+      <view class="item-title">今天未做</view>
+      <view class="item-meta">{{todayUndone}} 件</view>
     </view>
   </view>
 
@@ -23,6 +36,6 @@
 
   <view class="footer">
     <view class="btn btn-ghost tap" bindtap="goChores">管理家務</view>
-    <view class="btn btn-ghost tap logout" bindtap="onLogout">登出</view>
+    <view class="btn btn-ghost tap reset" bindtap="onReset">清空本機資料</view>
   </view>
 </view>

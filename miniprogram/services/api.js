@@ -1,76 +1,156 @@
 // 後端介面層：頁面只能透過這裡拿資料，不准直接寫 wx.request
-// 後端還沒接好之前，用 MOCK 讓介面可以先跑起來（M2 完成後把 USE_MOCK 設 false）
-const { request } = require('../utils/request')
-const { todayStr } = require('../utils/format')
+// 目前是本機版（store.js，資料存在手機 storage，關掉再開還在），
+// 欄位與 API 契約一致：M2 接上 Neon 時把 store 換成 request 即可，頁面不用改。
+const store = require('./store')
+const sch = require('../utils/schedule')
 
-const USE_MOCK = true
+function ready() {
+  store.seed(sch.todayStr())
+}
 
-const MOCK_CHORES = [
-  {
-    id: 1,
-    title: '廚房洗碗',
-    place: '廚房',
-    rule_kind: 'daily',
-    rule_payload: {},
-    next_due: todayStr(),
-    done: false
-  },
-  {
-    id: 2,
-    title: '倒垃圾',
-    place: '廚房',
-    rule_kind: 'weekly',
-    rule_payload: { days: [1, 3, 5] },
-    next_due: todayStr(),
-    done: false
-  },
-  {
-    id: 3,
-    title: '拖地',
-    place: '客廳',
-    rule_kind: 'interval',
-    rule_payload: { days: 3 },
-    next_due: todayStr(),
-    done: true
-  }
-]
-
-function delay(data, ms = 220) {
-  return new Promise((resolve) => setTimeout(() => resolve(JSON.parse(JSON.stringify(data))), ms))
+function decorate(chore, today) {
+  return Object.assign({}, chore, {
+    done: !!chore.done,
+    overdue: sch.overdueDays(chore, today)
+  })
 }
 
 function listToday(date) {
-  if (USE_MOCK) return delay(MOCK_CHORES)
-  return request({ url: '/api/chores?date=' + (date || todayStr()) })
+  ready()
+  const today = date || sch.todayStr()
+  const chores = store.readChores().filter((c) => c.active)
+  const logs = store.readLogs().filter((l) => l.done_on === today)
+  const doneIds = logs.map((l) => l.chore_id)
+
+  const due = chores.filter((c) => c.next_due && c.next_due <= today)
+  const doneToday = chores.filter((c) => doneIds.indexOf(c.id) >= 0)
+  const seen = {}
+  const merged = []
+  due.concat(doneToday).forEach((c) => {
+    if (seen[c.id]) return
+    seen[c.id] = true
+    merged.push(decorate(Object.assign({}, c, { done: doneIds.indexOf(c.id) >= 0 }), today))
+  })
+  return Promise.resolve(merged)
 }
 
 function listAll() {
-  if (USE_MOCK) return delay(MOCK_CHORES)
-  return request({ url: '/api/chores' })
-}
-
-function completeChore(id, via = 'app') {
-  if (USE_MOCK) {
-    const item = MOCK_CHORES.find((c) => c.id === id)
-    if (item) item.done = true
-    return delay({ ok: true })
-  }
-  return request({ url: '/api/chores/' + id + '/complete', method: 'POST', data: { via } })
+  ready()
+  const today = sch.todayStr()
+  return Promise.resolve(store.readChores().map((c) => decorate(Object.assign({}, c, { done: false }), today)))
 }
 
 function createChore(payload) {
-  if (USE_MOCK) return delay({ id: Date.now(), ...payload })
-  return request({ url: '/api/chores', method: 'POST', data: payload })
+  ready()
+  const today = sch.todayStr()
+  const list = store.readChores()
+  const chore = {
+    id: store.nextId(list),
+    title: String(payload.title || '').trim(),
+    place: payload.place || '',
+    rule_kind: payload.rule_kind || 'daily',
+    rule_payload: payload.rule_payload || {},
+    anchor: today,
+    active: true
+  }
+  chore.next_due = sch.firstDue(chore, today)
+  list.push(chore)
+  store.writeChores(list)
+  return Promise.resolve(chore)
 }
 
-function stats(range = 'week') {
-  if (USE_MOCK) return delay({ total: 12, done: 9, rate: 0.75, streak: 4 })
-  return request({ url: '/api/stats?range=' + range })
+function updateChore(id, patch) {
+  ready()
+  const today = sch.todayStr()
+  const list = store.readChores()
+  const i = list.findIndex((c) => c.id === id)
+  if (i < 0) return Promise.reject(new Error('NOT_FOUND'))
+  const merged = Object.assign({}, list[i], patch)
+  if (patch.rule_kind || patch.rule_payload) {
+    merged.next_due = sch.firstDue(merged, today) // 規則改了要重算下一次
+  }
+  list[i] = merged
+  store.writeChores(list)
+  return Promise.resolve(merged)
+}
+
+function removeChore(id) {
+  ready()
+  store.writeChores(
+    store.readChores().map((c) => (c.id === id ? Object.assign({}, c, { active: false }) : c))
+  )
+  return Promise.resolve({ ok: true })
+}
+
+function completeChore(id, via) {
+  ready()
+  const today = sch.todayStr()
+  const list = store.readChores()
+  const i = list.findIndex((c) => c.id === id)
+  if (i < 0) return Promise.reject(new Error('NOT_FOUND'))
+
+  const logs = store.readLogs()
+  const already = logs.some((l) => l.chore_id === id && l.done_on === today)
+  if (!already) {
+    logs.push({
+      id: logs.length + 1,
+      chore_id: id,
+      done_on: today,
+      done_at: Date.now(),
+      via: via || 'app'
+    })
+    store.writeLogs(logs)
+    list[i].next_due = sch.nextDue(list[i], today) // 打卡後推進到期日
+    store.writeChores(list)
+  }
+  return Promise.resolve({ ok: true })
+}
+
+// 本週（週一起算）已做 / 應做
+function stats(range) {
+  ready()
+  const today = sch.todayStr()
+  const dow = sch.isoWeekday(today)
+  const start = sch.addDays(today, -(dow - 1))
+
+  const chores = store.readChores().filter((c) => c.active)
+  const logs = store.readLogs()
+  const done = logs.filter((l) => l.done_on >= start && l.done_on <= today).length
+
+  let expected = 0
+  chores.forEach((c) => {
+    // 只從「家務建立那天」開始算，不然剛裝就顯示一堆沒做的
+    const from = c.anchor && c.anchor > start ? c.anchor : start
+    let d = from
+    while (d <= today) {
+      if (sch.matches(c, d)) expected++
+      d = sch.addDays(d, 1)
+    }
+  })
+
+  let streak = 0
+  let cursor = logs.some((l) => l.done_on === today) ? today : sch.addDays(today, -1)
+  while (logs.some((l) => l.done_on === cursor)) {
+    streak++
+    cursor = sch.addDays(cursor, -1)
+    if (streak > 365) break
+  }
+
+  const total = Math.max(expected, done)
+  return Promise.resolve({
+    start,
+    today,
+    done,
+    expected,
+    total,
+    rate: total ? Math.min(1, done / total) : 0,
+    streak,
+    weekStartLabel: start
+  })
 }
 
 function me() {
-  if (USE_MOCK) return delay({ nickname: '測試使用者', role: 'member' })
-  return request({ url: '/api/me' })
+  return Promise.resolve({ nickname: '本機使用者', role: 'member' })
 }
 
-module.exports = { listToday, listAll, completeChore, createChore, stats, me, USE_MOCK }
+module.exports = { listToday, listAll, createChore, updateChore, removeChore, completeChore, stats, me }

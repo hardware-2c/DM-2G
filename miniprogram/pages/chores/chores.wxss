@@ -7,6 +7,92 @@
   min-width: 0;
 }
 
-.footer {
+.item-title.off {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.btn-mini {
+  font-size: 26rpx;
+  font-weight: 600;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--brand);
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.form {
+  margin-top: 24rpx;
+}
+
+.input {
+  background: var(--bg);
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  font-size: 30rpx;
+  height: auto;
+}
+
+.label {
+  font-size: 24rpx;
+  color: var(--muted);
+  margin: 24rpx 0 12rpx;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.chip {
+  font-size: 26rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0 12rpx 12rpx 0;
+}
+
+.chip.on {
+  background: var(--brand);
+  color: #FFFFFF;
+}
+
+.interval {
+  margin-top: 16rpx;
+  justify-content: flex-start;
+}
+
+.num-input {
+  width: 120rpx;
+  text-align: center;
+  margin: 0 16rpx;
+}
+
+.actions {
   margin-top: 32rpx;
+}
+
+.half {
+  flex: 1;
+}
+
+.half + .half {
+  margin-left: 16rpx;
+}
+
+.ops {
+  justify-content: flex-end;
+  margin-top: 16rpx;
+}
+
+.link {
+  font-size: 26rpx;
+  color: var(--brand);
+  padding: 8rpx 16rpx;
+}
+
+.link.danger {
+  color: var(--danger);
 }

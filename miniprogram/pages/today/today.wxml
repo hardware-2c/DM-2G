@@ -1,6 +1,9 @@
 <view class="page">
   <view class="title">{{dateText}}</view>
-  <view class="subtitle" wx:if="{{!loading}}">今天還有 {{undone}} 件未做</view>
+  <view class="subtitle" wx:if="{{!loading}}">
+    <block wx:if="{{items.length}}">今天還有 {{undone}} 件未做 · 已完成 {{doneCount}} 件</block>
+    <block wx:else>今天沒有到期家務</block>
+  </view>
 
   <view class="list">
     <view
@@ -14,7 +17,10 @@
       <view class="row">
         <view class="left">
           <view class="item-title {{item.done ? 'done' : ''}}">{{item.title}}</view>
-          <view class="item-meta">{{item.place}} · {{item.ruleText}}</view>
+          <view class="item-meta">
+            {{item.place}} · {{item.ruleText}}
+            <text class="overdue" wx:if="{{item.overdue > 0 && !item.done}}">　逾期 {{item.overdue}} 天</text>
+          </view>
         </view>
         <view class="check {{item.done ? 'on' : ''}}">{{item.done ? '✓' : ''}}</view>
       </view>

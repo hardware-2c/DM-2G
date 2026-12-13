@@ -1,5 +1,3 @@
-const auth = require('./services/auth')
-
 App({
   globalData: {
     user: null,
@@ -7,14 +5,8 @@ App({
   },
 
   onLaunch() {
-    const token = wx.getStorageSync('token') || ''
-    this.globalData.token = token
-    if (!token) {
-      // 沒 token 就靜默登入，失敗也讓使用者先看到介面（唯讀模式）
-      auth.login().then((res) => {
-        this.globalData.token = res.token
-        this.globalData.user = res.user
-      }).catch(() => {})
-    }
+    // 目前是本機版：資料存在 storage，不需要登入。
+    // M2 接上 /api/login 後，這裡改成 auth.login() 取得 token（services/auth.js 已備好）。
+    this.globalData.token = wx.getStorageSync('token') || ''
   }
 })

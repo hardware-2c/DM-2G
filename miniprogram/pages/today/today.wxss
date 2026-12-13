@@ -12,6 +12,10 @@
   text-decoration: line-through;
 }
 
+.overdue {
+  color: var(--warn);
+}
+
 .check {
   width: 48rpx;
   height: 48rpx;

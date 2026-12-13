@@ -5,6 +5,7 @@ Page({
   data: {
     items: [],
     undone: 0,
+    doneCount: 0,
     loading: true,
     dateText: ''
   },
@@ -22,13 +23,11 @@ Page({
   load() {
     this.setData({ loading: true })
     return api.listToday(fmt.todayStr()).then((items) => {
-      const list = items.map((c) => ({
-        ...c,
-        ruleText: fmt.ruleText(c)
-      }))
+      const list = items.map((c) => ({ ...c, ruleText: fmt.ruleText(c) }))
       this.setData({
         items: list,
         undone: list.filter((c) => !c.done).length,
+        doneCount: list.filter((c) => c.done).length,
         loading: false
       })
     }).catch(() => {
