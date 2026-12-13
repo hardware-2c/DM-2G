@@ -1,0 +1,15 @@
+# 微信開發者工具：個人本機設定（含 appid），不進版控
+project.private.config.json
+
+# 機密與環境變數
+.env
+.env.*
+!.env.example
+
+# 依賴與建置產物
+node_modules/
+miniprogram_npm/
+.vercel/
+
+# macOS
+.DS_Store
