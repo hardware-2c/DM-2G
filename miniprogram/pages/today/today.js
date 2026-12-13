@@ -4,6 +4,8 @@ const fmt = require('../../utils/format')
 Page({
   data: {
     items: [],
+    pending: [],
+    done: [],
     undone: 0,
     doneCount: 0,
     loading: true,
@@ -23,11 +25,20 @@ Page({
   load() {
     this.setData({ loading: true })
     return api.listToday(fmt.todayStr()).then((items) => {
-      const list = items.map((c) => ({ ...c, ruleText: fmt.ruleText(c) }))
+      const list = items.map((c) => ({
+        ...c,
+        ruleText: fmt.ruleText(c),
+        // 進行中＝還沒做完但已經到期；逾期會另外標
+        statusText: c.done ? '已完成' : '進行中'
+      }))
+      const pending = list.filter((c) => !c.done)
+      const done = list.filter((c) => c.done)
       this.setData({
         items: list,
-        undone: list.filter((c) => !c.done).length,
-        doneCount: list.filter((c) => c.done).length,
+        pending,
+        done,
+        undone: pending.length,
+        doneCount: done.length,
         loading: false
       })
     }).catch(() => {

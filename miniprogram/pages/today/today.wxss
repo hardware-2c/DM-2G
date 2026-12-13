@@ -1,5 +1,16 @@
 .list {
-  margin-top: 24rpx;
+  margin-top: 16rpx;
+}
+
+.group-title {
+  margin: 32rpx 0 8rpx;
+  font-size: 26rpx;
+  color: var(--muted);
+}
+
+.group-count {
+  font-size: 24rpx;
+  color: var(--muted);
 }
 
 .left {
@@ -12,7 +23,19 @@
   text-decoration: line-through;
 }
 
-.overdue {
+.state {
+  font-size: 22rpx;
+}
+
+.state-live {
+  color: var(--brand);
+}
+
+.state-ok {
+  color: var(--muted);
+}
+
+.state-warn {
   color: var(--warn);
 }
 
