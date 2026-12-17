@@ -1,7 +1,0 @@
-{
-  "navigationBarTitleText": "今日",
-  "enablePullDownRefresh": true,
-  "usingComponents": {
-    "empty": "/components/empty/empty"
-  }
-}
