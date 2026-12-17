@@ -1,0 +1,28 @@
+.left {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar {
+  height: 12rpx;
+  border-radius: 999rpx;
+  background: var(--brand-weak);
+  margin-top: 24rpx;
+  overflow: hidden;
+}
+
+.bar-in {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--brand);
+  transition: width 240ms ease-out;
+}
+
+.footer {
+  margin-top: 32rpx;
+}
+
+.reset {
+  margin-top: 16rpx;
+  color: var(--danger);
+}

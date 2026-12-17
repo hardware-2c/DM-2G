@@ -1,0 +1,5 @@
+<view class="empty">
+  <view class="circle"></view>
+  <view class="text">{{text}}</view>
+  <view class="hint" wx:if="{{hint}}">{{hint}}</view>
+</view>

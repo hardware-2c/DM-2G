@@ -1,0 +1,9 @@
+{
+  "desc": "關於本檔案的更多資訊請參考 https://developers.weixin.qq.com/miniprogram/dev/reference/configuration/sitemap.html",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}
