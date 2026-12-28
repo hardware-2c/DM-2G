@@ -254,6 +254,10 @@
 }
 
 /* ---------- 已登入：開始遊戲 ---------- */
+.main-bg.is-entry {
+  background-color: #0b1b3f;
+}
+
 .start-title {
   position: absolute;
   left: 0;
@@ -265,6 +269,29 @@
   letter-spacing: 0.5vh;
   color: #ffffff;
   text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.45);
+}
+
+/* 點選進入：底部深色半透明橫條（依截圖：全寬、top 89.5vh、高 6.6vh） */
+.entry-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 89.5vh;
+  height: 6.6vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 22;
+}
+
+.entry-text {
+  font-size: 3.7vh;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #ffffff;
 }
 
 /* 設定：齒輪（SVG data URI，48x48） */

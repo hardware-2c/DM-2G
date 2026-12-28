@@ -1,4 +1,4 @@
-<view class="main-bg" style="--pad-left:{{padLeftPx}}px;--pad-right:{{padRightPx}}px;--pad-top:{{padTopPx}}px;" bindtap="onBlankTap">
+<view class="main-bg {{showEntry ? 'is-entry' : ''}}" style="--pad-left:{{padLeftPx}}px;--pad-right:{{padRightPx}}px;--pad-top:{{padTopPx}}px;" bindtap="onBlankTap">
   <block wx:if="{{!loggedIn && !showLogin}}">
     <text class="main-title">背景</text>
 
@@ -23,7 +23,12 @@
 
   <!-- 已登入：開始遊戲主頁 -->
   <block wx:if="{{loggedIn}}">
-    <text class="start-title">開始遊戲</text>
+    <text wx:if="{{!showEntry}}" class="start-title">開始遊戲</text>
+
+    <!-- 點選進入（點擊開始遊戲頁空白處後） -->
+    <view wx:if="{{showEntry}}" class="entry-bar">
+      <text class="entry-text">點選進入</text>
+    </view>
 
     <view class="corner-nav" style="top:{{navTop}}px; right:{{navRight}}px;">
       <view class="nav-item" catchtap="onAnnounceTap">
@@ -55,7 +60,7 @@
   </view>
 
   <!-- 設定（直接覆蓋顯示，不從右邊滑入；半透明磨砂） -->
-  <view wx:if="{{showSettings}}" class="settings">
+  <view wx:if="{{showSettings}}" class="settings" catchtap="noop">
     <view class="settings-bg"></view>
 
     <view class="side">

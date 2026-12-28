@@ -17,6 +17,7 @@ Page({
     padTopPx: 0,
     showLogin: false,
     loggedIn: false,
+    showEntry: false,
     showLogoutConfirm: false,
     showWelcomeBanner: false,
     bannerIn: false,
@@ -114,6 +115,10 @@ Page({
     this.setData({ tapCount });
     const detail = (e && e.detail) || {};
     console.log('[main] tap', tapCount, 'x=' + detail.x, 'y=' + detail.y);
+    // 已登入「開始遊戲」頁點擊空白處 → 進入點選進入頁
+    if (this.data.loggedIn && !this.data.showEntry && !this.data.showSettings && !this.data.showLogin) {
+      this.setData({ showEntry: true });
+    }
   },
 
   noop() {},
@@ -163,7 +168,7 @@ Page({
     } catch (e) {
       // ignore
     }
-    this.setData({ loggedIn: true, showLogin: false });
+    this.setData({ loggedIn: true, showLogin: false, showEntry: false });
     this.playWelcomeBanner();
   },
 
@@ -229,6 +234,6 @@ Page({
       // ignore
     }
     // 確定切換帳號：清登入狀態並回到登入面板
-    this.setData({ showLogoutConfirm: false, loggedIn: false, showLogin: true, showWelcomeBanner: false, bannerIn: false });
+    this.setData({ showLogoutConfirm: false, loggedIn: false, showLogin: true, showWelcomeBanner: false, bannerIn: false, showEntry: false, showSettings: false });
   }
 });
