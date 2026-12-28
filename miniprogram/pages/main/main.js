@@ -7,6 +7,7 @@ Page({
     navRight: 0,
     showLogin: false,
     loggedIn: false,
+    showLogoutConfirm: false,
     account: '',
     password: ''
   },
@@ -120,11 +121,22 @@ Page({
 
   onLogoutTap() {
     console.log('[main] tap 登出');
+    this.setData({ showLogoutConfirm: true });
+  },
+
+  onLogoutCancelTap() {
+    console.log('[main] logout cancel');
+    this.setData({ showLogoutConfirm: false });
+  },
+
+  onLogoutConfirmTap() {
+    console.log('[main] logout confirm');
     try {
       wx.removeStorageSync(LOGIN_KEY);
     } catch (e) {
       // ignore
     }
-    this.setData({ loggedIn: false, showLogin: false });
+    // 確定切換帳號：清登入狀態並回到登入面板
+    this.setData({ showLogoutConfirm: false, loggedIn: false, showLogin: true });
   }
 });

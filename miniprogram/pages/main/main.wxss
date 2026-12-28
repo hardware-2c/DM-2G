@@ -269,3 +269,76 @@
   background-position: center;
   background-size: contain;
 }
+
+/* ---------- 登出確認：確定切換帳號？ ---------- */
+.logout-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.45);
+  z-index: 30;
+}
+
+.logout-dialog {
+  box-sizing: border-box;
+  width: 35.5vw;
+  padding: 5.8vh 6.5vh 6.5vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: #f0f0f0;
+  border-radius: 1.6vh;
+}
+
+.logout-title {
+  font-size: 4.7vh;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #202020;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.logout-actions {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  margin-top: 5.7vh;
+}
+
+.logout-btn {
+  flex: 1;
+  height: 10.6vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.logout-btn--cancel {
+  background-color: #ffffff;
+  border: 0.22vh solid #f0d29b;
+}
+
+.logout-btn--confirm {
+  margin-left: 4vh;
+  background-color: #fad68e;
+}
+
+.logout-btn-text {
+  font-size: 4.2vh;
+  font-weight: 700;
+}
+
+.logout-btn-text--cancel {
+  color: #e8b25f;
+}
+
+.logout-btn-text--confirm {
+  color: #181818;
+}

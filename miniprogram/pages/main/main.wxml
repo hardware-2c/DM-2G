@@ -48,6 +48,21 @@
     </view>
   </block>
 
+  <!-- 登出確認：確定切換帳號？ -->
+  <view wx:if="{{showLogoutConfirm}}" class="logout-mask" catchtap="noop">
+    <view class="logout-dialog" catchtap="noop">
+      <text class="logout-title">確定切換帳號？</text>
+      <view class="logout-actions">
+        <view class="logout-btn logout-btn--cancel" catchtap="onLogoutCancelTap">
+          <text class="logout-btn-text logout-btn-text--cancel">取消</text>
+        </view>
+        <view class="logout-btn logout-btn--confirm" catchtap="onLogoutConfirmTap">
+          <text class="logout-btn-text logout-btn-text--confirm">確定</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- 未登入：登入面板（進入背景頁時自動檢查） -->
   <view wx:if="{{showLogin}}" class="login-mask" catchtap="noop">
     <view class="login-panel" catchtap="noop">
