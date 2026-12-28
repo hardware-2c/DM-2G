@@ -10,6 +10,7 @@ Page({
     showLogoutConfirm: false,
     showWelcomeBanner: false,
     bannerIn: false,
+    accountLabel: '',
     account: '',
     password: ''
   },

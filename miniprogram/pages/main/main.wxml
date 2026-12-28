@@ -51,7 +51,7 @@
   <!-- 已登入進入背景頁：頂部歡迎提示（由屏幕頂部滑下、2 秒後返回） -->
   <view wx:if="{{showWelcomeBanner}}" class="welcome-banner {{bannerIn ? 'is-in' : 'is-out'}}">
     <view class="banner-icon"></view>
-    <text class="banner-text">c1****05@icloud.com，歡迎進入遊戲</text>
+    <text class="banner-text">{{accountLabel ? accountLabel + '，' : ''}}歡迎進入遊戲</text>
   </view>
 
   <!-- 登出確認：確定切換帳號？ -->
