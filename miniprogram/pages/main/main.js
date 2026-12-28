@@ -59,7 +59,8 @@ Page({
     return loggedIn;
   },
 
-  // 所有按鈕默認要避開右上角微信膠囊（「離開」）；這裡把公告／登入放到膠囊下方並靠右對齊
+  // 所有按鈕默認要避開右上角微信膠囊（「離開」）與靈動島；
+  // 左右預設預留空間 = 「公告」寬度 × 1.25（公告 = 2 字 × 1.95vh = 3.9vh，×1.25 = 4.875vh）
   layoutCornerNav() {
     let navTop = 60;
     let navRight = 32;
@@ -71,12 +72,14 @@ Page({
       if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
         rect = wx.getMenuButtonBoundingClientRect();
       }
+      const reservedX = height > 0 ? Math.round(height * 0.04875) : 0;
       if (rect && rect.height > 0 && width > 0) {
         navTop = Math.round(rect.bottom + 10);        // 移到膠囊下方
-        navRight = Math.max(0, Math.round(width - rect.right)); // 與膠囊右緣對齊（靠右）
+        const capsuleRight = Math.max(0, Math.round(width - rect.right));
+        navRight = Math.max(reservedX, capsuleRight); // 左右預留空間（避開靈動島）
       } else if (width > 0 && height > 0) {
         navTop = Math.round(height * 0.16);
-        navRight = Math.round(width * 0.05);
+        navRight = reservedX || Math.round(width * 0.05);
       }
     } catch (e) {
       // 用預設值
