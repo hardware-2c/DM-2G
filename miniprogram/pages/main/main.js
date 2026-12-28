@@ -174,10 +174,9 @@ Page({
     let closeTop = safe.top;
     let closeRight = safe.right;
     if (safe.rect && safe.rect.height > 0 && safe.width > 0) {
-      // 與微信膠囊同一水平線、放在膠囊左邊
-      const btnSize = Math.round(safe.height * 0.046);
-      closeTop = Math.round(safe.rect.top + (safe.rect.height - btnSize) / 2);
-      closeRight = Math.round(safe.width - safe.rect.left + 10);
+      // 放在微信膠囊（右上角關閉／更多）的正下方，右緣對齊膠囊
+      closeTop = Math.round(safe.rect.bottom + 8);
+      closeRight = Math.max(0, Math.round(safe.width - safe.rect.right));
     }
     this.setData({ showSettings: true, closeTop, closeRight });
   },
