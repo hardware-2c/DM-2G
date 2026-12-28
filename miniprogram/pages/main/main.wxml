@@ -46,6 +46,11 @@
         <text class="nav-label">設定</text>
       </view>
 
+      <view wx:if="{{showEntry}}" class="nav-item" catchtap="onFeedbackTap">
+        <view class="nav-icon icon-feedback"></view>
+        <text class="nav-label">意見回饋</text>
+      </view>
+
       <view class="nav-item" catchtap="onLogoutTap">
         <view class="nav-icon icon-login"></view>
         <text class="nav-label">登出</text>

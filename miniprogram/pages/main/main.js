@@ -128,6 +128,10 @@ Page({
     console.log('[main] tap 公告');
   },
 
+  onFeedbackTap() {
+    console.log('[main] tap 意見回饋');
+  },
+
   onLoginTap() {
     console.log('[main] tap 登入');
     this.setData({ showLogin: true });
