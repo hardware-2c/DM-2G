@@ -26,8 +26,9 @@ function computeSafe() {
   const insetRight = sa && typeof sa.right === 'number' ? Math.max(0, Math.round(width - sa.right)) : 0;
   const insetTop = sa && typeof sa.top === 'number' ? Math.max(0, Math.round(sa.top)) : 0;
 
-  const left = Math.max(reserved, insetLeft);
-  const right = Math.max(reserved, insetRight);
+  // 左右預設預留空間 = 「公告」寬度 × 1.25（靈動島另外由 insetLeft/insetRight 提供，只用於該邊的按鈕避讓）
+  const left = reserved;
+  const right = reserved;
 
   let top = reserved;
   if (rect && rect.height > 0) {

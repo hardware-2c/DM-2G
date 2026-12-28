@@ -104,7 +104,7 @@ Page({
     let navRight = safe.right;
     if (safe.rect && safe.rect.height > 0 && safe.width > 0) {
       navTop = Math.round(safe.rect.bottom + Math.max(4, safe.height * 0.025));
-      navRight = Math.max(safe.right, Math.max(0, Math.round(safe.width - safe.rect.right)));
+      navRight = Math.max(safe.right, safe.insetRight, Math.max(0, Math.round(safe.width - safe.rect.right)));
     }
     this.setData({ navTop, navRight });
   },
@@ -171,7 +171,15 @@ Page({
   onSettingsTap() {
     console.log('[main] tap 設定');
     const safe = this._safe || computeSafe();
-    this.setData({ showSettings: true, closeTop: safe.top, closeRight: safe.right });
+    let closeTop = safe.top;
+    let closeRight = safe.right;
+    if (safe.rect && safe.rect.height > 0 && safe.width > 0) {
+      // 與微信膠囊同一水平線、放在膠囊左邊
+      const btnSize = Math.round(safe.height * 0.046);
+      closeTop = Math.round(safe.rect.top + (safe.rect.height - btnSize) / 2);
+      closeRight = Math.round(safe.width - safe.rect.left + 10);
+    }
+    this.setData({ showSettings: true, closeTop, closeRight });
   },
 
   onSettingsCloseTap() {

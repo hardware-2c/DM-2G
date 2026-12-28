@@ -11,9 +11,9 @@
   padding-left: var(--pad-left, var(--safe-x));
   padding-right: var(--pad-right, var(--safe-x));
   padding-top: var(--pad-top, var(--safe-top));
-  background-color: rgba(10, 10, 12, 0.35);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background-color: rgba(10, 10, 12, 0.12);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   overflow: hidden;
 }
 
@@ -25,9 +25,9 @@
   width: 112%;
   height: 124%;
   background:
-    radial-gradient(52% 74% at 24% 36%, rgba(88, 98, 138, 0.35), rgba(0, 0, 0, 0) 72%),
-    radial-gradient(46% 66% at 78% 66%, rgba(38, 52, 96, 0.4), rgba(0, 0, 0, 0) 72%),
-    linear-gradient(135deg, rgba(25, 27, 35, 0.72) 0%, rgba(11, 12, 16, 0.62) 58%, rgba(16, 16, 24, 0.7) 100%);
+    radial-gradient(52% 74% at 24% 36%, rgba(110, 125, 170, 0.22), rgba(0, 0, 0, 0) 72%),
+    radial-gradient(46% 66% at 78% 66%, rgba(55, 75, 125, 0.25), rgba(0, 0, 0, 0) 72%),
+    linear-gradient(135deg, rgba(40, 44, 58, 0.45) 0%, rgba(20, 22, 28, 0.32) 58%, rgba(28, 30, 44, 0.4) 100%);
 }
 
 /* ---------- 左側欄 ---------- */
