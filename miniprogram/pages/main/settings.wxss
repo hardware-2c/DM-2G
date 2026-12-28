@@ -115,7 +115,7 @@
   z-index: 1;
   flex: 1;
   padding-top: 4.4vh;
-  padding-right: 4vw;
+  padding-right: 1vw;
 }
 
 .section-head {
