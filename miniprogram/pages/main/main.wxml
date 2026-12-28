@@ -1,21 +1,55 @@
 <view class="main-bg" bindtap="onBlankTap">
-  <text class="main-title">背景</text>
+  <block wx:if="{{!showLogin}}">
+    <text class="main-title">背景</text>
 
-  <!-- 右上角：公告／登入（避開右上角微信「離開」膠囊；位置由 JS 以 getMenuButtonBoundingClientRect 計算） -->
-  <view class="corner-nav" style="top:{{navTop}}px; right:{{navRight}}px;">
-    <view class="nav-item" catchtap="onAnnounceTap">
-      <view class="nav-icon icon-notice">
-        <view class="peg peg-left"></view>
-        <view class="peg peg-right"></view>
-        <view class="bar bar1"></view>
-        <view class="bar bar2"></view>
+    <!-- 右上角：公告／登入（避開右上角微信「離開」膠囊；位置由 JS 以 getMenuButtonBoundingClientRect 計算） -->
+    <view class="corner-nav" style="top:{{navTop}}px; right:{{navRight}}px;">
+      <view class="nav-item" catchtap="onAnnounceTap">
+        <view class="nav-icon icon-notice">
+          <view class="peg peg-left"></view>
+          <view class="peg peg-right"></view>
+          <view class="bar bar1"></view>
+          <view class="bar bar2"></view>
+        </view>
+        <text class="nav-label">公告</text>
       </view>
-      <text class="nav-label">公告</text>
-    </view>
 
-    <view class="nav-item" catchtap="onLoginTap">
-      <view class="nav-icon icon-login"></view>
-      <text class="nav-label">登入</text>
+      <view class="nav-item" catchtap="onLoginTap">
+        <view class="nav-icon icon-login"></view>
+        <text class="nav-label">登入</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 未登入：登入面板（進入背景頁時自動檢查） -->
+  <view wx:if="{{showLogin}}" class="login-mask" catchtap="noop">
+    <view class="login-panel" catchtap="noop">
+      <view class="panel-header">
+        <view class="icon-back" catchtap="onLoginBackTap">
+          <view class="back-chevron"></view>
+          <view class="back-dot"></view>
+        </view>
+        <view class="icon-close" catchtap="onLoginCloseTap">
+          <view class="x-arm x-tl"></view>
+          <view class="x-arm x-tr"></view>
+          <view class="x-arm x-bl"></view>
+          <view class="x-arm x-br"></view>
+        </view>
+      </view>
+
+      <view class="panel-inputs">
+        <input class="login-input" placeholder="輸入電子郵件信箱/使用者名稱" placeholder-class="login-placeholder" value="{{account}}" bindinput="onAccountInput" />
+        <input class="login-input login-input--gap" password="{{true}}" placeholder="輸入密碼" placeholder-class="login-placeholder" value="{{password}}" bindinput="onPasswordInput" />
+      </view>
+
+      <view class="panel-links">
+        <text class="link-orange" catchtap="onRegisterTap">立即註冊</text>
+        <text class="link-orange" catchtap="onForgotTap">忘記密碼</text>
+      </view>
+
+      <view class="btn-enter" catchtap="onEnterGameTap">
+        <text class="btn-enter-text">進入遊戲</text>
+      </view>
     </view>
   </view>
 </view>
