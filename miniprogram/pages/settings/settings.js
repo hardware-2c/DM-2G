@@ -36,12 +36,16 @@ Page({
       if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
         rect = wx.getMenuButtonBoundingClientRect();
       }
+      const reservedX = height > 0 ? Math.round(height * 0.04875) : 0;
+      const safeTopInset = (win.safeArea && typeof win.safeArea.top === 'number') ? Math.round(win.safeArea.top) : 0;
+      const topMin = Math.max(reservedX, safeTopInset + reservedX);
       if (rect && rect.height > 0 && width > 0) {
         const btnSize = Math.round(height * 0.046);        // .close-x 高度 4.6vh
-        closeTop = Math.max(0, Math.round(rect.top + (rect.height - btnSize) / 2));
+        const centerTop = Math.round(rect.top + (rect.height - btnSize) / 2);
+        closeTop = Math.max(topMin, centerTop);
         closeRight = Math.round(width - rect.left + 10);   // 膠囊左緣再往左 10px
       } else if (width > 0 && height > 0) {
-        closeTop = Math.round(height * 0.03);
+        closeTop = topMin;
         closeRight = Math.round(width * 0.12);
       }
     } catch (e) {

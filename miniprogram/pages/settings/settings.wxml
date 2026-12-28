@@ -1,4 +1,7 @@
 <view class="settings">
+  <!-- 磨砂背景層（柔和色塊 + blur，之後換背景圖時直接換 .settings-bg） -->
+  <view class="settings-bg"></view>
+
   <!-- 左側欄 -->
   <view class="side">
     <view class="side-top">
@@ -126,10 +129,11 @@
       </view>
     </block>
 
-    <!-- 右上角關閉（避開微信膠囊；位置由 JS 用 getMenuButtonBoundingClientRect 計算） -->
-    <view class="close-x" style="top:{{closeTop}}px; right:{{closeRight}}px;" catchtap="onCloseTap">
-      <view class="cx-line cx-a"></view>
-      <view class="cx-line cx-b"></view>
-    </view>
+  </view>
+
+  <!-- 右上角關閉（避開微信膠囊；位置由 JS 用 getMenuButtonBoundingClientRect 計算） -->
+  <view class="close-x" style="top:{{closeTop}}px; right:{{closeRight}}px;" catchtap="onCloseTap">
+    <view class="cx-line cx-a"></view>
+    <view class="cx-line cx-b"></view>
   </view>
 </view>

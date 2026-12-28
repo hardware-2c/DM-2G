@@ -10,6 +10,8 @@
   padding-left: calc(var(--safe-x) + env(safe-area-inset-left));
   padding-right: var(--safe-x);
   padding-right: calc(var(--safe-x) + env(safe-area-inset-right));
+  padding-top: var(--safe-top);
+  padding-top: calc(var(--safe-top) + env(safe-area-inset-top));
   background-color: #add8e6;
   overflow: hidden;
 }

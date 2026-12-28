@@ -6,17 +6,40 @@
   width: 100vw;
   height: 100vh;
   padding-left: var(--safe-x);
+  padding-left: calc(var(--safe-x) + env(safe-area-inset-left));
   padding-right: var(--safe-x);
-  background-color: rgba(20, 20, 22, 0.62);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  padding-right: calc(var(--safe-x) + env(safe-area-inset-right));
+  padding-top: var(--safe-top);
+  padding-top: calc(var(--safe-top) + env(safe-area-inset-top));
+  background-color: rgba(10, 10, 12, 0.55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   overflow: hidden;
+}
+
+/* 半透明磨砂背景：柔和深藍/灰色塊經模糊（之後可直接換成背景圖片） */
+.settings-bg {
+  position: absolute;
+  top: -12%;
+  left: -6%;
+  width: 112%;
+  height: 124%;
+  background:
+    radial-gradient(52% 74% at 24% 36%, rgba(88, 98, 138, 0.45), rgba(0, 0, 0, 0) 72%),
+    radial-gradient(46% 66% at 78% 66%, rgba(38, 52, 96, 0.5), rgba(0, 0, 0, 0) 72%),
+    linear-gradient(135deg, #191b23 0%, #0b0c10 58%, #101018 100%);
+}
+
+.settings-bg-blur {
+  display: none;
 }
 
 /* ---------- 左側欄 ---------- */
 .side {
+  position: relative;
+  z-index: 1;
   width: 12vw;
-  padding-top: 3.2vh;
+  padding-top: 1.2vh;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -93,8 +116,9 @@
 /* ---------- 內容 ---------- */
 .content {
   position: relative;
+  z-index: 1;
   flex: 1;
-  padding-top: 8.2vh;
+  padding-top: 4.4vh;
   padding-right: 4vw;
 }
 
@@ -223,6 +247,7 @@
   position: absolute;
   top: 12px;
   right: 90px;
+  z-index: 5;
   width: 4.6vh;
   height: 4.6vh;
 }
