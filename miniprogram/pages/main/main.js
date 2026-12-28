@@ -31,10 +31,14 @@ Page({
     this.checkLogin();
   },
 
-  // 已登入進入背景頁：頂部歡迎提示滑下 → 停 2 秒 → 收回
+  // 已登入進入背景頁／登入成功：頂部歡迎提示滑下 → 停 2 秒 → 收回（每次登入都可重播）
   playWelcomeBanner() {
-    if (this._bannerPlayed) return;
-    this._bannerPlayed = true;
+    ['_bannerDownTimer', '_bannerUpTimer', '_bannerHideTimer'].forEach((k) => {
+      if (this[k]) {
+        clearTimeout(this[k]);
+        this[k] = null;
+      }
+    });
     this.setData({ showWelcomeBanner: true, bannerIn: false });
     this._bannerDownTimer = setTimeout(() => {
       this.setData({ bannerIn: true });
@@ -152,6 +156,7 @@ Page({
       // ignore
     }
     this.setData({ loggedIn: true, showLogin: false });
+    this.playWelcomeBanner();
   },
 
   onSettingsTap() {
@@ -176,6 +181,6 @@ Page({
       // ignore
     }
     // 確定切換帳號：清登入狀態並回到登入面板
-    this.setData({ showLogoutConfirm: false, loggedIn: false, showLogin: true });
+    this.setData({ showLogoutConfirm: false, loggedIn: false, showLogin: true, showWelcomeBanner: false, bannerIn: false });
   }
 });
