@@ -1,4 +1,5 @@
 page {
+  --safe-x: 4.875vh; /* 左右預設預留空間 = 「公告」寬度 ×1.25 */
   height: 100%;
   background-color: #131313;
   color: #ffffff;

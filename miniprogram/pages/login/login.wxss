@@ -1,7 +1,10 @@
 .login {
   position: relative;
+  box-sizing: border-box;
   width: 100vw;
   height: 100vh;
+  padding-left: var(--safe-x);
+  padding-right: var(--safe-x);
   background-color: #131313;
   overflow: hidden;
 }
@@ -105,7 +108,7 @@
 /* 左下角：裝置語言代號 */
 .lang-code {
   position: absolute;
-  left: 3.2vw;
+  left: var(--safe-x);
   bottom: 3.6vh;
   z-index: 10;
   font-size: 2vh;

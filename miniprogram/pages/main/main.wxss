@@ -3,8 +3,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 100vw;
   height: 100vh;
+  padding-left: var(--safe-x);
+  padding-right: var(--safe-x);
   background-color: #add8e6;
   overflow: hidden;
 }
