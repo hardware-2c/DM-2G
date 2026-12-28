@@ -56,35 +56,48 @@ Page({
     this.setData({ navTop, navRight });
   },
 
-  // 背景頁：整頁可點，有反應（目前先記錄在 console 與 tapCount）
+  // 點擊回饋：輕震動（所有可點擊元素都用這個）
+  feedback() {
+    try {
+      if (typeof wx.vibrateShort === 'function') {
+        wx.vibrateShort({ type: 'light' });
+      }
+    } catch (e) {
+      // ignore
+    }
+  },
+
   onBlankTap(e) {
     const tapCount = this.data.tapCount + 1;
     this.setData({ tapCount });
     const detail = (e && e.detail) || {};
     console.log('[main] tap', tapCount, 'x=' + detail.x, 'y=' + detail.y);
-    if (typeof wx.vibrateShort === 'function') {
-      wx.vibrateShort({ type: 'light' });
-    }
+    this.feedback();
   },
 
   noop() {},
 
-  // 右上角按鈕：功能之後補，先用 catchtap 避免觸發整頁點擊
+  // 右上角按鈕
   onAnnounceTap() {
+    this.feedback();
     console.log('[main] tap 公告');
   },
 
   onLoginTap() {
+    this.feedback();
     console.log('[main] tap 登入');
+    this.setData({ showLogin: true });
   },
 
   // ---------- 登入面板 ----------
   onLoginBackTap() {
+    this.feedback();
     console.log('[main] login back');
   },
 
   onLoginCloseTap() {
     // 按叉：收起登入面板，回到「背景」頁（未登入狀態）
+    this.feedback();
     console.log('[main] login close');
     this.setData({ showLogin: false });
   },
@@ -98,15 +111,18 @@ Page({
   },
 
   onRegisterTap() {
+    this.feedback();
     console.log('[main] tap 立即註冊');
   },
 
   onForgotTap() {
+    this.feedback();
     console.log('[main] tap 忘記密碼');
   },
 
   onEnterGameTap() {
     // 暫時不用輸入帳密：直接當作已登入（之後才做每人帳號分開與登入驗證）
+    this.feedback();
     console.log('[main] tap 進入遊戲');
     try {
       wx.setStorageSync(LOGIN_KEY, '1');
@@ -117,10 +133,12 @@ Page({
   },
 
   onSettingsTap() {
+    this.feedback();
     console.log('[main] tap 設定');
   },
 
   onLogoutTap() {
+    this.feedback();
     console.log('[main] tap 登出');
     try {
       wx.removeStorageSync(LOGIN_KEY);
