@@ -1,3 +1,5 @@
+@import "./settings.wxss";
+
 .main-bg {
   position: relative;
   display: flex;
@@ -6,12 +8,8 @@
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
-  padding-left: var(--safe-x);
-  padding-left: calc(var(--safe-x) + env(safe-area-inset-left));
-  padding-right: var(--safe-x);
-  padding-right: calc(var(--safe-x) + env(safe-area-inset-right));
-  padding-top: var(--safe-top);
-  padding-top: calc(var(--safe-top) + env(safe-area-inset-top));
+  padding-left: var(--pad-left, var(--safe-x));
+  padding-right: var(--pad-right, var(--safe-x));
   background-color: #add8e6;
   overflow: hidden;
 }
@@ -353,7 +351,7 @@
 /* ---------- 歡迎提示（已登入進入背景頁） ---------- */
 .welcome-banner {
   position: absolute;
-  top: 8.5vh;
+  top: var(--pad-top, 8.5vh);
   left: 50%;
   height: 11.7vh;
   box-sizing: border-box;

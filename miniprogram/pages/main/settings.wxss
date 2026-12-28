@@ -1,23 +1,23 @@
 .settings {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 40;
   display: flex;
   flex-direction: row;
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
-  padding-left: var(--safe-x);
-  padding-left: calc(var(--safe-x) + env(safe-area-inset-left));
-  padding-right: var(--safe-x);
-  padding-right: calc(var(--safe-x) + env(safe-area-inset-right));
-  padding-top: var(--safe-top);
-  padding-top: calc(var(--safe-top) + env(safe-area-inset-top));
-  background-color: rgba(10, 10, 12, 0.55);
+  padding-left: var(--pad-left, var(--safe-x));
+  padding-right: var(--pad-right, var(--safe-x));
+  padding-top: var(--pad-top, var(--safe-top));
+  background-color: rgba(10, 10, 12, 0.35);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   overflow: hidden;
 }
 
-/* 半透明磨砂背景：柔和深藍/灰色塊經模糊（之後可直接換成背景圖片） */
+/* 半透明磨砂背景：柔和深藍/灰色塊（半透明，會透出底下背景頁） */
 .settings-bg {
   position: absolute;
   top: -12%;
@@ -25,13 +25,9 @@
   width: 112%;
   height: 124%;
   background:
-    radial-gradient(52% 74% at 24% 36%, rgba(88, 98, 138, 0.45), rgba(0, 0, 0, 0) 72%),
-    radial-gradient(46% 66% at 78% 66%, rgba(38, 52, 96, 0.5), rgba(0, 0, 0, 0) 72%),
-    linear-gradient(135deg, #191b23 0%, #0b0c10 58%, #101018 100%);
-}
-
-.settings-bg-blur {
-  display: none;
+    radial-gradient(52% 74% at 24% 36%, rgba(88, 98, 138, 0.35), rgba(0, 0, 0, 0) 72%),
+    radial-gradient(46% 66% at 78% 66%, rgba(38, 52, 96, 0.4), rgba(0, 0, 0, 0) 72%),
+    linear-gradient(135deg, rgba(25, 27, 35, 0.72) 0%, rgba(11, 12, 16, 0.62) 58%, rgba(16, 16, 24, 0.7) 100%);
 }
 
 /* ---------- 左側欄 ---------- */

@@ -1,10 +1,20 @@
 const LOGIN_KEY = 'dm2g_logged_in';
+const { computeSafe } = require('../../utils/safe.js');
+
+const TAB_LABELS = {
+  sound: '聲音',
+  lang: '語言',
+  account: '帳號'
+};
 
 Page({
   data: {
     tapCount: 0,
     navTop: 0,
     navRight: 0,
+    padLeftPx: 0,
+    padRightPx: 0,
+    padTopPx: 0,
     showLogin: false,
     loggedIn: false,
     showLogoutConfirm: false,
@@ -12,10 +22,33 @@ Page({
     bannerIn: false,
     accountLabel: '',
     account: '',
-    password: ''
+    password: '',
+    // 設定（本頁覆蓋顯示，不另開頁）
+    showSettings: false,
+    tab: 'sound',
+    tabLabel: '聲音',
+    closeTop: 0,
+    closeRight: 0,
+    volAll: 10,
+    volMusic: 10,
+    volVoice: 10,
+    volSfx: 10,
+    gameLangs: ['繁體中文', '简体中文', 'English'],
+    gameLangIndex: 0,
+    voiceLangs: ['華語', '英語'],
+    voiceLangIndex: 0
   },
 
   onLoad() {
+    const safe = computeSafe();
+    this._safe = safe;
+    this.setData({
+      padLeftPx: safe.left,
+      padRightPx: safe.right,
+      padTopPx: safe.top,
+      closeTop: safe.top,
+      closeRight: safe.right
+    });
     this.layoutCornerNav();
     const loggedIn = this.checkLogin();
     if (loggedIn) this.playWelcomeBanner();
@@ -64,42 +97,17 @@ Page({
     return loggedIn;
   },
 
-  // 所有按鈕默認要避開右上角微信膠囊（「離開」）與靈動島；
-  // 左右預設預留空間 = 「公告」寬度 × 1.25（公告 = 2 字 × 1.95vh = 3.9vh，×1.25 = 4.875vh）
+  // 右上角按鈕：避開微信膠囊（下方）與靈動島（左右安全區）
   layoutCornerNav() {
-    let navTop = 60;
-    let navRight = 32;
-    try {
-      const win = (typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()) || {};
-      const width = win.windowWidth || 0;
-      const height = win.windowHeight || 0;
-      let rect = null;
-      if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
-        rect = wx.getMenuButtonBoundingClientRect();
-      }
-      const reservedX = height > 0 ? Math.round(height * 0.04875) : 0;
-      // 系統安全區（橫屏時會避開靈動島／瀏海的左右缺口）
-      let safeRight = 0;
-      let safeLeft = 0;
-      if (win.safeArea && typeof win.safeArea.right === 'number' && width > 0) {
-        safeRight = Math.max(0, Math.round(width - win.safeArea.right));
-        safeLeft = Math.max(0, Math.round(win.safeArea.left || 0));
-      }
-      const safeReserve = Math.max(reservedX, Math.max(safeRight, safeLeft) + reservedX);
-      if (rect && rect.height > 0 && width > 0) {
-        navTop = Math.round(rect.bottom + 10);        // 移到膠囊下方
-        const capsuleRight = Math.max(0, Math.round(width - rect.right));
-        navRight = Math.max(safeReserve, capsuleRight); // 預留空間 + 安全區（避開靈動島）
-      } else if (width > 0 && height > 0) {
-        navTop = Math.round(height * 0.16);
-        navRight = safeReserve || Math.round(width * 0.05);
-      }
-    } catch (e) {
-      // 用預設值
+    const safe = this._safe || computeSafe();
+    let navTop = safe.top;
+    let navRight = safe.right;
+    if (safe.rect && safe.rect.height > 0 && safe.width > 0) {
+      navTop = Math.round(safe.rect.bottom + Math.max(4, safe.height * 0.025));
+      navRight = Math.max(safe.right, Math.max(0, Math.round(safe.width - safe.rect.right)));
     }
     this.setData({ navTop, navRight });
   },
-
 
   onBlankTap(e) {
     const tapCount = this.data.tapCount + 1;
@@ -159,11 +167,43 @@ Page({
     this.playWelcomeBanner();
   },
 
+  // ---------- 設定（覆蓋層，直接顯示） ----------
   onSettingsTap() {
     console.log('[main] tap 設定');
-    wx.navigateTo({ url: '/pages/settings/settings' });
+    const safe = this._safe || computeSafe();
+    this.setData({ showSettings: true, closeTop: safe.top, closeRight: safe.right });
   },
 
+  onSettingsCloseTap() {
+    console.log('[main] settings close');
+    this.setData({ showSettings: false });
+  },
+
+  onTabTap(e) {
+    const tab = e.currentTarget.dataset.tab;
+    if (!tab || !TAB_LABELS[tab]) return;
+    this.setData({ tab, tabLabel: TAB_LABELS[tab] });
+  },
+
+  onVolumeChange(e) {
+    const key = e.currentTarget.dataset.key;
+    if (!key) return;
+    this.setData({ [key]: e.detail.value });
+  },
+
+  onGameLangChange(e) {
+    this.setData({ gameLangIndex: Number(e.detail.value) });
+  },
+
+  onVoiceLangChange(e) {
+    this.setData({ voiceLangIndex: Number(e.detail.value) });
+  },
+
+  onUserCenterTap() {
+    console.log('[settings] tap 使用者中心');
+  },
+
+  // ---------- 登出 ----------
   onLogoutTap() {
     console.log('[main] tap 登出');
     this.setData({ showLogoutConfirm: true });

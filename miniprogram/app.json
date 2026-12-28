@@ -1,8 +1,7 @@
 {
   "pages": [
     "pages/login/login",
-    "pages/main/main",
-    "pages/settings/settings"
+    "pages/main/main"
   ],
   "window": {
     "navigationStyle": "custom",

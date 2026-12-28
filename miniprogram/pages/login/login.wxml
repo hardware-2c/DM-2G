@@ -1,4 +1,4 @@
-<view class="login">
+<view class="login" style="--pad-left:{{padLeftPx}}px;--pad-right:{{padRightPx}}px;">
   <!-- 第一階段：LOGO（不可點擊；2 秒後漸出） -->
   <view wx:if="{{stage === 'logo'}}" class="layer logo-layer {{show ? 'is-in' : 'is-out'}}">
     <text class="logo-text">LOGO</text>
