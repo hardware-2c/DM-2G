@@ -6,6 +6,7 @@ Page({
     navTop: 0,
     navRight: 0,
     showLogin: false,
+    loggedIn: false,
     account: '',
     password: ''
   },
@@ -27,7 +28,7 @@ Page({
     } catch (e) {
       loggedIn = false;
     }
-    this.setData({ showLogin: !loggedIn });
+    this.setData({ loggedIn, showLogin: !loggedIn });
   },
 
   // 所有按鈕默認要避開右上角微信膠囊（「離開」）；這裡把公告／登入放到膠囊下方並靠右對齊
@@ -83,8 +84,9 @@ Page({
   },
 
   onLoginCloseTap() {
-    // TODO: 依指示應顯示「登入公告」頁面（待確認該頁內容後接上）
+    // 按叉：收起登入面板，回到「背景」頁（未登入狀態）
     console.log('[main] login close');
+    this.setData({ showLogin: false });
   },
 
   onAccountInput(e) {
@@ -104,6 +106,27 @@ Page({
   },
 
   onEnterGameTap() {
+    // 暫時不用輸入帳密：直接當作已登入（之後才做每人帳號分開與登入驗證）
     console.log('[main] tap 進入遊戲');
+    try {
+      wx.setStorageSync(LOGIN_KEY, '1');
+    } catch (e) {
+      // ignore
+    }
+    this.setData({ loggedIn: true, showLogin: false });
+  },
+
+  onSettingsTap() {
+    console.log('[main] tap 設定');
+  },
+
+  onLogoutTap() {
+    console.log('[main] tap 登出');
+    try {
+      wx.removeStorageSync(LOGIN_KEY);
+    } catch (e) {
+      // ignore
+    }
+    this.setData({ loggedIn: false, showLogin: false });
   }
 });
