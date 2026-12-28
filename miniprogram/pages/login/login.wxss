@@ -4,7 +4,9 @@
   width: 100vw;
   height: 100vh;
   padding-left: var(--safe-x);
+  padding-left: calc(var(--safe-x) + env(safe-area-inset-left));
   padding-right: var(--safe-x);
+  padding-right: calc(var(--safe-x) + env(safe-area-inset-right));
   background-color: #131313;
   overflow: hidden;
 }

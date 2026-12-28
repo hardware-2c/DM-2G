@@ -73,13 +73,21 @@ Page({
         rect = wx.getMenuButtonBoundingClientRect();
       }
       const reservedX = height > 0 ? Math.round(height * 0.04875) : 0;
+      // 系統安全區（橫屏時會避開靈動島／瀏海的左右缺口）
+      let safeRight = 0;
+      let safeLeft = 0;
+      if (win.safeArea && typeof win.safeArea.right === 'number' && width > 0) {
+        safeRight = Math.max(0, Math.round(width - win.safeArea.right));
+        safeLeft = Math.max(0, Math.round(win.safeArea.left || 0));
+      }
+      const safeReserve = Math.max(reservedX, Math.max(safeRight, safeLeft) + reservedX);
       if (rect && rect.height > 0 && width > 0) {
         navTop = Math.round(rect.bottom + 10);        // 移到膠囊下方
         const capsuleRight = Math.max(0, Math.round(width - rect.right));
-        navRight = Math.max(reservedX, capsuleRight); // 左右預留空間（避開靈動島）
+        navRight = Math.max(safeReserve, capsuleRight); // 預留空間 + 安全區（避開靈動島）
       } else if (width > 0 && height > 0) {
         navTop = Math.round(height * 0.16);
-        navRight = reservedX || Math.round(width * 0.05);
+        navRight = safeReserve || Math.round(width * 0.05);
       }
     } catch (e) {
       // 用預設值
