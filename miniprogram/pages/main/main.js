@@ -161,6 +161,7 @@ Page({
 
   onSettingsTap() {
     console.log('[main] tap 設定');
+    wx.navigateTo({ url: '/pages/settings/settings' });
   },
 
   onLogoutTap() {

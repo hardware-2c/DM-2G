@@ -1,0 +1,259 @@
+.settings {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  padding-left: var(--safe-x);
+  padding-right: var(--safe-x);
+  background-color: #131313;
+  overflow: hidden;
+}
+
+/* ---------- 左側欄 ---------- */
+.side {
+  width: 12vw;
+  padding-top: 3.2vh;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.side-top {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding-left: 1vw;
+}
+
+.mini-gear {
+  width: 3.4vh;
+  height: 3.4vh;
+  margin-top: 0.2vh;
+  margin-right: 1.2vh;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI2ZmZmZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzQuNzggMTguMDEgTDM4Ljg3IDE4LjMzIEwzOC44NyAyMi42NyBMMzQuNzggMjIuOTkgTDMyLjM2IDI4Ljg0IEwzNS4wMyAzMS45NSBMMzEuOTUgMzUuMDMgTDI4Ljg0IDMyLjM2IEwyMi45OSAzNC43OCBMMjIuNjcgMzguODcgTDE4LjMzIDM4Ljg3IEwxOC4wMSAzNC43OCBMMTIuMTYgMzIuMzYgTDkuMDUgMzUuMDMgTDUuOTcgMzEuOTUgTDguNjQgMjguODQgTDYuMjIgMjIuOTkgVDIuMTMgMjIuNjcgVDIuMTMgMTguMzMgTDYuMjIgMTguMDEgTDguNjQgMTIuMTYgTDUuOTcgOS4wNSBMOS4wNSA1Ljk3IEwxMi4xNiA4LjY0IEwxOC4wMSA2LjIyIEwxOC4zMyAyLjEzIEwyMi42NyAyLjEzIEwyMi45OSA2LjIyIEwyOC44NCA4LjY0IEwzMS45NSA1Ljk3IEwzNS4wMyA5LjA1IEwzMi4zNiAxMi4xNiBaIE0yNi4zMCAyMC41MCBBNS44MCA1LjgwIDAgMSAwIDE0LjcwIDIwLjUwIEE1LjgwIDUuODAgMCAxIDAgMjYuMzAgMjAuNTAgWiIvPjwvc3ZnPg==");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.side-titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-title {
+  font-size: 2.2vh;
+  line-height: 1.2;
+  color: #cfcfcf;
+}
+
+.side-current {
+  margin-top: 0.4vh;
+  font-size: 2.8vh;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.side-icons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 7.4vh;
+}
+
+.side-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.2vh;
+  height: 5.2vh;
+  margin-bottom: 4.4vh;
+  border-radius: 50%;
+  opacity: 0.75;
+  box-sizing: border-box;
+}
+
+.side-icon.active {
+  opacity: 1;
+  border: 0.22vh solid #ffffff;
+  box-shadow: 0 0 0 0.4vh rgba(255, 255, 255, 0.12);
+}
+
+.side-icon-inner {
+  width: 3.4vh;
+  height: 3.4vh;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.icon-sound {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTEwIDI0IGgxMSBMMzYgMTIgdjQwIEwyMSA0MCBIMTAgeiIgZmlsbD0iI2ZmZmZmZiIvPjxwYXRoIGQ9Ik00NCAyNCBhMTIgMTIgMCAwIDEgMCAxNiBNNTAgMTggYTIwIDIwIDAgMCAxIDAgMjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=");
+}
+
+.icon-lang {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iOCIgeT0iOCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjQiLz48dGV4dCB4PSIzMiIgeT0iNDUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjMyIiBmb250LXdlaWdodD0iNjAwIiBmaWxsPSIjZmZmZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mloc8L3RleHQ+PC9zdmc+");
+}
+
+.icon-account {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iOCIgeT0iMTIiIHdpZHRoPSI0OCIgaGVpZ2h0PSI0MCIgcng9IjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PGNpcmNsZSBjeD0iMjQiIGN5PSIyOCIgcj0iNiIgZmlsbD0iI2ZmZmZmZiIvPjxwYXRoIGQ9Ik0xNCA0NCBhMTAgOCAwIDAgMSAyMCAwIiBmaWxsPSIjZmZmZmZmIi8+PHJlY3QgeD0iMzgiIHk9IjI0IiB3aWR0aD0iMTQiIGhlaWdodD0iNCIgZmlsbD0iI2ZmZmZmZiIvPjxyZWN0IHg9IjM4IiB5PSIzNCIgd2lkdGg9IjE0IiBoZWlnaHQ9IjQiIGZpbGw9IiNmZmZmZmYiLz48L3N2Zz4=");
+}
+
+/* ---------- 內容 ---------- */
+.content {
+  position: relative;
+  flex: 1;
+  padding-top: 8.2vh;
+  padding-right: 4vw;
+}
+
+.section-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.section-gap {
+  margin-top: 2.6vh;
+}
+
+.section-title {
+  margin-left: 0.6vh;
+  margin-bottom: 1vh;
+  font-size: 3.4vh;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.section-rule {
+  height: 0.22vh;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1.6vh;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  height: 8.6vh;
+  box-sizing: border-box;
+  border-bottom: 0.14vh solid rgba(255, 255, 255, 0.7);
+}
+
+.row-label {
+  width: 70%;
+  display: flex;
+  align-items: center;
+  padding-left: 2vw;
+  box-sizing: border-box;
+  background: linear-gradient(90deg, #c5c6ca, #d1d2d6);
+  font-size: 3.1vh;
+  color: #2b2b2b;
+}
+
+.row-value {
+  width: 30%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: #d6d7db;
+  color: #333333;
+}
+
+.volume-control {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  padding: 0 1.4vw 0 1.8vh;
+  box-sizing: border-box;
+}
+
+.speaker-mini {
+  width: 2.8vh;
+  height: 2.8vh;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTggMjQgaDExIEwzNCAxMiB2NDAgTDE5IDQwIEg4IHoiIGZpbGw9IiM1YjViNWIiLz48cGF0aCBkPSJNNDIgMjQgYTEyIDEyIDAgMCAxIDAgMTYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzViNWI1YiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.vol-slider {
+  flex: 1;
+  margin: 0 1.2vh;
+}
+
+.vol-num {
+  width: 3.2vh;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 2.8vh;
+  color: #555555;
+}
+
+.picker-wrap {
+  display: block;
+  width: 100%;
+}
+
+.picker-text {
+  font-size: 3vh;
+  color: #2f2f2f;
+}
+
+.caret {
+  width: 0;
+  height: 0;
+  margin-left: 2.2vh;
+  border-left: 0.8vh solid transparent;
+  border-right: 0.8vh solid transparent;
+  border-top: 1.1vh solid #4a4a4a;
+}
+
+.chevron {
+  width: 1.4vh;
+  height: 1.4vh;
+  margin-left: 2vh;
+  border-top: 0.36vh solid #3b3b3b;
+  border-right: 0.36vh solid #3b3b3b;
+  transform: rotate(45deg);
+}
+
+/* ---------- 右上角關閉 ---------- */
+.close-x {
+  position: absolute;
+  top: 3.6vh;
+  right: 0;
+  width: 4.6vh;
+  height: 4.6vh;
+}
+
+.cx-line {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5.4vh;
+  height: 0.32vh;
+  margin-left: -2.7vh;
+  margin-top: -0.16vh;
+  background-color: #ffffff;
+  border-radius: 0.2vh;
+}
+
+.cx-a {
+  transform: rotate(45deg);
+}
+
+.cx-b {
+  transform: rotate(-45deg);
+}
