@@ -8,6 +8,8 @@ Page({
   data: {
     tab: 'sound',
     tabLabel: '聲音',
+    closeTop: 12,
+    closeRight: 90,
     volAll: 10,
     volMusic: 10,
     volVoice: 10,
@@ -16,6 +18,36 @@ Page({
     gameLangIndex: 0,
     voiceLangs: ['華語', '英語'],
     voiceLangIndex: 0
+  },
+
+  onLoad() {
+    this.layoutCloseBtn();
+  },
+
+  // 右上角關閉按鈕要避開微信膠囊（⋯／◎）：放到膠囊左邊、垂直置中對齊
+  layoutCloseBtn() {
+    let closeTop = 12;
+    let closeRight = 90;
+    try {
+      const win = (typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync()) || {};
+      const width = win.windowWidth || 0;
+      const height = win.windowHeight || 0;
+      let rect = null;
+      if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
+        rect = wx.getMenuButtonBoundingClientRect();
+      }
+      if (rect && rect.height > 0 && width > 0) {
+        const btnSize = Math.round(height * 0.046);        // .close-x 高度 4.6vh
+        closeTop = Math.max(0, Math.round(rect.top + (rect.height - btnSize) / 2));
+        closeRight = Math.round(width - rect.left + 10);   // 膠囊左緣再往左 10px
+      } else if (width > 0 && height > 0) {
+        closeTop = Math.round(height * 0.03);
+        closeRight = Math.round(width * 0.12);
+      }
+    } catch (e) {
+      // 用預設值
+    }
+    this.setData({ closeTop, closeRight });
   },
 
   onTabTap(e) {

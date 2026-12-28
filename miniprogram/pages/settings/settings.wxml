@@ -11,13 +11,13 @@
 
     <view class="side-icons">
       <view class="side-icon {{tab === 'sound' ? 'active' : ''}}" catchtap="onTabTap" data-tab="sound">
-        <view class="side-icon-inner icon-sound"></view>
+        <image class="side-icon-img" src="/assets/icons/tab_sound.png" mode="aspectFit" />
       </view>
       <view class="side-icon {{tab === 'lang' ? 'active' : ''}}" catchtap="onTabTap" data-tab="lang">
-        <view class="side-icon-inner icon-lang"></view>
+        <image class="side-icon-img" src="/assets/icons/tab_lang.png" mode="aspectFit" />
       </view>
       <view class="side-icon {{tab === 'account' ? 'active' : ''}}" catchtap="onTabTap" data-tab="account">
-        <view class="side-icon-inner icon-account"></view>
+        <image class="side-icon-img" src="/assets/icons/tab_account.png" mode="aspectFit" />
       </view>
     </view>
   </view>
@@ -126,8 +126,8 @@
       </view>
     </block>
 
-    <!-- 右上角關閉 -->
-    <view class="close-x" catchtap="onCloseTap">
+    <!-- 右上角關閉（避開微信膠囊；位置由 JS 用 getMenuButtonBoundingClientRect 計算） -->
+    <view class="close-x" style="top:{{closeTop}}px; right:{{closeRight}}px;" catchtap="onCloseTap">
       <view class="cx-line cx-a"></view>
       <view class="cx-line cx-b"></view>
     </view>
