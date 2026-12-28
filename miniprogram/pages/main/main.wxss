@@ -342,3 +342,46 @@
 .logout-btn-text--confirm {
   color: #181818;
 }
+
+/* ---------- 歡迎提示（已登入進入背景頁） ---------- */
+.welcome-banner {
+  position: absolute;
+  top: 8.5vh;
+  left: 50%;
+  width: 39.8vw;
+  height: 11.7vh;
+  box-sizing: border-box;
+  padding: 0 3.5vh 0 5.2vh;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background-color: #f6f6f7;
+  border-radius: 0.8vh;
+  transform: translate(-50%, -22vh);
+  transition: transform 0.4s ease;
+  z-index: 25;
+}
+
+.welcome-banner.is-in {
+  transform: translate(-50%, 0);
+}
+
+.banner-icon {
+  width: 6.4vh;
+  height: 6.4vh;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiNlZGI4NjQiLz48cmVjdCB4PSIxNiIgeT0iMjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIyNCIgcng9IjQiIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMTcgMjMgTDMyIDM2IEw0NyAyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWRiODY0IiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.banner-text {
+  margin-left: 2.4vh;
+  font-size: 4.4vh;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #1e1e1e;
+  white-space: nowrap;
+}

@@ -8,17 +8,43 @@ Page({
     showLogin: false,
     loggedIn: false,
     showLogoutConfirm: false,
+    showWelcomeBanner: false,
+    bannerIn: false,
     account: '',
     password: ''
   },
 
   onLoad() {
     this.layoutCornerNav();
-    this.checkLogin();
+    const loggedIn = this.checkLogin();
+    if (loggedIn) this.playWelcomeBanner();
+  },
+
+  onUnload() {
+    ['_bannerDownTimer', '_bannerUpTimer', '_bannerHideTimer'].forEach((k) => {
+      if (this[k]) clearTimeout(this[k]);
+    });
   },
 
   onShow() {
     this.checkLogin();
+  },
+
+  // 已登入進入背景頁：頂部歡迎提示滑下 → 停 2 秒 → 收回
+  playWelcomeBanner() {
+    if (this._bannerPlayed) return;
+    this._bannerPlayed = true;
+    this.setData({ showWelcomeBanner: true, bannerIn: false });
+    this._bannerDownTimer = setTimeout(() => {
+      this.setData({ bannerIn: true });
+    }, 50);
+    // 滑下 400ms + 停留 2000ms 後收回
+    this._bannerUpTimer = setTimeout(() => {
+      this.setData({ bannerIn: false });
+      this._bannerHideTimer = setTimeout(() => {
+        this.setData({ showWelcomeBanner: false });
+      }, 420);
+    }, 50 + 400 + 2000);
   },
 
   // 進入「背景」頁前自動檢查是否已登入（目前用本機 storage 的登入標記）
@@ -30,6 +56,7 @@ Page({
       loggedIn = false;
     }
     this.setData({ loggedIn, showLogin: !loggedIn });
+    return loggedIn;
   },
 
   // 所有按鈕默認要避開右上角微信膠囊（「離開」）；這裡把公告／登入放到膠囊下方並靠右對齊
