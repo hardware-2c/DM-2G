@@ -250,6 +250,11 @@
 
 /* ---------- 已登入：開始遊戲 ---------- */
 .start-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 74vh;
+  text-align: center;
   font-size: 6.4vh;
   font-weight: 700;
   letter-spacing: 0.5vh;
