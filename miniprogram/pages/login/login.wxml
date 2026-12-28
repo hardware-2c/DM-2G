@@ -1,0 +1,28 @@
+<view class="login">
+  <!-- 第一階段：LOGO（不可點擊；2 秒後漸出） -->
+  <view wx:if="{{stage === 'logo'}}" class="layer logo-layer {{show ? 'is-in' : 'is-out'}}">
+    <text class="logo-text">LOGO</text>
+  </view>
+
+  <!-- 第二階段：警告（漸入；2.5 秒後自動漸出，然後進入下一頁；全程不可點擊） -->
+  <view wx:elif="{{stage === 'warning'}}" class="layer warning-layer {{show ? 'is-in' : 'is-out'}}">
+    <view class="warning-content">
+      <text class="warning-title">警告：遊戲前詳閱</text>
+
+      <view class="warning-divider">
+        <view class="divider-mark">
+          <view class="divider-diamond"></view>
+        </view>
+        <view class="divider-line"></view>
+        <view class="divider-mark">
+          <view class="divider-diamond"></view>
+        </view>
+      </view>
+
+      <text class="warning-body">有極少數的人在觀看某些視覺影像時可能突然癲癇發作，這些影像包括電玩遊戲中出現的閃光或圖形。在進行電玩遊戲時，這些人可能會出現癲癇症狀。甚至連不具有癲癇史的人，也可能在進行電玩遊戲時，出現類似癲癇症狀。如果您或您的家人有癲癇史，請在進行遊戲之前先和醫生諮詢。如果您在遊玩電玩遊戲時出現以下症狀，包括眼睛疼痛、視覺異常、偏頭痛、痙攣或意識障礙（諸如昏迷）等，請立即中止遊戲，並且請您於再次進行本遊戲之前諮詢您的醫生。</text>
+    </view>
+  </view>
+
+  <!-- 左下角：自動識別的裝置語言代號（zh／cn／en／pt） -->
+  <text class="lang-code">({{langCode}})</text>
+</view>

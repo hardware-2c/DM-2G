@@ -1,0 +1,21 @@
+<view class="main-bg" bindtap="onBlankTap">
+  <text class="main-title">背景</text>
+
+  <!-- 右上角：公告／登入（避開右上角微信「離開」膠囊；位置由 JS 以 getMenuButtonBoundingClientRect 計算） -->
+  <view class="corner-nav" style="top:{{navTop}}px; right:{{navRight}}px;">
+    <view class="nav-item" catchtap="onAnnounceTap">
+      <view class="nav-icon icon-notice">
+        <view class="peg peg-left"></view>
+        <view class="peg peg-right"></view>
+        <view class="bar bar1"></view>
+        <view class="bar bar2"></view>
+      </view>
+      <text class="nav-label">公告</text>
+    </view>
+
+    <view class="nav-item" catchtap="onLoginTap">
+      <view class="nav-icon icon-login"></view>
+      <text class="nav-label">登入</text>
+    </view>
+  </view>
+</view>

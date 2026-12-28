@@ -1,0 +1,97 @@
+.main-bg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background-color: #131313;
+  overflow: hidden;
+}
+
+.main-title {
+  font-size: 6vh;
+  font-weight: 600;
+  letter-spacing: 0.5vh;
+  color: #ffffff;
+}
+
+/* ---------- 右上角：公告／登入 ---------- */
+.corner-nav {
+  position: absolute;
+  top: 16vh;
+  right: 5vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.nav-item + .nav-item {
+  margin-top: 4.4vh;
+}
+
+.nav-icon {
+  position: relative;
+  width: 3.6vh;
+  height: 3.6vh;
+  box-sizing: border-box;
+}
+
+.nav-label {
+  margin-top: 1.5vh;
+  font-size: 1.95vh;
+  line-height: 1.15;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+/* 公告：圓角方框＋頂部兩個釘＋兩條內線 */
+.icon-notice {
+  border: 0.42vh solid #ffffff;
+  border-radius: 0.55vh;
+}
+
+.icon-notice .peg {
+  position: absolute;
+  top: -1.05vh;
+  width: 0.42vh;
+  height: 1.5vh;
+  background-color: #ffffff;
+}
+
+.icon-notice .peg-left {
+  left: 0.62vh;
+}
+
+.icon-notice .peg-right {
+  right: 0.62vh;
+}
+
+.icon-notice .bar {
+  position: absolute;
+  left: 0.62vh;
+  height: 0.4vh;
+  background-color: #ffffff;
+}
+
+.icon-notice .bar1 {
+  top: 0.92vh;
+  width: 1.7vh;
+}
+
+.icon-notice .bar2 {
+  top: 1.75vh;
+  width: 1.05vh;
+}
+
+/* 登入：粗圓環 */
+.icon-login {
+  border: 0.42vh solid #ffffff;
+  border-radius: 50%;
+}
