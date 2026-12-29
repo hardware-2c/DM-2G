@@ -1,8 +1,59 @@
 page {
+  --press-gold: #d8c597;
   --safe-x: 4.875vh; /* 左右預設預留空間 = 「公告」寬度 ×1.25 */
-  --safe-top: 4.875vh; /* 上方預設預留空間（所有文字／符號都要避開） */
+  --safe-top: 14vh; /* 尚未量到膠囊前的上邊距 */
   height: 100%;
   background-color: #131313;
   color: #ffffff;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+
+/* 只在尚未量到視窗時使用；超寬橫屏先避開兩邊的缺口。 */
+@media (min-aspect-ratio: 2/1) {
+  page { --safe-x: 13.5vh; }
+}
+
+/* 背景滿版，前景取微信量度值與 WebView 安全區的較大者。 */
+.ui-screen {
+  --left: var(--pad-left, var(--safe-x));
+  --right: var(--pad-right, var(--safe-x));
+  --top: var(--pad-top, var(--safe-top));
+  --bottom: var(--pad-bottom, 0px);
+}
+
+@supports (width: max(1px, 2px)) {
+  .ui-screen {
+    --left: max(var(--pad-left, var(--safe-x)), env(safe-area-inset-left, 0px));
+    --right: max(var(--pad-right, var(--safe-x)), env(safe-area-inset-right, 0px));
+    --top: max(var(--pad-top, var(--safe-top)), env(safe-area-inset-top, 0px));
+    --bottom: max(var(--pad-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.safe-frame {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  top: var(--top);
+  bottom: var(--bottom);
+}
+
+.safe-padding {
+  box-sizing: border-box;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+}
+
+/* 按壓色取自參考圖的第四個圖示。白色及彩色圖都只需要一份透明素材。 */
+.ink-icon {
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 0.16vh 0.15vh rgba(10, 15, 29, 0.8));
+}
+
+.ui-screen .is-pressed {
+  color: var(--press-gold);
+}
+
+.ui-screen .is-pressed .ink-icon {
+  filter: brightness(0) invert(65%) sepia(90%) hue-rotate(5deg) saturate(109%) drop-shadow(0 0.16vh 0.15vh rgba(10, 15, 29, 0.8));
 }

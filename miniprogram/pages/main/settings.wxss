@@ -8,9 +8,6 @@
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
-  padding-left: var(--pad-left, var(--safe-x));
-  padding-right: var(--pad-right, var(--safe-x));
-  padding-top: var(--pad-top, var(--safe-top));
   background-color: rgba(10, 10, 12, 0.12);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -35,6 +32,7 @@
   position: relative;
   z-index: 1;
   width: 8vw;
+  min-width: 13vh;
   padding-top: 0;
   display: flex;
   flex-direction: column;
@@ -45,20 +43,14 @@
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  margin-top: -1.1vh; /* 向上移半個「設定」字高（字高 2.2vh） */
   padding-left: 0;
 }
 
 .mini-gear {
   width: 3.4vh;
   height: 3.4vh;
-  margin-top: 0.2vh;
-  margin-right: 1.2vh;
+  margin: 0.2vh 1.2vh 0 0;
   flex-shrink: 0;
-  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI2ZmZmZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzQuNzggMTguMDEgTDM4Ljg3IDE4LjMzIEwzOC44NyAyMi42NyBMMzQuNzggMjIuOTkgTDMyLjM2IDI4Ljg0IEwzNS4wMyAzMS45NSBMMzEuOTUgMzUuMDMgTDI4Ljg0IDMyLjM2IEwyMi45OSAzNC43OCBMMjIuNjcgMzguODcgTDE4LjMzIDM4Ljg3IEwxOC4wMSAzNC43OCBMMTIuMTYgMzIuMzYgTDkuMDUgMzUuMDMgTDUuOTcgMzEuOTUgTDguNjQgMjguODQgTDYuMjIgMjIuOTkgVDIuMTMgMjIuNjcgVDIuMTMgMTguMzMgTDYuMjIgMTguMDEgTDguNjQgMTIuMTYgTDUuOTcgOS4wNSBMOS4wNSA1Ljk3IEwxMi4xNiA4LjY0IEwxOC4wMSA2LjIyIEwxOC4zMyAyLjEzIEwyMi42NyAyLjEzIEwyMi45OSA2LjIyIEwyOC44NCA4LjY0IEwzMS45NSA1Ljk3IEwzNS4wMyA5LjA1IEwzMi4zNiAxMi4xNiBaIE0yNi4zMCAyMC41MCBBNS44MCA1LjgwIDAgMSAwIDE0LjcwIDIwLjUwIEE1LjgwIDUuODAgMCAxIDAgMjYuMzAgMjAuNTAgWiIvPjwvc3ZnPg==");
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
 }
 
 .side-titles {
@@ -91,9 +83,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 5.2vh;
-  height: 5.2vh;
-  margin-bottom: 4.4vh;
+  width: 7.6vh;
+  height: 7.6vh;
+  margin-bottom: 2vh;
   border-radius: 50%;
   opacity: 0.75;
   box-sizing: border-box;
@@ -101,13 +93,17 @@
 
 .side-icon.active {
   opacity: 1;
-  border: 0.22vh solid #ffffff;
+  border: 0.22vh solid currentColor;
   box-shadow: 0 0 0 0.4vh rgba(255, 255, 255, 0.12);
 }
 
+.side-icon.is-pressed {
+  opacity: 1;
+}
+
 .side-icon-img {
-  width: 3.4vh;
-  height: 3.4vh;
+  width: 4.7vh;
+  height: 4.7vh;
 }
 
 /* ---------- 內容 ---------- */
@@ -115,7 +111,8 @@
   position: relative;
   z-index: 1;
   flex: 1;
-  padding-top: 4.4vh;
+  min-width: 0;
+  padding-top: 5.8vh;
   padding-right: 1vw;
 }
 
@@ -242,29 +239,22 @@
 /* ---------- 右上角關閉 ---------- */
 .close-x {
   position: absolute;
-  top: 12px;
-  right: 90px;
+  top: var(--top);
+  right: var(--right);
   z-index: 5;
-  width: 4.6vh;
-  height: 4.6vh;
+  width: var(--rail-size);
+  height: var(--rail-size);
 }
 
-.cx-line {
+.close-glyph {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 5.4vh;
-  height: 0.32vh;
-  margin-left: -2.7vh;
-  margin-top: -0.16vh;
-  background-color: #ffffff;
-  border-radius: 0.2vh;
+  width: 4.2vh;
+  height: 4.2vh;
+  transform: translate(-50%, -50%);
 }
 
-.cx-a {
-  transform: rotate(45deg);
-}
-
-.cx-b {
-  transform: rotate(-45deg);
+.is-pressed .row-value {
+  background: var(--press-gold);
 }

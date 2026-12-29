@@ -8,8 +8,9 @@
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
-  padding-left: var(--pad-left, var(--safe-x));
-  padding-right: var(--pad-right, var(--safe-x));
+  --rail-size: 11.1vh;
+  padding-left: var(--left);
+  padding-right: var(--right);
   background-color: #add8e6;
   overflow: hidden;
 }
@@ -24,81 +25,39 @@
 /* ---------- 右上角：公告／登入 ---------- */
 .corner-nav {
   position: absolute;
-  top: 16vh;
-  right: 5vw;
+  top: var(--top);
+  right: var(--right);
+  width: var(--rail-size);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
+/* 兩字與四字標籤共用固定中線；空白處不再改變整列寬度。 */
 .nav-item {
+  width: 100%;
+  height: var(--rail-size);
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.nav-item + .nav-item {
-  margin-top: 4.4vh;
+  justify-content: center;
 }
 
 .nav-icon {
   position: relative;
-  width: 3.6vh;
-  height: 3.6vh;
+  width: 4.45vh;
+  height: 4.45vh;
   box-sizing: border-box;
 }
 
 .nav-label {
-  margin-top: 1.5vh;
-  font-size: 1.95vh;
-  line-height: 1.15;
-  letter-spacing: 0.05em;
-  color: #ffffff;
-}
-
-/* 公告：圓角方框＋頂部兩個釘＋兩條內線 */
-.icon-notice {
-  border: 0.42vh solid #ffffff;
-  border-radius: 0.55vh;
-}
-
-.icon-notice .peg {
-  position: absolute;
-  top: -1.05vh;
-  width: 0.42vh;
-  height: 1.5vh;
-  background-color: #ffffff;
-}
-
-.icon-notice .peg-left {
-  left: 0.62vh;
-}
-
-.icon-notice .peg-right {
-  right: 0.62vh;
-}
-
-.icon-notice .bar {
-  position: absolute;
-  left: 0.62vh;
-  height: 0.4vh;
-  background-color: #ffffff;
-}
-
-.icon-notice .bar1 {
-  top: 0.92vh;
-  width: 1.7vh;
-}
-
-.icon-notice .bar2 {
-  top: 1.75vh;
-  width: 1.05vh;
-}
-
-/* 登入：粗圓環 */
-.icon-login {
-  border: 0.42vh solid #ffffff;
-  border-radius: 50%;
+  margin-top: 1.3vh;
+  font-size: 2.1vh;
+  line-height: 1.1;
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: center;
+  text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.85);
 }
 
 /* ---------- 未登入：登入面板 ---------- */
@@ -118,6 +77,8 @@
 .login-panel {
   position: relative;
   width: 41.2vw;
+  min-width: 65vh;
+  max-width: 100%;
   box-sizing: border-box;
   padding: 3.9vh 2.2vw 4.4vh;
   background-color: #ededef;
@@ -133,70 +94,19 @@
   height: 4.6vh;
 }
 
-.icon-back {
-  position: relative;
+.panel-key {
   display: flex;
   align-items: center;
-  width: 4.4vh;
-  height: 4.6vh;
+  justify-content: center;
+  width: 8vh;
+  height: 8vh;
+  margin: 0 -1.8vh;
 }
 
-.back-chevron {
-  width: 2vh;
-  height: 2vh;
-  margin-left: 0.8vh;
-  border-left: 0.4vh solid #6a6d73;
-  border-bottom: 0.4vh solid #6a6d73;
-  box-sizing: border-box;
-  transform: rotate(45deg);
-}
-
-.back-dot {
-  position: absolute;
-  left: 2.7vh;
-  top: 2vh;
-  width: 0.5vh;
-  height: 0.5vh;
-  border-radius: 50%;
-  background-color: #6a6d73;
-}
-
-.icon-close {
-  position: relative;
+.panel-glyph {
   width: 4.4vh;
   height: 4.4vh;
-}
-
-.x-arm {
-  position: absolute;
-  width: 1.8vh;
-  height: 0.38vh;
-  border-radius: 0.2vh;
-  background-color: #6a6d73;
-}
-
-.x-tl {
-  left: 0.2vh;
-  top: 1.05vh;
-  transform: rotate(45deg);
-}
-
-.x-br {
-  right: 0.2vh;
-  bottom: 1.05vh;
-  transform: rotate(45deg);
-}
-
-.x-tr {
-  right: 0.2vh;
-  top: 1.05vh;
-  transform: rotate(-45deg);
-}
-
-.x-bl {
-  left: 0.2vh;
-  bottom: 1.05vh;
-  transform: rotate(-45deg);
+  filter: brightness(0.43);
 }
 
 .panel-inputs {
@@ -232,9 +142,15 @@
 }
 
 .link-orange {
+  padding: 1.8vh 0;
+  margin: -1.8vh 0;
   font-size: 2.9vh;
   line-height: 1.2;
   color: #e8b25f;
+}
+
+.link-orange.is-pressed {
+  text-shadow: 0 0.1vh 0.35vh #54401d;
 }
 
 .btn-enter {
@@ -259,32 +175,24 @@
 }
 
 .start-title {
-  position: absolute;
-  left: 0;
-  right: 0;
+  position: fixed;
+  left: var(--left);
+  right: var(--right);
   top: 74vh;
   text-align: center;
   font-size: 6.4vh;
   font-weight: 700;
   letter-spacing: 0.5vh;
-  color: #ffffff;
   text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.45);
 }
 
 /* 觸控區留在安全區內，底條的漸層則以整個畫面為準。 */
-.entry-surface {
-  position: absolute;
-  top: var(--pad-top, var(--safe-top));
-  left: var(--pad-left, var(--safe-x));
-  right: var(--pad-right, var(--safe-x));
-  bottom: 0;
-}
-
 .entry-bar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 4.73vh;
+  bottom: max(4.73vh, var(--bottom));
   height: 5.56vh;
   display: flex;
   align-items: center;
@@ -294,36 +202,18 @@
   background: linear-gradient(90deg, transparent 20%, rgba(0, 0, 0, 0.42) 40%, rgba(0, 0, 0, 0.42) 60%, transparent 80%);
 }
 
-.entry-bar.is-pressed {
+.entry-surface.is-pressed .entry-bar {
   color: #141418;
   background: linear-gradient(90deg,
-    rgba(255, 255, 255, 0) 9.5%, rgba(255, 255, 255, 0.2) 20%,
-    rgba(255, 255, 255, 0.58) 35%, rgba(255, 255, 255, 0.75) 43%,
-    rgba(255, 255, 255, 0.8) 50%,
-    rgba(255, 255, 255, 0.75) 57%, rgba(255, 255, 255, 0.58) 65%,
-    rgba(255, 255, 255, 0.2) 80%, rgba(255, 255, 255, 0) 90.5%);
+    rgba(216, 197, 151, 0) 9.5%, rgba(216, 197, 151, 0.2) 20%,
+    rgba(216, 197, 151, 0.58) 35%, var(--press-gold) 50%,
+    rgba(216, 197, 151, 0.58) 65%, rgba(216, 197, 151, 0.2) 80%, rgba(216, 197, 151, 0) 90.5%);
 }
 
 .entry-text {
   font-size: 3vh;
   line-height: 1;
   font-weight: 600;
-}
-
-/* 設定：齒輪（SVG data URI，48x48） */
-.icon-gear {
-  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI2ZmZmZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzQuNzggMTguMDEgTDM4Ljg3IDE4LjMzIEwzOC44NyAyMi42NyBMMzQuNzggMjIuOTkgTDMyLjM2IDI4Ljg0IEwzNS4wMyAzMS45NSBMMzEuOTUgMzUuMDMgTDI4Ljg0IDMyLjM2IEwyMi45OSAzNC43OCBMMjIuNjcgMzguODcgTDE4LjMzIDM4Ljg3IEwxOC4wMSAzNC43OCBMMTIuMTYgMzIuMzYgTDkuMDUgMzUuMDMgTDUuOTcgMzEuOTUgTDguNjQgMjguODQgTDYuMjIgMjIuOTkgTDIuMTMgMjIuNjcgTDIuMTMgMTguMzMgTDYuMjIgMTguMDEgTDguNjQgMTIuMTYgTDUuOTcgOS4wNSBMOS4wNSA1Ljk3IEwxMi4xNiA4LjY0IEwxOC4wMSA2LjIyIEwxOC4zMyAyLjEzIEwyMi42NyAyLjEzIEwyMi45OSA2LjIyIEwyOC44NCA4LjY0IEwzMS45NSA1Ljk3IEwzNS4wMyA5LjA1IEwzMi4zNiAxMi4xNiBaIE0yNi4zMCAyMC41MCBBNS44MCA1LjgwIDAgMSAwIDE0LjcwIDIwLjUwIEE1LjgwIDUuODAgMCAxIDAgMjYuMzAgMjAuNTAgWiIvPjxwYXRoIGZpbGw9IiNmZmZmZmYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTQ0LjI5IDM3Ljg2IEw0Ni40NCAzOC41NCBMNDUuODQgNDAuODggTDQzLjYzIDQwLjQ0IEw0MS40NSA0My4wMyBMNDIuMjYgNDUuMTQgTDQwLjA2IDQ2LjEzIEwzOS4wMiA0NC4xMyBMMzUuNjQgNDQuMDQgTDM0LjUwIDQ1Ljk5IEwzMi4zNSA0NC44OCBMMzMuMjcgNDIuODIgTDMxLjIzIDQwLjEyIEwyOS4wMCA0MC40NSBMMjguNTIgMzguMDggTDMwLjcwIDM3LjUxIEwzMS41NCAzNC4yMyBMMjkuODkgMzIuNjkgTDMxLjQ1IDMwLjg0IEwzMy4yNSAzMi4xOSBMMzYuMzQgMzAuODAgTDM2LjUyIDI4LjU1IEwzOC45NCAyOC42MiBMMzkuMDAgMzAuODcgTDQyLjAxIDMyLjQxIEw0My44OCAzMS4xNiBMNDUuMzQgMzMuMDggTDQzLjYyIDM0LjU0IFogTTQwLjAwIDM3LjUwIEEyLjUwIDIuNTAgMCAxIDAgMzUuMDAgMzcuNTAgQTIuNTAgMi41MCAwIDEgMCA0MC4wMCAzNy41MCBaIi8+PC9zdmc+");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-}
-
-/* 意見回饋：耳機笑臉（SVG data URI，48x48） */
-.icon-feedback {
-  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PGNpcmNsZSBjeD0iMjQiIGN5PSIyNSIgcj0iMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyLjYiLz48cGF0aCBkPSJNMTEgMjQgQTEzIDEzIDAgMCAxIDM3IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cmVjdCB4PSI3IiB5PSIyMiIgd2lkdGg9IjYiIGhlaWdodD0iMTAiIHJ4PSIzIiBmaWxsPSIjZmZmZmZmIi8+PHJlY3QgeD0iMzUiIHk9IjIyIiB3aWR0aD0iNiIgaGVpZ2h0PSIxMCIgcng9IjMiIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMTkgMjkgUTI0IDM0IDI5IDI5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=");
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
 }
 
 /* ---------- 登出確認：確定切換帳號？ ---------- */
@@ -343,6 +233,8 @@
 .logout-dialog {
   box-sizing: border-box;
   width: 35.5vw;
+  min-width: 55vh;
+  max-width: 100%;
   padding: 5.8vh 6.5vh 6.5vh;
   display: flex;
   flex-direction: column;
@@ -399,12 +291,33 @@
   color: #181818;
 }
 
+.btn-enter.is-pressed,
+.logout-btn.is-pressed {
+  background-color: var(--press-gold);
+}
+
+.logout-btn.is-pressed .logout-btn-text {
+  color: #181818;
+}
+
 /* ---------- 歡迎提示（已登入進入背景頁） ---------- */
-.welcome-banner {
+.welcome-frame {
   position: absolute;
-  top: var(--pad-top, 8.5vh);
-  left: 50%;
+  left: var(--left);
+  right: var(--right);
+  top: var(--top);
   height: 11.7vh;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.welcome-banner {
+  pointer-events: auto;
+  max-width: 100%;
+  height: 100%;
   box-sizing: border-box;
   padding: 0 3.5vh 0 5.2vh;
   display: flex;
@@ -412,13 +325,12 @@
   align-items: center;
   background-color: #f6f6f7;
   border-radius: 0.8vh;
-  transform: translate(-50%, -22vh);
+  transform: translateY(-100%);
   transition: transform 0.4s ease;
-  z-index: 25;
 }
 
 .welcome-banner.is-in {
-  transform: translate(-50%, 0);
+  transform: translateY(0);
 }
 
 .banner-icon {
@@ -432,6 +344,9 @@
 }
 
 .banner-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: 2.4vh;
   font-size: 4.4vh;
   line-height: 1.2;

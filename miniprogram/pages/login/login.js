@@ -1,5 +1,5 @@
 const { detectLanguageCode } = require('../../utils/lang.js');
-const { computeSafe } = require('../../utils/safe.js');
+const { updateSafeArea } = require('../../utils/safe.js');
 
 const LOGO_HOLD = 2000;
 const WARN_HOLD = 2500;
@@ -12,13 +12,15 @@ Page({
     stage: 'logo',
     show: true,
     langCode: 'zh',
-    padLeftPx: 0,
-    padRightPx: 0
+    safeStyle: ''
   },
 
+  onReady: updateSafeArea,
+  onResize: updateSafeArea,
+  onShow: updateSafeArea,
+
   onLoad() {
-    const safe = computeSafe();
-    this.setData({ padLeftPx: safe.left, padRightPx: safe.right });
+    updateSafeArea.call(this);
     // LOGO 階段就開始識別裝置語言（顯示在左下角代號）
     const langCode = detectLanguageCode();
     const app = typeof getApp === 'function' ? getApp() : null;
