@@ -18,6 +18,7 @@ Page({
     showLogin: false,
     loggedIn: false,
     showEntry: false,
+    entryPressed: false,
     showLogoutConfirm: false,
     showWelcomeBanner: false,
     bannerIn: false,
@@ -63,6 +64,10 @@ Page({
 
   onShow() {
     this.checkLogin();
+  },
+
+  onHide() {
+    if (this.data.entryPressed) this.setData({ entryPressed: false });
   },
 
   // 已登入進入背景頁／登入成功：頂部歡迎提示滑下 → 停 2 秒 → 收回（每次登入都可重播）
@@ -119,6 +124,28 @@ Page({
     if (this.data.loggedIn && !this.data.showEntry && !this.data.showSettings && !this.data.showLogin) {
       this.setData({ showEntry: true });
     }
+  },
+
+  canEnterGame() {
+    const { loggedIn, showEntry, showLogin, showSettings, showLogoutConfirm } = this.data;
+    return loggedIn && showEntry && !showLogin && !showSettings && !showLogoutConfirm && !this._entering;
+  },
+
+  onEntryTouch(e) {
+    this.setData({ entryPressed: e.type === 'touchstart' && this.canEnterGame() });
+  },
+
+  // 只在微信判定為 tap 後進入；滑動或取消觸控不會換頁。
+  onEntryTap() {
+    if (!this.canEnterGame()) return;
+    this._entering = true;
+    wx.redirectTo({
+      url: '/pages/game/game',
+      fail: () => {
+        this._entering = false;
+        wx.showToast({ title: '未能進入遊戲，請重試', icon: 'none' });
+      }
+    });
   },
 
   noop() {},

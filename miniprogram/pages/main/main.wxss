@@ -271,27 +271,43 @@
   text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.45);
 }
 
-/* 點選進入：底部深色半透明橫條（依截圖：全寬、top 89.5vh、高 6.6vh） */
-.entry-bar {
+/* 觸控區留在安全區內，底條的漸層則以整個畫面為準。 */
+.entry-surface {
   position: absolute;
+  top: var(--pad-top, var(--safe-top));
+  left: var(--pad-left, var(--safe-x));
+  right: var(--pad-right, var(--safe-x));
+  bottom: 0;
+}
+
+.entry-bar {
+  position: fixed;
   left: 0;
   right: 0;
-  top: 89.5vh;
-  height: 6.6vh;
+  bottom: 4.73vh;
+  height: 5.56vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  z-index: 22;
+  pointer-events: none;
+  color: #ffffff;
+  background: linear-gradient(90deg, transparent 20%, rgba(0, 0, 0, 0.42) 40%, rgba(0, 0, 0, 0.42) 60%, transparent 80%);
+}
+
+.entry-bar.is-pressed {
+  color: #141418;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 9.5%, rgba(255, 255, 255, 0.2) 20%,
+    rgba(255, 255, 255, 0.58) 35%, rgba(255, 255, 255, 0.75) 43%,
+    rgba(255, 255, 255, 0.8) 50%,
+    rgba(255, 255, 255, 0.75) 57%, rgba(255, 255, 255, 0.58) 65%,
+    rgba(255, 255, 255, 0.2) 80%, rgba(255, 255, 255, 0) 90.5%);
 }
 
 .entry-text {
-  font-size: 3.7vh;
+  font-size: 3vh;
+  line-height: 1;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #ffffff;
 }
 
 /* 設定：齒輪（SVG data URI，48x48） */

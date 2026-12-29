@@ -25,9 +25,13 @@
   <block wx:if="{{loggedIn}}">
     <text wx:if="{{!showEntry}}" class="start-title">開始遊戲</text>
 
-    <!-- 點選進入（點擊開始遊戲頁空白處後） -->
-    <view wx:if="{{showEntry}}" class="entry-bar">
-      <text class="entry-text">點選進入</text>
+    <!-- 觸控區與右側選單分開，操作選單時不會亮起底條。 -->
+    <view wx:if="{{showEntry}}" class="entry-surface" aria-role="button" aria-label="點選進入"
+      bindtouchstart="onEntryTouch" bindtouchend="onEntryTouch" bindtouchcancel="onEntryTouch"
+      catchtap="onEntryTap">
+      <view class="entry-bar {{entryPressed ? 'is-pressed' : ''}}">
+        <text class="entry-text">點選進入</text>
+      </view>
     </view>
 
     <view class="corner-nav" style="top:{{navTop}}px; right:{{navRight}}px;">
