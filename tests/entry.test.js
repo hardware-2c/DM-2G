@@ -14,6 +14,8 @@ function openEntry(wx = {}) {
   });
   page.setData = (values) => Object.assign(page.data, values);
   page.data.loggedIn = true;
+  page.data.server = 'Asia';
+  page.data.serverLocked = true;
   page.onBlankTap();
   assert.equal(page.data.showEntry, true);
   return page;
@@ -46,13 +48,23 @@ test('完成點按才前往遊戲頁，連點只會跳轉一次', () => {
 
 test('未登入、尚未到入口或正在操作彈窗時，遲到的觸控不會進入遊戲', () => {
   for (const state of [{ loggedIn: false }, { showEntry: false }, { showLogin: true },
-    { showSettings: true }, { showLogoutConfirm: true }]) {
+    { showSettings: true }, { showLogoutConfirm: true }, { showServerModal: true }, { server: '' }]) {
     const page = openEntry({ redirectTo: () => assert.fail('不可穿透彈窗或跳過登入') });
     page.setData(state);
     page.onEntryTouch({ type: 'touchstart' });
     assert.equal(page.data.entryPressed, false);
     page.onEntryTap();
   }
+});
+
+test('未選服時點開始遊戲會開啟伺服器清單，不可繞過進入遊戲', () => {
+  const toasts = [];
+  const page = openEntry({ showToast: ({ title }) => toasts.push(title) });
+  page.setData({ showEntry: false, server: '', serverLocked: false, showServerModal: false });
+  page.onBlankTap();
+  assert.equal(page.data.showEntry, false);
+  assert.equal(page.data.showServerModal, true);
+  assert.match(toasts[0], /伺服器/);
 });
 
 test('轉頁失敗會提示，下一次點按可以重試', () => {

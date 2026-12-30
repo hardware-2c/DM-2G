@@ -110,7 +110,7 @@
 }
 
 .panel-inputs {
-  margin-top: 8.2vh;
+  margin-top: 5.4vh;
 }
 
 .login-input {
@@ -131,6 +131,14 @@
 
 .login-input--gap {
   margin-top: 3.3vh;
+}
+
+.login-error {
+  display: block;
+  margin-top: 2vh;
+  font-size: 2.4vh;
+  line-height: 1.3;
+  color: #c24136;
 }
 
 .panel-links {
@@ -178,12 +186,323 @@
   position: fixed;
   left: var(--left);
   right: var(--right);
-  top: 74vh;
+  top: 69.2vh;
   text-align: center;
-  font-size: 6.4vh;
+  font-size: 5.8vh;
   font-weight: 700;
-  letter-spacing: 0.5vh;
-  text-shadow: 0 0.2vh 0.8vh rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.45vh;
+  text-shadow: 0 0 0.4vh rgba(14, 18, 36, 0.9), 0 0.25vh 0.8vh rgba(0, 0, 0, 0.55);
+}
+
+/* 伺服器膠囊（置於「開始遊戲」正下方，與 start-surface 分層避免觸控冒泡） */
+.server-bar {
+  position: fixed;
+  left: var(--left);
+  right: var(--right);
+  top: 79.8vh;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.server-pill {
+  pointer-events: auto;
+  width: 49vh;
+  max-width: 100%;
+  height: 4.9vh;
+  border-radius: 9999px;
+  border: 0.16vh solid rgba(255, 255, 255, 0.44);
+  background-color: rgba(12, 14, 22, 0.52);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: #ffffff;
+}
+
+.server-pill-badge {
+  width: 2.9vh;
+  height: 2.9vh;
+  border-radius: 50%;
+  background-color: #101116;
+  border: 0.2vh solid #c8b282;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTguNSAxNi41IEwxMy44IDIxLjggTDIzLjUgMTAuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDhjNTk3IiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.server-pill-text {
+  margin-left: 1.15vh;
+  font-size: 2.4vh;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.server-pill.is-pressed {
+  border-color: var(--press-gold);
+  background-color: rgba(216, 197, 151, 0.24);
+  color: var(--press-gold);
+}
+
+/* ---------- 首次登入：伺服器清單彈窗 ---------- */
+.server-mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(10, 12, 22, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 35;
+}
+
+.server-frame {
+  position: relative;
+  width: 130vh;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* 左側外偏倒 L 細線框（對齊參考圖非對稱裝飾） */
+.server-frame::before {
+  content: '';
+  position: absolute;
+  left: -0.9vh;
+  top: 1vh;
+  bottom: 0;
+  width: 0.9vh;
+  border-top: 0.14vh solid rgba(220, 222, 228, 0.55);
+  border-left: 0.14vh solid rgba(220, 222, 228, 0.55);
+  pointer-events: none;
+}
+
+.server-dialog {
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 0 3.2vh 0 0;
+  box-shadow: 0 1vh 3.6vh rgba(0, 0, 0, 0.48);
+}
+
+.server-body {
+  background: linear-gradient(155deg, #d7d8dc 0%, #d2d3d7 100%);
+  padding: 3vh 4.2vh 4.2vh;
+  box-sizing: border-box;
+}
+
+.server-title {
+  display: block;
+  text-align: center;
+  font-size: 3.3vh;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #151518;
+}
+
+.server-divider {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 1.6vh;
+}
+
+.server-rule-line {
+  flex: 1;
+  height: 0.14vh;
+  background-color: #9e9fa5;
+}
+
+.server-dot-tiny {
+  width: 0.42vh;
+  height: 0.42vh;
+  border-radius: 50%;
+  background-color: #9e9fa5;
+  margin: 0 0.55vh;
+  flex-shrink: 0;
+}
+
+.server-dot-mid {
+  width: 0.72vh;
+  height: 0.72vh;
+  border-radius: 50%;
+  background-color: #8f9096;
+  margin: 0 0.45vh;
+  flex-shrink: 0;
+}
+
+.server-dot-ring {
+  width: 0.95vh;
+  height: 0.95vh;
+  border-radius: 50%;
+  border: 0.16vh solid #8f9096;
+  box-sizing: border-box;
+  margin: 0 0.35vh;
+  flex-shrink: 0;
+}
+
+.server-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 3vh;
+}
+
+.server-option {
+  width: calc(50% - 1.1vh);
+  height: 5.8vh;
+  margin-bottom: 1.9vh;
+  padding: 0 2.2vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  background-color: #f2f2f3;
+  border-radius: 0;
+  box-shadow: 0 0.28vh 0.5vh rgba(0, 0, 0, 0.08);
+}
+
+.server-option.is-pressed {
+  background-color: var(--press-gold);
+}
+
+.server-radio {
+  width: 3vh;
+  height: 3vh;
+  border-radius: 50%;
+  background-color: #d6d7da;
+  border: 0.16vh solid #9e9fa5;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  margin-right: 1.8vh;
+}
+
+.server-option.selected .server-radio {
+  background-color: #df9b47;
+  border-color: #df9b47;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTYuOCAxNi42IEwxMy4xIDIyLjkgTDI4LjQgNi4yIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4=");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.server-option-label {
+  font-size: 2.5vh;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #1c1c1e;
+  white-space: nowrap;
+}
+
+.server-hint {
+  display: block;
+  margin-top: 2.6vh;
+  text-align: center;
+  font-size: 2vh;
+  line-height: 1.3;
+  color: #43454b;
+}
+
+.server-footer {
+  position: relative;
+  height: 11vh;
+  background-color: #222326;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.server-watermark {
+  position: absolute;
+  left: 50%;
+  top: -14vh;
+  width: 28vh;
+  height: 28vh;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(168, 146, 102, 0.16) 0%, rgba(168, 146, 102, 0.16) 24%, transparent 25%),
+    radial-gradient(circle, transparent 36%, rgba(168, 146, 102, 0.14) 36.8%, transparent 37.6%),
+    radial-gradient(circle, transparent 46%, rgba(168, 146, 102, 0.12) 46.8%, transparent 47.6%),
+    radial-gradient(circle, transparent 58%, rgba(168, 146, 102, 0.11) 58.8%, transparent 59.6%);
+  pointer-events: none;
+}
+
+.server-btn {
+  position: relative;
+  z-index: 1;
+  width: 41.5vh;
+  max-width: 42%;
+  height: 6.5vh;
+  border-radius: 9999px;
+  background-color: #e6e7e9;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.server-btn--right {
+  margin-left: 6.8vh;
+}
+
+.server-btn::after {
+  content: '';
+  position: absolute;
+  top: 0.42vh;
+  right: 0.42vh;
+  bottom: 0.42vh;
+  left: 0.42vh;
+  border-radius: 9999px;
+  border: 0.14vh solid #c2c3c7;
+  pointer-events: none;
+}
+
+.server-btn.is-pressed {
+  background-color: var(--press-gold);
+}
+
+.server-btn-badge {
+  width: 3.1vh;
+  height: 3.1vh;
+  border-radius: 50%;
+  background-color: #161618;
+  border: 0.2vh solid #b89c6d;
+  margin-right: 1.3vh;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.server-btn-badge--cancel {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTEwIDEwIEwyMiAyMiBNMjIgMTAgTDEwIDIyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=");
+}
+
+.server-btn-badge--confirm {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTguNSAxNi41IEwxMy44IDIxLjggTDIzLjUgMTAuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");
+}
+
+.server-btn-text {
+  font-size: 2.7vh;
+  line-height: 1;
+  font-weight: 700;
+  color: #181818;
+  white-space: nowrap;
 }
 
 /* 觸控區留在安全區內，底條的漸層則以整個畫面為準。 */

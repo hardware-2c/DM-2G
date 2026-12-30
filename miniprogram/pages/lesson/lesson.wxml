@@ -99,7 +99,7 @@
       <view class="challenge pill {{pressed === 'challenge' ? 'is-pressed' : ''}}" aria-role="button"
         data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{inStage ? '返回預覽' : '挑戰'}}</view>
     </view>
-    <text class="uid">UID: —</text>
+    <text class="uid">UID: {{uid || '—'}}</text>
     <view class="exit {{pressed === 'close' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉教學"
       data-key="close" bindtouchstart="onPress" catchtap="onClose">
       <image class="ink-icon" src="/assets/lesson/exit.png" mode="aspectFit" />

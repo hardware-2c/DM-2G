@@ -1,0 +1,36 @@
+import { query } from '../lib/db.js';
+import { createSession, formatUser, validateAccount, validatePassword, verifyPassword } from '../lib/auth.js';
+import { handleCors, handleError, readJsonBody, requireMethod, sendJson } from '../lib/http.js';
+
+export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
+  if (!requireMethod(req, res, 'POST')) return;
+
+  try {
+    const body = await readJsonBody(req);
+    const { usernameLower } = validateAccount(body.account);
+    const password = validatePassword(body.password);
+
+    const rows = await query(
+      `SELECT id, uid, username, password_hash, account_type, server_region, server_locked_at, user_data
+       FROM public.users
+       WHERE username_lower = $1
+       LIMIT 1`,
+      [usernameLower]
+    );
+    const row = rows[0];
+    const ok = verifyPassword(password, row ? row.password_hash : null);
+    if (!row || !ok) {
+      sendJson(res, 401, { code: 'INVALID_CREDENTIALS', error: '帳號或密碼錯誤' });
+      return;
+    }
+
+    const { token } = await createSession(row.id);
+    sendJson(res, 200, {
+      token,
+      user: formatUser(row)
+    });
+  } catch (err) {
+    handleError(res, err, '登入失敗，請稍後再試');
+  }
+}

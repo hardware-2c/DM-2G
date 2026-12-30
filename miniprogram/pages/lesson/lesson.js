@@ -1,6 +1,7 @@
 const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease } = require('../../utils/press.js');
 const { catalog, lessons, training, drills, parseRichText } = require('./content.js');
+const auth = require('../../utils/auth.js');
 const progressKey = 'dm2g_training_local';
 
 function selection(current, index = 0, rows = []) {
@@ -30,22 +31,31 @@ function listFor(tab, query = '') {
 
 Page({
   data: {
-    safeStyle: '', pressed: '', section: 'catalog', tabs: catalog, done: {},
+    safeStyle: '', pressed: '', uid: '', section: 'catalog', tabs: catalog, done: {},
     sections: [{ id: 'catalog', name: '教學目錄' }, { id: 'training', name: '戰術訓練' }],
     rewards: [{ icon: 'special', count: 30 }, { icon: 'catalog', count: 5 }, { icon: 'adventure', count: 1500 }],
     ...listFor(catalog[0])
   },
   onLoad() {
     updateSafeArea.call(this);
+    const session = auth.getStoredSession();
+    const cloudDone = session && session.user && session.user.userData && session.user.userData.trainingDone;
+    if (session && session.user && session.user.uid) this.setData({ uid: String(session.user.uid) });
     if (!wx.getStorageSync) return;
     try {
       const done = wx.getStorageSync(progressKey);
-      if (done && typeof done === 'object') this.setData({ done });
+      const merged = { ...(cloudDone && typeof cloudDone === 'object' ? cloudDone : {}), ...(done && typeof done === 'object' ? done : {}) };
+      if (Object.keys(merged).length) this.setData({ done: merged });
     } catch (e) {
       wx.showToast({ title: '無法讀取訓練進度', icon: 'none' });
     }
   },
-  onShow: updateSafeArea,
+  onShow() {
+    updateSafeArea.call(this);
+    const session = auth.getStoredSession();
+    const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
+    if (uid !== this.data.uid) this.setData({ uid });
+  },
   onReady: updateSafeArea,
   onResize: updateSafeArea,
   onHide: onRelease,

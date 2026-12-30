@@ -56,7 +56,7 @@
       <image class="tool-icon ink-icon" src="/assets/hud/chat.png" mode="aspectFit" />
       <view wx:if="{{unread.chat}}" class="notice-dot" data-entry="chat">!</view>
     </view>
-    <text class="uid">UID: —</text>
+    <text class="uid">UID: {{uid || '—'}}</text>
     <view class="stick {{dragging ? 'dragging' : ''}}" aria-label="滑動搖桿移動" data-key="stick"
       catchtouchstart="onStickStart" catchtouchmove="onStickMove" catchtouchend="onStickEnd" catchtouchcancel="onStickEnd">
       <view class="stick-arrows stick-arrows-shadow"></view>

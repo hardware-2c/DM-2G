@@ -255,6 +255,18 @@
   transform: translate(-50%, -50%);
 }
 
+.row--readonly .row-label {
+  color: #45454a;
+}
+
+.row--readonly .picker-text {
+  font-size: 2.6vh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 1vh;
+}
+
 .is-pressed .row-value {
   background: var(--press-gold);
 }

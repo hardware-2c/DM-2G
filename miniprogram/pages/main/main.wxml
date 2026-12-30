@@ -15,6 +15,14 @@
         <text class="entry-text">點選進入</text>
       </view>
     </view>
+    <view wx:if="{{!showEntry}}" class="server-bar">
+      <view class="server-pill {{pressed === 'serverPill' ? 'is-pressed' : ''}}" aria-role="button"
+        aria-label="伺服器 {{server || '請選擇伺服器'}}" data-key="serverPill"
+        bindtouchstart="onPress" catchtap="onServerPillTap">
+        <view class="server-pill-badge"></view>
+        <text class="server-pill-text">{{server || '請選擇伺服器'}}</text>
+      </view>
+    </view>
   </block>
 
   <!-- 同一列覆蓋所有登入階段，工具按鍵不會觸發整頁點按。 -->
@@ -175,6 +183,14 @@
           <view class="section-rule"></view>
         </view>
         <view class="rows">
+          <view class="row row--readonly">
+            <view class="row-label">帳號資訊</view>
+            <view class="row-value"><text class="picker-text">{{accountLabel || '—'}}（{{accountTypeLabel}}）</text></view>
+          </view>
+          <view class="row row--readonly">
+            <view class="row-label">伺服器 / UID</view>
+            <view class="row-value"><text class="picker-text">{{server || '未選擇'}} / {{uid || '—'}}</text></view>
+          </view>
           <view class="row {{pressed === 'userCenter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="使用者中心"
             data-key="userCenter" data-label="使用者中心" bindtouchstart="onPress" catchtap="onPreviewTap">
             <view class="row-label">使用者中心</view>
@@ -210,6 +226,50 @@
     </view>
   </view>
 
+  <!-- 首次登入：伺服器清單（選定後不可更改） -->
+  <view wx:if="{{showServerModal}}" class="server-mask safe-padding" catchtap="noop">
+    <view class="server-frame" catchtap="noop">
+      <view class="server-dialog">
+        <view class="server-body">
+          <text class="server-title">伺服器清單</text>
+          <view class="server-divider">
+            <view class="server-rule-line"></view>
+            <view class="server-dot-tiny"></view>
+            <view class="server-dot-mid"></view>
+            <view class="server-dot-ring"></view>
+            <view class="server-dot-mid"></view>
+            <view class="server-dot-tiny"></view>
+            <view class="server-rule-line"></view>
+          </view>
+          <view class="server-grid">
+            <view wx:for="{{serverOptions}}" wx:key="id"
+              class="server-option {{pendingServer === item.id ? 'selected' : ''}} {{pressed === item.key ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="{{item.id}}"
+              data-key="{{item.key}}" data-server="{{item.id}}"
+              bindtouchstart="onPress" catchtap="onServerOptionTap">
+              <view class="server-radio"></view>
+              <text class="server-option-label">{{item.id}}</text>
+            </view>
+          </view>
+          <text class="server-hint">首次登入須選擇伺服器，選定後無法更改</text>
+        </view>
+        <view class="server-footer">
+          <view class="server-watermark"></view>
+          <view class="server-btn {{pressed === 'serverCancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="取消"
+            data-key="serverCancel" bindtouchstart="onPress" catchtap="onServerCancelTap">
+            <view class="server-btn-badge server-btn-badge--cancel"></view>
+            <text class="server-btn-text">取消</text>
+          </view>
+          <view class="server-btn server-btn--right {{pressed === 'serverConfirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="確認"
+            data-key="serverConfirm" bindtouchstart="onPress" catchtap="onServerConfirmTap">
+            <view class="server-btn-badge server-btn-badge--confirm"></view>
+            <text class="server-btn-text">{{serverSubmitting ? '鎖定中…' : '確認'}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- 未登入：登入面板（進入背景頁時自動檢查） -->
   <view wx:if="{{showLogin}}" class="login-mask safe-padding" catchtap="noop">
     <view class="login-panel" catchtap="noop">
@@ -225,20 +285,27 @@
       </view>
 
       <view class="panel-inputs">
-        <input class="login-input" placeholder="輸入電子郵件信箱/使用者名稱" placeholder-class="login-placeholder" value="{{account}}" bindinput="onAccountInput" />
+        <input class="login-input" placeholder="輸入使用者名稱（3-64字元）" placeholder-class="login-placeholder" value="{{account}}" bindinput="onAccountInput" />
         <input class="login-input login-input--gap" password="{{true}}" placeholder="輸入密碼" placeholder-class="login-placeholder" value="{{password}}" bindinput="onPasswordInput" />
+        <input wx:if="{{authMode === 'register'}}" class="login-input login-input--gap" password="{{true}}" placeholder="再次輸入密碼" placeholder-class="login-placeholder" value="{{confirmPassword}}" bindinput="onConfirmPasswordInput" />
       </view>
 
+      <text wx:if="{{authError}}" class="login-error">{{authError}}</text>
+
       <view class="panel-links">
-        <view class="link-orange {{pressed === 'register' ? 'is-pressed' : ''}}" aria-role="button" aria-label="立即註冊"
-          data-key="register" data-label="立即註冊" bindtouchstart="onPress" catchtap="onPreviewTap">立即註冊</view>
-        <view class="link-orange {{pressed === 'forgot' ? 'is-pressed' : ''}}" aria-role="button" aria-label="忘記密碼"
-          data-key="forgot" data-label="忘記密碼" bindtouchstart="onPress" catchtap="onPreviewTap">忘記密碼</view>
+        <block wx:if="{{authMode === 'login'}}">
+          <view class="link-orange {{pressed === 'register' ? 'is-pressed' : ''}}" aria-role="button" aria-label="立即註冊"
+            data-key="register" bindtouchstart="onPress" catchtap="onSwitchAuthMode">立即註冊</view>
+          <view class="link-orange {{pressed === 'forgot' ? 'is-pressed' : ''}}" aria-role="button" aria-label="忘記密碼"
+            data-key="forgot" data-label="忘記密碼" bindtouchstart="onPress" catchtap="onPreviewTap">忘記密碼</view>
+        </block>
+        <view wx:else class="link-orange {{pressed === 'switchLogin' ? 'is-pressed' : ''}}" aria-role="button" aria-label="返回登入"
+          data-key="switchLogin" bindtouchstart="onPress" catchtap="onSwitchAuthMode">已有帳號？返回登入</view>
       </view>
 
       <view class="btn-enter {{pressed === 'enter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="進入遊戲"
         data-key="enter" bindtouchstart="onPress" catchtap="onEnterGameTap">
-        <text class="btn-enter-text">進入遊戲</text>
+        <text class="btn-enter-text">{{submitting ? '處理中…' : (authMode === 'register' ? '註冊並登入' : '進入遊戲')}}</text>
       </view>
     </view>
   </view>

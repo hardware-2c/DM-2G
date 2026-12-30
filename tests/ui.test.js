@@ -131,15 +131,19 @@ test('開始遊戲限於安全區內，登出視窗開啟時不接受遲到的�
 
 test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫面不接受點按', needsWcc, (t) => {
   const page = pageFor('main', t);
-  const active = { loggedIn: true };
+  const active = { loggedIn: true, server: 'Asia', serverLocked: true };
   const all = new Set();
-  for (const state of [{}, { showLogin: true }, active, { ...active, showEntry: true },
+  for (const state of [{}, { showLogin: true }, { showLogin: true, authMode: 'register' },
+    active, { ...active, showEntry: true },
+    { loggedIn: true, server: '', serverLocked: false, showServerModal: true },
     { ...active, showLogoutConfirm: true },
     ...['sound', 'lang', 'account'].map(tab => ({ ...active, showSettings: true, tab }))]) {
     checkControls('main', page, state).forEach(key => all.add(key));
   }
   for (const key of ['notice', 'login', 'settings', 'feedback', 'logout', 'start', 'entry',
-    'register', 'forgot', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
+    'serverPill', 'server_Asia', 'server_Europe', 'server_America', 'server_TW_HK_MO',
+    'serverCancel', 'serverConfirm',
+    'register', 'switchLogin', 'forgot', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
     assert.ok(all.has(key), key);
   }
   for (const stage of ['logo', 'warning']) {

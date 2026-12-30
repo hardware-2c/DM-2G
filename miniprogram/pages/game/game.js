@@ -2,6 +2,7 @@ const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 const { locate } = require('./field.js');
 const notices = require('../../utils/notices.js');
+const auth = require('../../utils/auth.js');
 
 const stickRadius = 6; // vh，16vh 底座扣除搖桿頭的半徑
 const walkSpeed = 28; // 訓練場每秒移動單位
@@ -36,6 +37,7 @@ Page({
   data: {
     safeStyle: '',
     pressed: '',
+    uid: '',
     ...locate({ x: 50, y: 50 }),
     heading: 0,
     dragging: false,
@@ -72,6 +74,9 @@ Page({
   onShow() {
     this._openingLesson = false;
     updateSafeArea.call(this);
+    const session = auth.getStoredSession();
+    const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
+    if (uid !== this.data.uid) this.setData({ uid });
     if (!this._unsubscribe) {
       this._unsubscribe = notices.subscribe(unread => this.setData({ unread }));
     }
