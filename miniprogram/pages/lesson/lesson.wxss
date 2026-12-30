@@ -1,0 +1,135 @@
+.lesson, .sky { width: 100%; height: 100%; }
+.lesson { position: relative; overflow: hidden; background: #141416; }
+.sky { position: absolute; pointer-events: none; }
+.manual { font-weight: 600; color: #f6f5f5; --accent: #b39e75; }
+.training { --accent: #71c9c3; }
+.heading, .exit, .rail, .tabs, .directory, .detail, .uid { position: absolute; }
+.heading, .exit, .mode, .tabs, .tab, .search, .entry, .pager, .pill, .dots, .hint,
+.reward-title, .rewards, .rank, .quiz, .choices, .empty, .clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.heading { left: 0; height: 9%; text-shadow: 0 0.15vh 0.4vh #000; }
+.lamp { width: 5.8vw; height: 5.5vh; }
+.kicker, .category { display: block; }
+.kicker { color: #ecd9ad; font-size: 2.17vh; }
+.category { font-size: 2.75vh; }
+.exit { right: 0; top: 0; width: 8vh; height: 8vh; }
+.exit .ink-icon { width: 5.2vh; height: 5.2vh; }
+.uid { bottom: 0; left: 1%; font-size: 1.94vh; font-weight: 400; text-shadow: 0 0.1vh 0.4vh #000; }
+
+/* 模式軸與分類底線共用同一水平基準。 */
+.rail { top: 9%; bottom: 4%; left: 0; width: 5.8vw; }
+.rail::before {
+  position: absolute;
+  content: '';
+  height: 100%;
+  width: 0.13vh;
+  left: 50%;
+  background: rgba(239,227,207,.17);
+}
+.mode { position: relative; height: 14.5%; }
+.mode-icon { height: 6vh; width: 4vw; opacity: .68; }
+.mode.selected::before, .mode.selected::after {
+  content: '';
+  position: absolute;
+  width: 3.7vw;
+  height: 3.7vw;
+  border-radius: 50%;
+  background: #f6f5f4;
+}
+.mode.selected::after { background: transparent; border: .2vh dotted #aaa7a6; width: 4.4vw; height: 4.4vw; }
+.selected .mode-icon { position: relative; opacity: 1; filter: brightness(0); }
+.tabs { top: 9%; height: 7.8%; left: 6.6%; }
+.tab { width: 6.45vw; height: 100%; box-sizing: border-box; border-bottom: .46vh solid rgba(233,230,229,.24); }
+.tab-icon { width: 5vh; height: 5vh; opacity: .4; }
+.tab.selected { border-color: #fff; }
+.selected .tab-icon, .is-pressed .tab-icon, .is-pressed .mode-icon { opacity: 1; }
+.tab.is-pressed { border-color: var(--press-gold); }
+
+/* 留出滾動區內的箭頭位置，避免被 scroll-view 裁掉。 */
+.directory { left: 5.7%; width: 31.9%; top: 20%; bottom: 4%; }
+.training .directory { left: 6.4%; }
+.search { margin-left: 6%; height: 7.8%; width: 89.5%; border: .18vh solid #918e8e; border-radius: 5vh; background: rgba(0,0,0,.29); box-sizing: border-box; }
+.glass { position: relative; width: 1.5vh; height: 1.5vh; border: .32vh solid #898786; margin: 0 1.4vh 0 1.7vh; border-radius: 50%; }
+.glass::after { position: absolute; content: ''; width: 1vh; height: .3vh; bottom: -.27vh; right: -.75vh; background: #898786; transform: rotate(45deg); }
+.query { min-width: 0; flex: 1; height: 100%; font-size: 2.45vh; padding-right: 1vh; }
+.placeholder { color: #918e8e; }
+.clear { height: 100%; width: 6vh; font-size: 3.6vh; }
+.list { position: absolute; left: 0; width: 100%; bottom: 0; height: 90%; }
+.training .list { height: 100%; }
+.entry {
+  position: relative;
+  box-sizing: border-box;
+  margin: .48vh 4.5% .82vh 6%;
+  padding: 0 4% 0 6%;
+  height: 8.55vh;
+  justify-content: flex-start;
+  border-bottom: .12vh solid rgba(240,229,214,.14);
+  font-size: 2.6vh;
+}
+.entry::before { position: absolute; content: ''; top: 0; bottom: 0; left: 0; width: 1.1vh; background: #898887; }
+.entry.chosen { color: #171617; background: linear-gradient(115deg,#f5f5f4,#e4e2e2); box-shadow: 0 0 .3vh .22vh #fff; }
+.entry.chosen::before { background: var(--accent); }
+.entry-title { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrow { position: absolute; width: 5.8%; height: 3.3vh; right: 101%; }
+.seal { position: absolute; right: 0; height: 96%; width: 25%; filter: brightness(0); opacity: .035; }
+.entry.is-pressed, .manual .pill.is-pressed { color: #28221a; background: var(--press-gold); }
+.tick { position: relative; box-sizing: border-box; flex-shrink: 0; width: 4.3vh; height: 4.3vh; margin-left: auto; border: .28vh solid currentColor; border-radius: 50%; color: #6dcac0; }
+.tick::after { content: ''; position: absolute; width: 68%; height: 33%; top: 17%; left: 25%; border-left: .42vh solid; border-bottom: .42vh solid; transform: rotate(-45deg); }
+.chosen .tick { color: #626262; }
+
+/* 教學圖文卡 */
+.detail { top: 20%; bottom: 0; left: 40%; right: 1.5%; text-align: center; }
+.empty { font-size: 2.8vh; color: #b5b3b0; }
+.paper {
+  color: #373638;
+  background: linear-gradient(#202021 30%,transparent 30%), linear-gradient(115deg,#fafafa,#dfdede);
+  box-shadow: 1.6vh 1.7vh #969597, 2.4vh 2.6vh #302f32, 2.6vh 2.9vh 1vh #0b0a0b;
+}
+.illustration, .example { position: absolute; box-sizing: border-box; left: 19%; width: 62%; top: 7.2%; height: 40%; padding: .62vh; border: .16vh solid #8d8c8c; }
+.art { display: block; width: 100%; height: 100%; background: #090b11; }
+.title, .copy, .dots, .pager, .drill-title, .rank, .hint, .quiz { position: absolute; left: 5%; width: 90%; }
+.title, .drill-title { top: 50%; font-size: 3.5vh; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.copy { top: 60%; height: 21%; font-size: 2.54vh; line-height: 1.38; color: #626164; white-space: pre-wrap; word-break: break-all; }
+.dots { top: 81.8%; height: 3.5%; }
+.dot { width: .85vh; height: .85vh; border: .14vh solid #69686a; border-radius: 50%; margin: 0 .32vh; }
+.dot.filled { background: #141414; border-color: #141414; }
+.pager { height: 7.8%; bottom: 5.6%; }
+.pill { box-sizing: border-box; background: #f5f4f4; color: #1c1b1b; border: .42vh solid #f3f2f2; border-radius: 8vh; box-shadow: inset 0 0 0 .2vh #dfdedd; font-size: 2.5vh; }
+.pager .pill { width: 29%; margin: 0 2.8%; height: 100%; }
+.pill.disabled { background: transparent; border: .16vh solid #b5b4b5; color: #929192; box-shadow: none; }
+
+/* 戰術訓練 */
+.watermark { position: absolute; right: 0; bottom: 0; width: 35%; height: 40%; opacity: .045; }
+.board { position: relative; box-sizing: border-box; height: 55%; border: .45vh solid #101012; background: rgba(0,0,0,.58); box-shadow: inset 0 0 0 .12vh #29292a; }
+.drill-title { top: 3%; font-size: 3.03vh; }
+.rank { top: 13%; height: 7%; font-size: 2.05vh; color: #8bcfc9; }
+.rank::before, .rank::after, .reward-title::after { content: ''; flex: 1; height: .13vh; background: rgba(237,234,223,.18); }
+.rank text { background: rgba(90,162,155,.2); padding: 0 3.4vh; }
+.example { left: 29.5%; width: 41%; height: 60%; top: 21%; padding: .25vh; border-color: #52817b; }
+.hint { top: 82%; height: 17%; display: block; padding-top: .9vh; box-sizing: border-box; font-size: 2.26vh; line-height: 1.28; }
+.emphasis { color: #ecac54; }
+.quiz { top: 20%; height: 80%; flex-direction: column; font-size: 2.55vh; }
+.question { line-height: 1.45; }
+.choices { width: 100%; margin: 2.7vh 0 1.5vh; }
+.choices .pill { width: 42%; min-height: 6.4vh; margin: 0 2%; font-size: 2.3vh; }
+.reward-title { position: absolute; top: 61%; width: 100%; font-size: 2.6vh; color: #bdb9b7; }
+.reward-title::after { margin-left: 1vh; }
+.rewards { position: absolute; top: 69%; }
+.reward { position: relative; width: 9vh; height: 9vh; margin-right: 1.6vh; border-top-right-radius: 2vh; background: linear-gradient(155deg,#553132,#cdaa67); }
+.reward-1 { background: linear-gradient(155deg,#292740,#8966ba); }
+.reward-2 { background: linear-gradient(155deg,#222640,#537eb3); }
+.prize { width: 6vh; height: 6vh; margin-top: .5vh; filter: drop-shadow(0 .22vh .2vh #111); }
+.reward text { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,.55); font-size: 2.08vh; }
+.reward .tick { position: absolute; left: 25%; top: 23%; color: white; background: rgba(0,0,0,.55); }
+.challenge { position: absolute; right: 0; width: 35%; height: 9%; bottom: 5.5%; font-size: 2.78vh; }
+@media (max-aspect-ratio: 8/5) {
+  .entry { font-size: 2.15vh; }
+  .mode-icon { height: 4.2vh; width: 4.2vh; }
+  .copy { font-size: 2.15vh; }
+  .illustration { left: 10%; width: 80%; }
+  .example { left: 21%; width: 58%; }
+  .hint { font-size: 1.93vh; }
+}

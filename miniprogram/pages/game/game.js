@@ -70,6 +70,7 @@ Page({
   onLoad: updateSafeArea,
   onReady: updateSafeArea,
   onShow() {
+    this._openingLesson = false;
     updateSafeArea.call(this);
     if (!this._unsubscribe) {
       this._unsubscribe = notices.subscribe(unread => this.setData({ unread }));
@@ -84,6 +85,20 @@ Page({
   onPress,
   onRelease,
   onPreviewTap,
+
+  onMapToolTap(event) {
+    if (event.currentTarget.dataset.key !== 'lesson') return onPreviewTap(event);
+    if (this._openingLesson) return;
+    this._openingLesson = true;
+    stopStick(this);
+    wx.navigateTo({
+      url: '/pages/lesson/lesson',
+      fail: () => {
+        this._openingLesson = false;
+        wx.showToast({ title: '無法開啟教學，請重試', icon: 'none' });
+      }
+    });
+  },
 
   setPosition(position) {
     if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;

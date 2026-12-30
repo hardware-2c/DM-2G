@@ -39,7 +39,7 @@ function render(route, data) {
 
 test('所有頁面在根節點套用安全區，選單及設定叉不會另外覆蓋定位', needsWcc, () => {
   const safeStyle = '--pad-left:62px;--pad-right:62px;--pad-top:51px;--pad-bottom:21px;';
-  for (const name of ['login', 'main', 'game']) {
+  for (const name of ['login', 'main', 'game', 'lesson']) {
     const nodes = render(name, { safeStyle, loggedIn: true, showEntry: true, showSettings: true });
     assert.equal(nodes[0].style, safeStyle, name);
     for (const { class: classes, style } of nodes) {
@@ -320,6 +320,56 @@ test('搖桿只跟首指，斜向限幅，切換隊員不打斷，回中／取�
     assert.deepEqual(page.data.position, stopped);
     assert.equal(page.data.dragging, false);
   }
+});
+
+test('教學燈泡開啟獨立頁，防連點，關閉返回原隊員位置；其他左上入口不變', needsWcc, t => {
+  const game = pageFor('game', t);
+  const requests = [];
+  const messages = [];
+  global.wx = { navigateTo: req => requests.push(req), showToast: o => messages.push(o.title) };
+  const tools = render('game', game.data);
+  function tap(key) {
+    const n = tools.find(a => a['data-key'] === key);
+    game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
+  }
+  game.setPosition({ x: 7, y: 20 });
+  tap('tasks');
+  tap('lesson');
+  tap('lesson');
+  assert.deepEqual(requests.map(r => r.url), ['/pages/lesson/lesson']);
+  assert.deepEqual(messages, ['任務尚未開放']);
+  assert.ok(require('../miniprogram/app.json').pages.includes(requests[0].url.slice(1)));
+  requests[0].fail();
+  tap('lesson');
+  assert.equal(requests.length, 2);
+  game.onHide();
+  const lesson = pageFor('lesson', t);
+  global.wx.navigateBack = ({ delta }) => assert.equal(delta, 1);
+  const close = render('lesson', lesson.data).find(a => a['data-key'] === 'close');
+  lesson[close.catchtap]();
+  game.onShow();
+  assert.deepEqual(game.data.position, { x: 7, y: 20 });
+  game.onUnload();
+});
+
+test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖示正常，搜尋只在目錄', needsWcc, t => {
+  const page = pageFor('lesson', t);
+  const keys = () => checkControls('lesson', page, {});
+  const search = () => render('lesson', page.data).find(n => n.bindinput === 'onSearch');
+  assert.ok(search());
+  const initial = keys();
+  for (const key of ['catalog', 'training', 'all', 'battle', 'adventure', 'system', 'next', 'close']) {
+    assert.ok(initial.includes(key), key);
+  }
+  page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
+  assert.ok(keys().includes('prev'));
+  page.onSearch({ detail: { value: '不存在的關鍵字' } });
+  assert.ok(!keys().includes('next'));
+  page.onSection({ currentTarget: { dataset: { key: 'training' } } });
+  assert.ok(!search());
+  for (const key of ['basic', 'break', 'special', 'challenge']) assert.ok(keys().includes(key), key);
+  page.onChallenge();
+  assert.ok(keys().includes('A') && keys().includes('B'));
 });
 
 test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及操作區', needsWcc, (t) => {

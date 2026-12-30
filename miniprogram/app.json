@@ -2,7 +2,8 @@
   "pages": [
     "pages/login/login",
     "pages/main/main",
-    "pages/game/game"
+    "pages/game/game",
+    "pages/lesson/lesson"
   ],
   "window": {
     "navigationStyle": "custom",

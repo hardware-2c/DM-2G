@@ -62,7 +62,7 @@ test('微信暫時讀不到視窗尺寸時，不以 0 覆蓋上次量度或初�
   }
 });
 
-test('窗口改變後，三頁用同一組安全邊距，且不保留上次的量度', (t) => {
+test('窗口改變後，所有頁面用同一組安全邊距，且不保留上次的量度', (t) => {
   t.after(() => { delete global.wx; delete global.Page; });
   for (const route of require('../miniprogram/app.json').pages) {
     let page;
