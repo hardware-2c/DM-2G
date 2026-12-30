@@ -99,16 +99,3 @@
   letter-spacing: 0.04em;
   color: #f2f2f2;
 }
-
-/* 左下角：裝置語言代號 */
-.lang-code {
-  position: absolute;
-  left: var(--left);
-  bottom: 3.6vh;
-  bottom: max(var(--bottom), 3.6vh);
-  z-index: 10;
-  font-size: 2vh;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.55);
-}

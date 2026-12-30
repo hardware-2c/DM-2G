@@ -19,6 +19,8 @@ page {
   --right: var(--pad-right, var(--safe-x));
   --top: var(--pad-top, var(--safe-top));
   --bottom: var(--pad-bottom, 0px);
+  --hud-top: var(--pad-hud-top, 1.5vh);
+  --capsule-right: var(--pad-capsule-right, calc(var(--right) + 104px));
 }
 
 @supports (width: max(1px, 2px)) {
@@ -27,6 +29,8 @@ page {
     --right: max(var(--pad-right, var(--safe-x)), env(safe-area-inset-right, 0px));
     --top: max(var(--pad-top, var(--safe-top)), env(safe-area-inset-top, 0px));
     --bottom: max(var(--pad-bottom, 0px), env(safe-area-inset-bottom, 0px));
+    --hud-top: max(var(--pad-hud-top, 1.5vh), env(safe-area-inset-top, 0px));
+    --capsule-right: max(var(--pad-capsule-right, calc(var(--right) + 104px)), var(--right));
   }
 }
 

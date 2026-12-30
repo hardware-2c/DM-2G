@@ -24,7 +24,7 @@
         <view wx:if="{{query}}" class="clear {{pressed === 'clear' ? 'is-pressed' : ''}}" aria-role="button" aria-label="清除搜尋"
           data-key="clear" bindtouchstart="onPress" catchtap="onClear">×</view>
       </view>
-      <scroll-view class="list" scroll-y scroll-into-view="{{rows.length ? 'row-' + rows[0].id : ''}}">
+      <scroll-view class="list" scroll-y scroll-into-view="{{current ? 'row-' + current.id : ''}}">
         <view wx:for="{{rows}}" wx:key="id" id="row-{{item.id}}" class="entry {{current.id === item.id ? 'chosen' : ''}} {{pressed === item.id ? 'is-pressed' : ''}}"
           aria-role="button" aria-label="{{item.title}}" data-key="{{item.id}}" bindtouchstart="onPress" catchtap="onSelect">
           <image wx:if="{{current.id === item.id && item.id !== 'all'}}" class="arrow" src="/assets/lesson/chevron.png" mode="aspectFit" />
@@ -48,7 +48,7 @@
       <view class="pager">
         <view wx:if="{{index === 0}}" class="pill disabled" aria-disabled="true">上一頁</view>
         <view wx:else class="pill {{pressed === 'prev' ? 'is-pressed' : ''}}" aria-role="button" data-key="prev" bindtouchstart="onPress" catchtap="onTurn">上一頁</view>
-        <view wx:if="{{index + 1 === current.pages.length}}" class="pill disabled" aria-disabled="true">下一頁</view>
+        <view wx:if="{{!hasNext}}" class="pill disabled" aria-disabled="true">下一頁</view>
         <view wx:else class="pill {{pressed === 'next' ? 'is-pressed' : ''}}" aria-role="button" data-key="next" bindtouchstart="onPress" catchtap="onTurn">下一頁</view>
       </view>
     </view>

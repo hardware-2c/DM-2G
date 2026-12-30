@@ -43,22 +43,60 @@ test('全部自動合併三類，沒有重複項目；每一頁都有圖文', t 
   assert.deepEqual(all.sort(), ids.sort());
 });
 
-test('搜尋標題及內文、無結果清空、換分類重置；翻頁不越界且下一篇從第一頁開始', t => {
+test('搜尋標題及內文、無結果清空、換分類重置；下一頁接續下一條，上一頁留在當前篇', t => {
   const page = open(t);
   const data = page.data;
+  assert.equal(data.current.id, 'points');
   assert.ok(data.current.pages.length > 1);
+  assert.equal(data.hasNext, true);
   page.onTurn(tap('prev'));
   assert.equal(data.index, 0);
   const first = data.slide;
   page.onTurn(tap('next'));
+  assert.equal(data.current.id, 'points');
   assert.equal(data.index, 1);
+  assert.equal(data.hasNext, true);
   assert.notDeepEqual(data.slide, first);
-  for (let i = 0; i < 10; i++) page.onTurn(tap('next'));
-  assert.equal(data.index, data.current.pages.length - 1);
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, data.rows[1].id);
+  assert.equal(data.index, 0);
+  assert.equal(data.hasNext, true);
+  page.onTurn(tap('prev'));
+  assert.equal(data.current.id, data.rows[1].id);
+  assert.equal(data.index, 0);
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, data.rows[2].id);
+  assert.equal(data.index, 0);
+  for (let i = 0; i < 12; i++) page.onTurn(tap('next'));
+  const lastRow = data.rows[data.rows.length - 1];
+  assert.equal(data.current.id, lastRow.id);
+  assert.equal(data.index, 0);
+  assert.equal(data.hasNext, false);
+  page.onSelect(tap(lastRow.id));
+  assert.equal(data.hasNext, false);
   page.onSelect(tap(data.rows[1].id));
   assert.equal(data.index, 0);
+  assert.equal(data.hasNext, true);
+
+  // 分類頁內只接續同分類條目，不會跨到下一個分類。
+  page.onTab(tap('battle'));
+  assert.equal(data.current.id, 'points');
+  page.onTurn(tap('next'));
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, 'shield');
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, 'speed');
+  assert.equal(data.hasNext, false);
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, 'speed');
+
+  page.onTab(tap('all'));
   page.onSearch(input('  搖桿  '));
   assert.ok(data.rows.some(r => r.title.includes('搖桿')));
+  assert.equal(data.hasNext, false);
+  const onlyId = data.current.id;
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, onlyId);
   page.onSearch(input('黃橙'));
   assert.ok(data.current.pages.some(s => s.text.includes('黃橙')));
   page.onSearch(input('無此條目9999'));

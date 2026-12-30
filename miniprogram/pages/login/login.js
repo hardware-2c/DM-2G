@@ -11,7 +11,6 @@ Page({
   data: {
     stage: 'logo',
     show: true,
-    langCode: 'zh',
     safeStyle: ''
   },
 
@@ -21,11 +20,10 @@ Page({
 
   onLoad() {
     updateSafeArea.call(this);
-    // LOGO 階段就開始識別裝置語言（顯示在左下角代號）
+    // 啟動時靜默識別裝置語言並寫入全域資料，不在畫面顯示
     const langCode = detectLanguageCode();
     const app = typeof getApp === 'function' ? getApp() : null;
     if (app && app.globalData) app.globalData.langCode = langCode;
-    this.setData({ langCode });
 
     this._timers = [];
     const after = (ms, fn) => {

@@ -9,10 +9,18 @@ page,
   overflow: hidden;
 }
 
-.hud {
+.hud.safe-frame {
+  top: var(--hud-top);
+  --right-top: calc(var(--top) - var(--hud-top));
   color: #fff;
   font-weight: 600;
   text-shadow: 0 0.12vh 0.32vh #0c1220, 0 0 0.3vh #10141f;
+}
+
+@supports (width: max(1px, 2px)) {
+  .hud.safe-frame {
+    --right-top: max(calc(var(--top) - var(--hud-top)), 8.5vh);
+  }
 }
 
 /* 操作區比圖案稍大，圖片及裝飾不攔截觸控。 */
@@ -131,10 +139,10 @@ page,
   filter: drop-shadow(0 0 0.26vh rgba(12, 20, 38, 0.96));
 }
 
-/* 右上：七枚捷徑共用同一中線，原圖中心距約為 9.6vh。 */
+/* 右上：七枚捷徑移至頂部並左讓微信膠囊，原圖中心距約為 9.6vh。 */
 .shortcuts {
   position: absolute;
-  right: 1.55vh;
+  right: calc(var(--capsule-right) - var(--right));
   top: 0;
   display: flex;
 }
@@ -173,7 +181,7 @@ page,
 .signal {
   position: absolute;
   right: 1.9vh;
-  top: 8.5vh;
+  top: var(--right-top);
   height: 2.2vh;
   display: flex;
   align-items: flex-end;
@@ -203,7 +211,7 @@ page,
 
 .status {
   position: absolute;
-  top: 11.5vh;
+  top: calc(var(--right-top) + 3vh);
   right: 1.9vh;
   width: 15.6vh;
   height: 4.9vh;
@@ -221,7 +229,7 @@ page,
 .party {
   position: absolute;
   right: 1.9vh;
-  top: 17.2vh;
+  top: calc(var(--right-top) + 8.7vh);
   bottom: 29.5vh;
   max-height: 43.4vh;
   display: flex;

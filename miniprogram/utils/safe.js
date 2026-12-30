@@ -40,21 +40,38 @@ function computeSafe(size, api = wx) {
   // 部分超寬橫屏只回報全屏。實機缺口約佔高度 12.6%，另留少量邊距。
   const side = Math.ceil(Math.max(reserved, inset || (width >= 2 * height ? height * 0.135 : 0)));
   const bottom = stalePortrait ? 0 : Math.max(0, Math.ceil(height - (sa.bottom || height)));
-  const capsuleBottom = rect && rect.height > 0 && (rect.bottom || rect.top + rect.height);
+  const validRect = Boolean(rect && rect.height > 0);
+  const rectRight = validRect ? (rect.right || (rect.left && rect.width ? rect.left + rect.width : 0)) : 0;
+  const staleRect = validRect && width > height && (
+    (rectRight > 0 && rectRight <= width / 2) ||
+    (rect.left > 0 && rect.left <= width / 2)
+  );
+  const usableRect = validRect && !staleRect ? rect : null;
+  const capsuleBottom = usableRect && (usableRect.bottom || (usableRect.top || 0) + usableRect.height);
+  const capsuleTop = usableRect
+    ? (typeof usableRect.top === 'number' && usableRect.top >= 0 ? usableRect.top : Math.max(0, capsuleBottom - usableRect.height))
+    : insetTop;
+  const hasCapsuleLeft = Boolean(usableRect && typeof usableRect.left === 'number' && usableRect.left > width / 2 && usableRect.left < width);
+  const topGap = Math.max(4, height * 0.025);
   const top = Math.ceil(Math.max(
-    (capsuleBottom || insetTop + 44) + Math.max(4, height * 0.025),
+    (capsuleBottom || insetTop + 44) + topGap,
     insetTop + reserved
   ));
+  const hudTop = Math.min(top, Math.ceil(Math.max(insetTop, capsuleTop, height * 0.015)));
+  const capsuleRight = Math.ceil(Math.max(
+    side,
+    hasCapsuleLeft ? width - usableRect.left + Math.max(8, height * 0.025) : side + 104
+  ));
 
-  return { left: side, right: side, top, bottom };
+  return { left: side, right: side, top, bottom, hudTop, capsuleRight };
 }
 
 // 頁面初次顯示、膠囊就緒及旋轉時重新量度；只在數值有變時傳到視圖層。
 function updateSafeArea(event) {
   const safe = computeSafe(event && event.size);
   if (!safe) return;
-  const { left, right, top, bottom } = safe;
-  const safeStyle = `--pad-left:${left}px;--pad-right:${right}px;--pad-top:${top}px;--pad-bottom:${bottom}px;`;
+  const { left, right, top, bottom, hudTop, capsuleRight } = safe;
+  const safeStyle = `--pad-left:${left}px;--pad-right:${right}px;--pad-top:${top}px;--pad-bottom:${bottom}px;--pad-hud-top:${hudTop}px;--pad-capsule-right:${capsuleRight}px;`;
   if (safeStyle !== this.data.safeStyle) this.setData({ safeStyle });
 }
 

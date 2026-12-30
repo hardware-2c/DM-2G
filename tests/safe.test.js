@@ -80,5 +80,37 @@ test('窗口改變後，所有頁面用同一組安全邊距，且不保留上�
     assert.match(page.data.safeStyle, /--pad-right:62px/);
     assert.match(page.data.safeStyle, /--pad-top:49px/);
     assert.match(page.data.safeStyle, /--pad-bottom:21px/);
+    assert.match(page.data.safeStyle, /--pad-hud-top:7px/);
+    assert.match(page.data.safeStyle, /--pad-capsule-right:179px/);
+  }
+});
+
+test('遊戲頁可貼頂但須左讓膠囊，異常或直屏殘留的膠囊資料改用安全預設', () => {
+  const normal = measure({ ...screen, safeArea: { left: 59, right: 815, top: 0, bottom: 381 } });
+  assert.equal(normal.hudTop, 7);
+  assert.ok(normal.hudTop < normal.top);
+  assert.equal(normal.capsuleRight, 121);
+  assert.ok(874 - normal.capsuleRight < capsule.left);
+
+  const islandRight = measure(
+    { ...screen, safeArea: { left: 0, right: 815, top: 0, bottom: 381 } },
+    { left: 718, right: 805, top: 6, bottom: 38, height: 32 }
+  );
+  assert.equal(islandRight.capsuleRight, 167);
+  assert.ok(874 - islandRight.capsuleRight < 718);
+
+  const android = measure(
+    { windowWidth: 915, windowHeight: 412, safeArea: { left: 27, right: 915, top: 0, bottom: 412 } },
+    { left: 820, right: 907, top: 24, bottom: 56, height: 32 }
+  );
+  assert.equal(android.hudTop, 24);
+  assert.ok(android.hudTop < android.top);
+
+  const staleRect = { left: 300, right: 387, top: 54, bottom: 86, height: 32 };
+  for (const rect of [staleRect, null, { height: 0 }]) {
+    const safe = measure({ ...screen, safeArea: { left: 0, right: 874, top: 0, bottom: 402 } }, rect);
+    assert.equal(safe.hudTop, 7);
+    assert.equal(safe.top, 55);
+    assert.equal(safe.capsuleRight, safe.right + 104);
   }
 });

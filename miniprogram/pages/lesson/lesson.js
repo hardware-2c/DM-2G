@@ -3,11 +3,13 @@ const { onPress, onRelease } = require('../../utils/press.js');
 const { catalog, lessons, training, drills } = require('./content.js');
 const progressKey = 'dm2g_training_local';
 
-function selection(current, index = 0) {
+function selection(current, index = 0, rows = []) {
   const slide = current && current.pages ? current.pages[index] : null;
   const hint = current && current.hint ? current.hint.split(/[【】]/).map((text, id) => ({ text, id })) : [];
   const dots = slide ? current.pages.map((_, i) => i) : [];
-  return { current, index, slide, dots, hint, testing: false, wrong: false };
+  const rowIndex = current ? rows.findIndex(row => row.id === current.id) : -1;
+  const hasNext = Boolean(slide && (index + 1 < current.pages.length || (rowIndex >= 0 && rowIndex + 1 < rows.length)));
+  return { current, index, slide, dots, hint, hasNext, testing: false, wrong: false };
 }
 
 function listFor(tab, query = '') {
@@ -16,7 +18,7 @@ function listFor(tab, query = '') {
   const matches = source.filter(item => (tab.id === 'all' || item.category === tab.id) &&
     (!term || item.title.toLowerCase().includes(term) || item.pages.some(p => p.text.toLowerCase().includes(term))));
   const rows = matches.map(({ id, title }) => ({ id, title }));
-  return { tabId: tab.id, tabName: tab.name, rows, query, ...selection(matches[0] || null) };
+  return { tabId: tab.id, tabName: tab.name, rows, query, ...selection(matches[0] || null, 0, rows) };
 }
 
 Page({
@@ -70,13 +72,25 @@ Page({
     const key = event.currentTarget.dataset.key;
     if (!this.data.rows.some(row => row.id === key)) return;
     const source = this.data.section === 'training' ? drills : lessons;
-    this.setData(selection(source.find(item => item.id === key)));
+    this.setData(selection(source.find(item => item.id === key), 0, this.data.rows));
   },
 
   onTurn(event) {
-    const { current, index } = this.data;
-    const next = index + (event.currentTarget.dataset.key === 'next' ? 1 : -1);
-    if (current && current.pages && next >= 0 && next < current.pages.length) this.setData(selection(current, next));
+    const { current, index, rows } = this.data;
+    if (!current || !current.pages) return;
+    if (event.currentTarget.dataset.key === 'next') {
+      if (index + 1 < current.pages.length) {
+        this.setData(selection(current, index + 1, rows));
+        return;
+      }
+      const rowIndex = rows.findIndex(row => row.id === current.id);
+      if (rowIndex >= 0 && rowIndex + 1 < rows.length) {
+        const nextLesson = lessons.find(item => item.id === rows[rowIndex + 1].id);
+        if (nextLesson) this.setData(selection(nextLesson, 0, rows));
+      }
+      return;
+    }
+    if (index > 0) this.setData(selection(current, index - 1, rows));
   },
 
   onChallenge() {

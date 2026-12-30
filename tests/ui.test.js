@@ -143,7 +143,11 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
     assert.ok(all.has(key), key);
   }
   for (const stage of ['logo', 'warning']) {
-    assert.ok(!render('login', { stage }).some(a => a.bindtap || a.catchtap));
+    const loginNodes = render('login', { stage, langCode: 'zh' });
+    assert.ok(!loginNodes.some(a => a.bindtap || a.catchtap));
+    assert.ok(!loginNodes.some(a => /\blang-code\b/.test(a.class || '')));
+    const treeText = JSON.stringify(renders.get('login')({ stage, langCode: 'zh' }));
+    assert.doesNotMatch(treeText, /\((zh|cn|en|pt)\)/);
   }
 });
 
@@ -362,7 +366,15 @@ test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖�
     assert.ok(initial.includes(key), key);
   }
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
-  assert.ok(keys().includes('prev'));
+  const pageTwoKeys = keys();
+  assert.ok(pageTwoKeys.includes('prev') && pageTwoKeys.includes('next'));
+  page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
+  assert.equal(page.data.current.id, 'shield');
+  assert.equal(page.data.index, 0);
+  page.onSelect({ currentTarget: { dataset: { key: 'news' } } });
+  assert.ok(!keys().includes('next'));
+  const rawEnd = JSON.stringify(renders.get('lesson')(page.data));
+  assert.match(rawEnd, /"ariaDisabled":"true","class":"pill disabled"\},"children":\["下一頁"\]/);
   page.onSearch({ detail: { value: '不存在的關鍵字' } });
   assert.ok(!keys().includes('next'));
   page.onSection({ currentTarget: { dataset: { key: 'training' } } });
