@@ -59,8 +59,9 @@
     <text class="uid">UID: —</text>
     <view class="stick {{dragging ? 'dragging' : ''}}" aria-label="滑動搖桿移動" data-key="stick"
       catchtouchstart="onStickStart" catchtouchmove="onStickMove" catchtouchend="onStickEnd" catchtouchcancel="onStickEnd">
+      <view class="stick-arrows stick-arrows-shadow"></view>
       <view class="stick-arrows"></view>
-      <view class="stick-knob" style="transform:translate({{knobX}}vh,{{knobY}}vh)"></view>
+      <view class="stick-knob" style="transform:translate3d({{knobX}}vh,{{knobY}}vh,0)"></view>
     </view>
 
     <view class="actions">

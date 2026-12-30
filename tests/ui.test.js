@@ -398,3 +398,39 @@ test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及�
     assert.ok(keys.includes(key), key);
   }
 });
+
+test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘影與條紋', needsWcc, (t) => {
+  const css = readFileSync(path.join(root, 'pages/game/game.wxss'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+    selector: m[1].replace(/\s+/g, ' ').trim(),
+    body: m[2]
+  }));
+  const matchesSelector = (rule, pattern) => rule.selector.split(',').some(s => pattern.test(s.trim()));
+
+  const stickRules = rules.filter(r => matchesSelector(r, /\.stick\b|\.stick-/));
+  assert.ok(stickRules.length >= 4, '應解析到完整的搖桿樣式規則');
+  for (const rule of stickRules) {
+    assert.doesNotMatch(rule.body, /(?:^|[;\s])filter\s*:/i, `搖桿不可使用 filter：${rule.selector}`);
+  }
+  for (const sel of [/^\.stick$/, /^\.stick\.dragging$/]) {
+    const matched = rules.filter(r => matchesSelector(r, sel));
+    assert.ok(matched.length > 0, `缺少規則 ${sel}`);
+    for (const rule of matched) {
+      assert.doesNotMatch(rule.body, /\binset\b/i, `搖桿容器不可使用 inset 內陰影：${rule.selector}`);
+    }
+  }
+  const knobBody = rules.filter(r => matchesSelector(r, /^\.stick-knob$/)).map(r => r.body).join(';');
+  assert.match(knobBody, /box-shadow\s*:/i, '搖桿頭應使用原生 box-shadow');
+  assert.match(knobBody, /will-change\s*:\s*transform\b/i, '搖桿頭應啟用獨立合成層');
+
+  const pointerBody = rules.filter(r => matchesSelector(r, /^\.map-pointer$/)).map(r => r.body).join(';');
+  assert.match(pointerBody, /(?:^|[;\s])filter\s*:\s*none\b/i, '未按壓的小地圖指針應停用 drop-shadow');
+
+  const page = pageFor('game', t);
+  const nodes = render('game', { ...page.data, dragging: true, knobX: 3, knobY: -4 });
+  assert.ok(nodes.some(n => /\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字底影層');
+  assert.ok(nodes.some(n => /\bstick-arrows\b/.test(n.class || '') && !/\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字前景層');
+  const knob = nodes.find(n => /\bstick-knob\b/.test(n.class || ''));
+  assert.ok(knob && /transform:translate3d\(3vh,-4vh,0\)/.test(knob.style || ''), `搖桿頭應使用 translate3d：${knob && knob.style}`);
+});
