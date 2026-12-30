@@ -57,17 +57,36 @@
       <view class="board">
         <text class="drill-title">{{current.title}}</text>
         <view class="rank"><text>{{tabId === 'basic' ? '戰術訓練' : '進階訓練'}}</text></view>
-        <block wx:if="{{!testing}}">
+        <block wx:if="{{!inStage}}">
           <view class="example"><image class="art" src="{{current.image}}" mode="aspectFill" /></view>
-          <view class="hint"><text wx:for="{{hint}}" wx:key="id" class="{{index % 2 ? 'emphasis' : ''}}">{{item.text}}</text></view>
+          <scroll-view class="hint" scroll-y>
+            <text wx:for="{{summary}}" wx:key="id" class="{{item.highlight ? 'emphasis' : 'plain'}}">{{item.text}}</text>
+          </scroll-view>
         </block>
-        <view wx:else class="quiz">
-          <text class="question">{{current.question}}</text>
-          <view class="choices">
-            <view class="pill {{pressed === 'A' ? 'is-pressed' : ''}}" aria-role="button" data-key="A" bindtouchstart="onPress" catchtap="onAnswer">{{current.A}}</view>
-            <view class="pill {{pressed === 'B' ? 'is-pressed' : ''}}" aria-role="button" data-key="B" bindtouchstart="onPress" catchtap="onAnswer">{{current.B}}</view>
+        <view wx:else class="stage-brief">
+          <view class="brief-box">
+            <text class="brief-tag">專屬機制</text>
+            <view class="brief-text">
+              <text wx:for="{{mechanic}}" wx:key="id" class="{{item.highlight ? 'emphasis' : 'plain'}}">{{item.text}}</text>
+            </view>
           </view>
-          <text class="emphasis">{{wrong ? '答案不對，再試一次' : ''}}</text>
+          <view class="brief-box guide-box">
+            <view class="guide-head">
+              <text class="brief-tag">戰鬥引導 {{guideIndex + 1}}/{{guides.length}}</text>
+              <view class="guide-nav" wx:if="{{guides.length > 1}}">
+                <view wx:if="{{guideIndex === 0}}" class="mini-pill disabled" aria-disabled="true">上一則</view>
+                <view wx:else class="mini-pill {{pressed === 'guidePrev' ? 'is-pressed' : ''}}" aria-role="button"
+                  data-key="guidePrev" bindtouchstart="onPress" catchtap="onGuideTurn">上一則</view>
+                <view wx:if="{{guideIndex + 1 === guides.length}}" class="mini-pill disabled" aria-disabled="true">下一則</view>
+                <view wx:else class="mini-pill {{pressed === 'guideNext' ? 'is-pressed' : ''}}" aria-role="button"
+                  data-key="guideNext" bindtouchstart="onPress" catchtap="onGuideTurn">下一則</view>
+              </view>
+            </view>
+            <view class="brief-text">
+              <text wx:for="{{guideItem.parts}}" wx:key="id" class="{{item.highlight ? 'emphasis' : 'plain'}}">{{item.text}}</text>
+            </view>
+          </view>
+          <text class="stage-note">戰鬥關卡尚未接入，此處預覽專屬機制與戰鬥引導</text>
         </view>
       </view>
       <view class="reward-title">獎勵預覽</view>
@@ -78,7 +97,7 @@
         </view>
       </view>
       <view class="challenge pill {{pressed === 'challenge' ? 'is-pressed' : ''}}" aria-role="button"
-        data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{testing ? '返回預覽' : '挑戰'}}</view>
+        data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{inStage ? '返回預覽' : '挑戰'}}</view>
     </view>
     <text class="uid">UID: —</text>
     <view class="exit {{pressed === 'close' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉教學"

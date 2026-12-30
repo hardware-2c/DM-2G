@@ -1,15 +1,22 @@
 const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease } = require('../../utils/press.js');
-const { catalog, lessons, training, drills } = require('./content.js');
+const { catalog, lessons, training, drills, parseRichText } = require('./content.js');
 const progressKey = 'dm2g_training_local';
 
 function selection(current, index = 0, rows = []) {
   const slide = current && current.pages ? current.pages[index] : null;
-  const hint = current && current.hint ? current.hint.split(/[【】]/).map((text, id) => ({ text, id })) : [];
+  const summary = current && current.summary ? parseRichText(current.summary) : [];
+  const mechanic = current && current.mechanic ? parseRichText(current.mechanic) : [];
+  const guides = current && Array.isArray(current.guides)
+    ? current.guides.map(item => ({ step: item.step, parts: parseRichText(item.text) }))
+    : [];
   const dots = slide ? current.pages.map((_, i) => i) : [];
   const rowIndex = current ? rows.findIndex(row => row.id === current.id) : -1;
   const hasNext = Boolean(slide && (index + 1 < current.pages.length || (rowIndex >= 0 && rowIndex + 1 < rows.length)));
-  return { current, index, slide, dots, hint, hasNext, testing: false, wrong: false };
+  return {
+    current, index, slide, dots, summary, mechanic, guides,
+    guideIndex: 0, guideItem: guides[0] || null, hasNext, inStage: false
+  };
 }
 
 function listFor(tab, query = '') {
@@ -95,23 +102,18 @@ Page({
 
   onChallenge() {
     if (this.data.section !== 'training' || !this.data.current) return;
-    this.setData({ testing: !this.data.testing, wrong: false });
+    const inStage = !this.data.inStage;
+    const guides = this.data.guides || [];
+    this.setData({ inStage, guideIndex: 0, guideItem: guides[0] || null });
   },
 
-  onAnswer(event) {
-    const { testing, current } = this.data;
-    if (!testing) return;
-    if (event.currentTarget.dataset.key !== current.answer) {
-      this.setData({ wrong: true });
-      return;
-    }
-    const done = { ...this.data.done, [current.id]: true };
-    this.setData({ done, testing: false, wrong: false });
-    try {
-      wx.setStorageSync(progressKey, done);
-      wx.showToast({ title: '挑戰成功', icon: 'success' });
-    } catch (e) {
-      wx.showToast({ title: '答對了，進度未儲存', icon: 'none' });
+  onGuideTurn(event) {
+    const { inStage, guides, guideIndex } = this.data;
+    if (!inStage || !Array.isArray(guides) || !guides.length) return;
+    const delta = event.currentTarget.dataset.key === 'guideNext' ? 1 : -1;
+    const next = guideIndex + delta;
+    if (next >= 0 && next < guides.length) {
+      this.setData({ guideIndex: next, guideItem: guides[next] });
     }
   },
 

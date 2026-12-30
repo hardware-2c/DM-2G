@@ -110,35 +110,102 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   assert.ok(data.current);
 });
 
-test('戰術訓練三類可切換，答錯能重試，答對只記錄該項完成而不發獎', t => {
+test('【】解析將重點標記為橙色段落，其餘為白色且不誤染未閉合括號', () => {
+  const { parseRichText } = require('../miniprogram/pages/lesson/content.js');
+  assert.deepEqual(parseRichText('【戰技點】是【全隊共用】的戰鬥資源'), [
+    { id: 0, text: '戰技點', highlight: true },
+    { id: 1, text: '是', highlight: false },
+    { id: 2, text: '全隊共用', highlight: true },
+    { id: 3, text: '的戰鬥資源', highlight: false }
+  ]);
+  assert.deepEqual(parseRichText('【甲】【乙】'), [
+    { id: 0, text: '甲', highlight: true },
+    { id: 1, text: '乙', highlight: true }
+  ]);
+  assert.deepEqual(parseRichText('前段【未閉合文字'), [
+    { id: 0, text: '前段【未閉合文字', highlight: false }
+  ]);
+  assert.deepEqual(parseRichText(''), []);
+  assert.deepEqual(parseRichText(null), []);
+});
+
+test('戰術訓練改為專屬機制與戰鬥引導，不保留選擇題且不偽造通關', t => {
+  let storageWrites = 0;
   const saved = new Map();
   const page = open(t, {
-    showToast: ({ title }) => assert.equal(title, '挑戰成功'),
+    showToast: () => assert.fail('未接入戰鬥前不應跳出挑戰成功'),
     getStorageSync: key => saved.get(key),
-    setStorageSync: (key, value) => saved.set(key, value)
+    setStorageSync: () => { storageWrites += 1; }
   });
+  assert.equal(page.onAnswer, undefined);
   page.onSection(tap('training'));
   const data = page.data;
   assert.deepEqual(data.tabs.map(tab => tab.name), ['基礎機制', '弱點擊破與減益效果', '特殊機制']);
+
+  // T001（戰技與戰技點）已同步填寫表內容
+  const t001 = data.current;
+  assert.equal(t001.id, 'T001');
+  assert.equal(t001.title, '戰技與戰技點');
+  assert.match(t001.summary, /【全隊共用】/);
+  assert.match(t001.mechanic, /【戰技】/);
+  assert.equal(t001.guides.length, 3);
+  assert.match(t001.guides[2].text, /【目標提示】/);
+
   for (const tab of data.tabs) {
     page.onTab(tap(tab.id));
-    assert.ok(data.current && data.current.question);
-    assert.equal(data.current.category, tab.id);
-    assert.equal(data.slide, null);
-    assert.ok(existsSync(path.join(__dirname, '../miniprogram', data.current.image)));
-    page.onChallenge();
-    assert.equal(data.testing, true);
-    page.onAnswer(tap(data.current.answer === 'A' ? 'B' : 'A'));
-    assert.equal(data.wrong, true);
-    assert.ok(!data.done[data.current.id]);
-    page.onAnswer(tap(data.current.answer));
-    assert.equal(data.testing, false);
-    assert.equal(data.done[data.current.id], true);
-    page.onChallenge();
+    assert.ok(data.rows.length > 0);
+    for (const row of data.rows) {
+      page.onSelect(tap(row.id));
+      const item = data.current;
+      assert.equal(item.category, tab.id);
+      assert.equal(data.slide, null);
+      assert.equal(data.inStage, false);
+      assert.equal(data.guideIndex, 0);
+      assert.ok(item.summary && item.mechanic && Array.isArray(item.guides) && item.guides.length > 0);
+      for (const oldField of ['question', 'A', 'B', 'answer']) {
+        assert.equal(item[oldField], undefined, `${item.id} 不應殘留 ${oldField}`);
+      }
+      assert.ok(item.guides.every(g => typeof g.text === 'string' && g.text.trim() && g.text !== item.summary));
+      assert.ok(existsSync(path.join(__dirname, '../miniprogram', item.image)));
+      assert.ok(data.summary.some(p => p.highlight) && data.summary.some(p => !p.highlight));
+      assert.ok(data.mechanic.some(p => p.highlight));
+
+      page.onChallenge();
+      assert.equal(data.inStage, true);
+      assert.equal(data.guideIndex, 0);
+      page.onGuideTurn(tap('guidePrev'));
+      assert.equal(data.guideIndex, 0);
+      if (item.guides.length > 1) {
+        page.onGuideTurn(tap('guideNext'));
+        assert.equal(data.guideIndex, 1);
+        assert.deepEqual(data.guideItem, data.guides[1]);
+      }
+      for (let i = 0; i < 10; i++) page.onGuideTurn(tap('guideNext'));
+      assert.equal(data.guideIndex, item.guides.length - 1);
+      page.onGuideTurn(tap('guidePrev'));
+      assert.equal(data.guideIndex, Math.max(0, item.guides.length - 2));
+      assert.ok(!data.done[item.id]);
+    }
   }
-  assert.equal(saved.size, 1);
+
+  // 切換條目／分類／模式皆會重置關卡預覽與引導索引
+  page.onTab(tap('basic'));
+  page.onChallenge();
+  page.onGuideTurn(tap('guideNext'));
+  assert.equal(data.inStage, true);
+  assert.equal(data.guideIndex, 1);
+  page.onSelect(tap(data.rows[1].id));
+  assert.equal(data.inStage, false);
+  assert.equal(data.guideIndex, 0);
+  page.onChallenge();
+  page.onTab(tap('break'));
+  assert.equal(data.inStage, false);
+  assert.equal(data.guideIndex, 0);
+  page.onChallenge();
   page.onSection(tap('catalog'));
-  assert.equal(data.testing, false);
+  assert.equal(data.inStage, false);
+  assert.equal(data.guideIndex, 0);
   assert.equal(data.tabName, '全部');
   assert.ok(data.slide);
+  assert.equal(storageWrites, 0);
 });

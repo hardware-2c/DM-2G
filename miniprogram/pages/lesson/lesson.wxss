@@ -5,7 +5,7 @@
 .training { --accent: #71c9c3; }
 .heading, .exit, .rail, .tabs, .directory, .detail, .uid { position: absolute; }
 .heading, .exit, .mode, .tabs, .tab, .search, .entry, .pager, .pill, .dots, .hint,
-.reward-title, .rewards, .rank, .quiz, .choices, .empty, .clear {
+.reward-title, .rewards, .rank, .guide-nav, .mini-pill, .empty, .clear {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -75,7 +75,7 @@
 .entry-title { position: relative; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arrow { position: absolute; width: 5.8%; height: 3.3vh; right: 101%; }
 .seal { position: absolute; right: 0; height: 96%; width: 25%; filter: brightness(0); opacity: .035; }
-.entry.is-pressed, .manual .pill.is-pressed { color: #28221a; background: var(--press-gold); }
+.entry.is-pressed, .manual .pill.is-pressed, .manual .mini-pill.is-pressed { color: #28221a; background: var(--press-gold); }
 .tick { position: relative; box-sizing: border-box; flex-shrink: 0; width: 4.3vh; height: 4.3vh; margin-left: auto; border: .28vh solid currentColor; border-radius: 50%; color: #6dcac0; }
 .tick::after { content: ''; position: absolute; width: 68%; height: 33%; top: 17%; left: 25%; border-left: .42vh solid; border-bottom: .42vh solid; transform: rotate(-45deg); }
 .chosen .tick { color: #626262; }
@@ -90,7 +90,7 @@
 }
 .illustration, .example { position: absolute; box-sizing: border-box; left: 19%; width: 62%; top: 7.2%; height: 40%; padding: .62vh; border: .16vh solid #8d8c8c; }
 .art { display: block; width: 100%; height: 100%; background: #090b11; }
-.title, .copy, .dots, .pager, .drill-title, .rank, .hint, .quiz { position: absolute; left: 5%; width: 90%; }
+.title, .copy, .dots, .pager, .drill-title, .rank, .hint, .stage-brief { position: absolute; left: 5%; width: 90%; }
 .title, .drill-title { top: 50%; font-size: 3.5vh; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .copy { top: 60%; height: 21%; font-size: 2.54vh; line-height: 1.38; color: #626164; white-space: pre-wrap; word-break: break-all; }
 .dots { top: 81.8%; height: 3.5%; }
@@ -108,13 +108,21 @@
 .rank { top: 13%; height: 7%; font-size: 2.05vh; color: #8bcfc9; }
 .rank::before, .rank::after, .reward-title::after { content: ''; flex: 1; height: .13vh; background: rgba(237,234,223,.18); }
 .rank text { background: rgba(90,162,155,.2); padding: 0 3.4vh; }
-.example { left: 29.5%; width: 41%; height: 60%; top: 21%; padding: .25vh; border-color: #52817b; }
-.hint { top: 82%; height: 17%; display: block; padding-top: .9vh; box-sizing: border-box; font-size: 2.26vh; line-height: 1.28; }
-.emphasis { color: #ecac54; }
-.quiz { top: 20%; height: 80%; flex-direction: column; font-size: 2.55vh; }
-.question { line-height: 1.45; }
-.choices { width: 100%; margin: 2.7vh 0 1.5vh; }
-.choices .pill { width: 42%; min-height: 6.4vh; margin: 0 2%; font-size: 2.3vh; }
+.example { left: 29.5%; width: 41%; height: 55%; top: 21%; padding: .25vh; border-color: #52817b; }
+.hint { top: 78%; height: 21%; color: #ffffff; display: block; overflow-y: auto; padding: .6vh 0; box-sizing: border-box; font-size: 2.15vh; line-height: 1.32; }
+.plain { color: #ffffff; }
+.emphasis { color: #eaa552; }
+.stage-brief { top: 22%; bottom: 4%; display: flex; flex-direction: column; justify-content: space-between; text-align: left; }
+.brief-box { box-sizing: border-box; padding: 1.2vh 1.8vh; border: .16vh solid rgba(113, 201, 195, .42); background: rgba(14, 20, 26, .68); }
+.guide-box { border-color: rgba(234, 165, 82, .45); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; gap: 1vh; }
+.brief-tag { display: block; font-size: 1.85vh; color: #8bcfc9; letter-spacing: .08vh; }
+.guide-box .brief-tag { color: #eaa552; }
+.brief-text { margin-top: .55vh; font-size: 2.15vh; line-height: 1.36; color: #ffffff; word-break: break-word; }
+.guide-nav { gap: .9vh; flex-shrink: 0; }
+.mini-pill { box-sizing: border-box; min-width: 7.4vh; height: 3.8vh; padding: 0 1.2vh; border-radius: 4vh; border: .18vh solid #f3f2f2; background: #f5f4f4; color: #1c1b1b; font-size: 1.85vh; white-space: nowrap; }
+.mini-pill.disabled { background: transparent; border-color: #7c7b7e; color: #9c9a9d; }
+.stage-note { display: block; text-align: center; font-size: 1.75vh; line-height: 1.2; color: #bdb9b7; }
 .reward-title { position: absolute; top: 61%; width: 100%; font-size: 2.6vh; color: #bdb9b7; }
 .reward-title::after { margin-left: 1vh; }
 .rewards { position: absolute; top: 69%; }
@@ -132,4 +140,8 @@
   .illustration { left: 10%; width: 80%; }
   .example { left: 21%; width: 58%; }
   .hint { font-size: 1.93vh; }
+  .brief-box { padding: 1vh 1.4vh; }
+  .brief-text { font-size: 1.92vh; line-height: 1.3; }
+  .mini-pill { min-width: 6.4vh; height: 3.4vh; padding: 0 1vh; font-size: 1.65vh; }
+  .stage-note { font-size: 1.6vh; }
 }

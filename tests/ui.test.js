@@ -380,8 +380,21 @@ test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖�
   page.onSection({ currentTarget: { dataset: { key: 'training' } } });
   assert.ok(!search());
   for (const key of ['basic', 'break', 'special', 'challenge']) assert.ok(keys().includes(key), key);
+  const previewNodes = render('lesson', page.data);
+  assert.ok(previewNodes.some(n => /\bemphasis\b/.test(n.class || '')), '關卡外說明應含橙色重點字');
+  assert.ok(previewNodes.some(n => /\bplain\b/.test(n.class || '')), '關卡外說明應含白色一般字');
+  assert.doesNotMatch(JSON.stringify(renders.get('lesson')(page.data)), /[【】]/);
   page.onChallenge();
-  assert.ok(keys().includes('A') && keys().includes('B'));
+  const stageKeys = keys();
+  assert.ok(!stageKeys.includes('A') && !stageKeys.includes('B'), '不應殘留 A/B 選擇題按鍵');
+  assert.ok(stageKeys.includes('guideNext') && !stageKeys.includes('guidePrev'), '第 1 則引導只能往後切');
+  page.onGuideTurn({ currentTarget: { dataset: { key: 'guideNext' } } });
+  const stepTwoKeys = keys();
+  assert.ok(stepTwoKeys.includes('guidePrev'), '第 2 則引導應可往前切');
+  const stageNodes = render('lesson', page.data);
+  assert.ok(stageNodes.some(n => /\bemphasis\b/.test(n.class || '')), '專屬機制與戰鬥引導應含橙色重點字');
+  assert.ok(stageNodes.some(n => /\bplain\b/.test(n.class || '')), '專屬機制與戰鬥引導應含白色一般字');
+  assert.doesNotMatch(JSON.stringify(renders.get('lesson')(page.data)), /[【】]/);
 });
 
 test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及操作區', needsWcc, (t) => {

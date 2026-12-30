@@ -37,38 +37,84 @@ const training = [
   { id: 'special', name: '特殊機制' }
 ];
 
-// 本機練習題與獎勵預覽，不寫入遊戲背包。
+// 將【】框住的文字標記為橙色重點，其餘維持白色；未閉合的括號不誤染色。
+function parseRichText(text) {
+  if (typeof text !== 'string' || !text) return [];
+  const parts = [];
+  const pattern = /【([^【】]+)】/g;
+  let lastIndex = 0;
+  let id = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ id: id++, text: text.slice(lastIndex, match.index), highlight: false });
+    }
+    parts.push({ id: id++, text: match[1], highlight: true });
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ id: id++, text: text.slice(lastIndex), highlight: false });
+  }
+  return parts;
+}
+
+// 戰術訓練關卡：T001 來自 docs/DM-2G-教學填寫表.xlsx，其餘為機制示意，未接入實際戰鬥。
 const drills = [
   {
-    id: 'shared', category: 'basic', title: '戰技與戰技點', image: '/assets/lesson/points.jpg',
-    hint: '戰技點是【全隊共用】的資源。', question: '開戰時有 3 點，使用一次普通戰技後，全隊還有幾點？',
-    A: '2 點', B: '3 點', answer: 'A'
+    id: 'T001', category: 'basic', title: '戰技與戰技點', image: '/assets/lesson/points.jpg',
+    summary: '【戰技】為【全隊共用】，施放【戰技】需要【消耗戰技點】，發動【普通攻擊】則可以【恢復戰技點】。',
+    mechanic: '敵方只會受到【戰技】傷害傷害，使用【戰技】擊敗敵人',
+    guides: [
+      { step: 1, text: '【戰技點】是【全隊共用】的戰鬥資源' },
+      { step: 2, text: '【消耗戰技點】可以使用【戰技】' },
+      { step: 3, text: '這裏是關卡的【目標提示】，點選可以了解【機制說明】' }
+    ]
   },
   {
     id: 'limit', category: 'basic', title: '恢復戰技點', image: '/assets/lesson/gain.jpg',
-    hint: '普攻通常恢復【1 點】，最多累積【5 點】。', question: '已經有 5 點戰技點，再普攻一次，現在有幾點？',
-    A: '6 點', B: '5 點', answer: 'B'
+    summary: '【普攻】通常恢復【1 點戰技點】，全隊最多累積【5 點】。',
+    mechanic: '本關卡開局為【0 點戰技點】，需透過【普攻】累積點數後再施放【戰技】擊破敵方。',
+    guides: [
+      { step: 1, text: '目前【戰技點】不足，先發動【普通攻擊】' },
+      { step: 2, text: '【戰技點】上限為【5 點】，滿點時先施放【戰技】' }
+    ]
   },
   {
     id: 'last', category: 'break', title: '弱點擊破・多條韌性', image: '/assets/lesson/shield.jpg',
-    hint: '耗盡【最後一條韌性】才會使敵人進入弱點擊破狀態。', question: '敵人有兩條韌性，第一條耗盡時會怎樣？',
-    A: '立即弱點擊破', B: '接上第二條韌性', answer: 'B'
+    summary: '部分敵人在同一階段擁有多條韌性，耗盡【最後一條韌性】才會進入【弱點擊破】狀態。',
+    mechanic: '敵方擁有【2 條韌性】，擊破第一條後會立即接上第二條。',
+    guides: [
+      { step: 1, text: '優先使用對應屬性攻擊削減【韌性條】' },
+      { step: 2, text: '注意剩餘韌性層數，【最後一條】歸零才會觸發【弱點擊破】' }
+    ]
   },
   {
     id: 'bonus', category: 'break', title: '擊破傷害・擊破特攻', image: '/assets/lesson/shield.jpg',
-    hint: '其他條件相同時，【擊破特攻】越高，擊破傷害越高。', question: '其餘數值不變，哪個擊破特攻會帶來較高的擊破傷害？',
-    A: '50%', B: '10%', answer: 'A'
+    summary: '其他條件相同時，角色的【擊破特攻】越高，觸發【弱點擊破】的傷害越高。',
+    mechanic: '敵方在【弱點擊破】狀態下承受的【擊破傷害】大幅提升。',
+    guides: [
+      { step: 1, text: '由【擊破特攻】較高的隊員完成【最後一擊破韌】' },
+      { step: 2, text: '觀察【擊破傷害】數值與普通攻擊的差異' }
+    ]
   },
   {
     id: 'order', category: 'special', title: '行動順序變化', image: '/assets/lesson/speed.jpg',
-    hint: '初始延遲率相同時，【速度較快】的敵人先行動。', question: '兩名敵人的初始延遲率相同，哪一位先行動？',
-    A: '速度 120', B: '速度 100', answer: 'A'
+    summary: '初始延遲率相同時，【速度較快】的單位會先進入行動序列。',
+    mechanic: '敵方即將發動高傷害技能，須在【行動條】到達前完成對應操作。',
+    guides: [
+      { step: 1, text: '留意左上角的【行動順序】，確認下一名行動單位' },
+      { step: 2, text: '於敵方行動前調整輸出節奏或進行【弱點擊破】' }
+    ]
   },
   {
     id: 'delay', category: 'special', title: '初始延遲率', image: '/assets/lesson/alert.jpg',
-    hint: '速度相同時，【初始延遲率較低】的敵人先行動。', question: '兩名敵人速度相同，哪一位的初始行動值較小？',
-    A: '延遲率 1.00', B: '延遲率 0.50', answer: 'B'
+    summary: '速度相同時，【初始延遲率較低】的敵人會擁有較小的初始【行動值】並較早出手。',
+    mechanic: '同場兩名速度相同的敵人擁有不同的【初始延遲率】。',
+    guides: [
+      { step: 1, text: '先對【初始延遲率較低】的敵人進行壓制' },
+      { step: 2, text: '利用【行動值】差異安排全隊出手順序' }
+    ]
   }
 ];
 
-module.exports = { catalog, lessons, training, drills };
+module.exports = { catalog, lessons, training, drills, parseRichText };
