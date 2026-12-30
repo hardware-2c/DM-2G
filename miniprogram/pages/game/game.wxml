@@ -2,20 +2,21 @@
   <!-- 背景與操作層分開，之後可直接在這裡加入場景。 -->
   <view class="hud safe-frame">
     <view class="explore">
-      <view class="location {{pressed === 'location' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{location}}"
-        data-key="location" data-label="地圖" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <view class="location" aria-label="{{location}}">
         <view class="location-dot"></view>
         <text class="location-name">{{location}}</text>
       </view>
-      <view class="minimap {{pressed === 'map' ? 'is-pressed' : ''}}" aria-role="button" aria-label="小地圖"
+      <view class="minimap map-{{mapState}} {{pressed === 'map' ? 'is-pressed' : ''}}" aria-role="button" aria-label="小地圖"
         data-key="map" data-label="地圖" bindtouchstart="onPress" catchtap="onPreviewTap">
-        <image class="map-floor" src="/assets/hud/minimap.png" mode="aspectFit" />
-        <image class="map-pointer ink-icon" src="/assets/hud/pointer.png" mode="aspectFit" />
+        <image class="map-pointer ink-icon" src="/assets/hud/pointer.png" mode="aspectFit"
+          style="left:{{pointerX}}%;top:{{pointerY}}%;transform:translate(-50%,-50%) rotate({{heading + 180}}deg)" />
+        <view wx:if="{{unread.map}}" class="notice-dot" data-entry="map">!</view>
       </view>
       <view wx:for="{{mapTools}}" wx:key="id" class="map-tool tool-{{item.id}} {{pressed === item.id ? 'is-pressed' : ''}}"
         aria-role="button" aria-label="{{item.label}}" data-key="{{item.id}}" data-label="{{item.label}}"
         bindtouchstart="onPress" catchtap="onPreviewTap">
         <image class="tool-icon ink-icon" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
+        <view wx:if="{{unread[item.id]}}" class="notice-dot" data-entry="{{item.id}}">!</view>
       </view>
     </view>
 
@@ -24,7 +25,7 @@
         aria-role="button" aria-label="{{item.label}}" data-key="{{item.id}}" data-label="{{item.label}}"
         bindtouchstart="onPress" catchtap="onPreviewTap">
         <image class="tool-icon ink-icon" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
-        <view wx:if="{{item.alert}}" class="notice-dot">!</view>
+        <view wx:if="{{unread[item.id]}}" class="notice-dot" data-entry="{{item.id}}">!</view>
       </view>
     </view>
 
@@ -36,49 +37,40 @@
     <view class="status {{pressed === 'status' ? 'is-pressed' : ''}}" aria-role="button" aria-label="狀態效果"
       data-key="status" data-label="狀態效果" bindtouchstart="onPress" catchtap="onPreviewTap">
       <text>狀態效果</text>
+      <view wx:if="{{unread.status}}" class="notice-dot" data-entry="status">!</view>
     </view>
     <view class="party">
-      <view wx:for="{{members}}" wx:key="id" class="party-row {{activeMember === item.id ? 'current' : ''}}">
-        <view class="member {{pressed === item.id ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{item.name}}"
-          data-key="{{item.id}}" bindtouchstart="onPress" catchtap="onMemberTap">
-          <view class="member-info">
-            <text class="member-name">{{item.name}}</text>
-            <view class="hp"></view>
-          </view>
-          <image class="portrait" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
-          <image wx:if="{{activeMember === item.id}}" class="member-mark" src="/assets/hud/active.png" mode="aspectFit" />
+      <view wx:for="{{members}}" wx:key="id" class="party-row {{activeMember === item.id ? 'current' : ''}} {{pressed === item.id ? 'is-pressed' : ''}}"
+        aria-role="button" aria-label="切換至{{item.name}}" data-key="{{item.id}}" bindtouchstart="onPress" catchtap="onMemberTap">
+        <view class="member-info">
+          <text class="member-name">{{item.name}}</text>
+          <view class="hp"></view>
         </view>
-        <view class="burst {{pressed === item.burst ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{item.name}}終結技"
-          data-key="{{item.burst}}" data-label="終結技" bindtouchstart="onPress" catchtap="onPreviewTap">
-          <image class="burst-icon ink-icon" src="/assets/hud/{{item.burst}}.png" mode="aspectFit" />
-        </view>
+        <image class="portrait" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
+        <image wx:if="{{activeMember === item.id}}" class="member-mark" src="/assets/hud/active.png" mode="aspectFit" />
       </view>
     </view>
 
     <view class="chat {{pressed === 'chat' ? 'is-pressed' : ''}}" aria-role="button" aria-label="聊天"
       data-key="chat" data-label="聊天" bindtouchstart="onPress" catchtap="onPreviewTap">
       <image class="tool-icon ink-icon" src="/assets/hud/chat.png" mode="aspectFit" />
+      <view wx:if="{{unread.chat}}" class="notice-dot" data-entry="chat">!</view>
     </view>
     <text class="uid">UID: —</text>
-    <view class="stick {{pressed === 'stick' ? 'is-pressed' : ''}}" aria-role="button" aria-label="搖桿"
-      data-key="stick" data-label="搖桿" bindtouchstart="onPress" catchtap="onPreviewTap">
+    <view class="stick {{dragging ? 'dragging' : ''}}" aria-label="滑動搖桿移動" data-key="stick"
+      catchtouchstart="onStickStart" catchtouchmove="onStickMove" catchtouchend="onStickEnd" catchtouchcancel="onStickEnd">
       <view class="stick-arrows"></view>
-      <view class="stick-knob"></view>
+      <view class="stick-knob" style="transform:translate({{knobX}}vh,{{knobY}}vh)"></view>
     </view>
 
     <view class="actions">
       <view class="action summon {{pressed === 'summon' ? 'is-pressed' : ''}}" aria-role="button" aria-label="召喚"
         data-key="summon" data-label="召喚" bindtouchstart="onPress" catchtap="onPreviewTap">
-        <view class="counter"><text>{{pips.length}}</text><text class="slash">/</text></view>
-        <view wx:for="{{pips}}" wx:key="*this" class="pip pip-{{item}}"></view>
-        <image class="action-icon ink-icon" src="/assets/hud/summon.png" mode="aspectFit" />
-        <text class="summon-label">召喚</text>
+        <image wx:if="{{actionIcons[activeMember] && actionIcons[activeMember].summon}}" class="action-icon ink-icon" src="{{actionIcons[activeMember].summon}}" mode="aspectFit" />
       </view>
       <view class="action attack {{pressed === 'attack' ? 'is-pressed' : ''}}" aria-role="button" aria-label="攻擊"
         data-key="attack" data-label="攻擊" bindtouchstart="onPress" catchtap="onPreviewTap">
-        <view class="orbit"></view>
-        <image class="action-icon ink-icon" src="/assets/hud/attack.png" mode="aspectFit" />
-        <view class="element"><image class="element-icon" src="/assets/hud/active.png" mode="aspectFit" /></view>
+        <image wx:if="{{actionIcons[activeMember] && actionIcons[activeMember].attack}}" class="action-icon ink-icon" src="{{actionIcons[activeMember].attack}}" mode="aspectFit" />
       </view>
       <view class="action sprint {{pressed === 'sprint' ? 'is-pressed' : ''}}" aria-role="button" aria-label="跑步"
         data-key="sprint" data-label="跑步" bindtouchstart="onPress" catchtap="onPreviewTap">

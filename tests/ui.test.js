@@ -147,7 +147,34 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   }
 });
 
-test('隊員按住可取消，完成點按才移動選中標記，終結技不會切換隊員', needsWcc, (t) => {
+test('商店不常亮；未讀項目按入口合併，最後一項已讀才消失', needsWcc, (t) => {
+  const page = pageFor('game', t);
+  global.wx = {};
+  page.onShow();
+  const notices = require('../miniprogram/utils/notices.js');
+  t.after(() => { page.onUnload(); notices.publish([]); });
+  const dots = () => render('game', page.data).filter(n => n.class === 'notice-dot')
+    .map(n => n['data-entry']).sort();
+  assert.deepEqual(dots(), []);
+  const entries = [...page.data.shortcuts, ...page.data.mapTools].map(item => item.id)
+    .concat('chat', 'map', 'status');
+  const items = entries.map(entry => ({ entry, read: false }));
+  items.push({ entry: 'bag', read: false });
+  notices.publish(items);
+  assert.deepEqual(dots(), entries.sort());
+  notices.publish(items.map((item, i) => ({ ...item, read: i !== items.length - 1 })));
+  assert.deepEqual(dots(), ['bag']);
+  page.onHide();
+  notices.publish([]);
+  assert.deepEqual(dots(), ['bag']);
+  page.onShow();
+  assert.deepEqual(dots(), []);
+  page.onUnload();
+  notices.publish([{ entry: 'store', read: false }]);
+  assert.deepEqual(dots(), []);
+});
+
+test('四個隊員整列只能切換角色，沒有獨立終結技入口', needsWcc, (t) => {
   const page = pageFor('game', t);
   const second = render('game', page.data).find(a => a['data-key'] === 'slot2');
   const event = { currentTarget: { dataset: { key: second['data-key'] } } };
@@ -159,7 +186,140 @@ test('隊員按住可取消，完成點按才移動選中標記，終結技不�
   assert.equal(page.data.activeMember, 'slot2');
   const nodes = render('game', page.data);
   assert.equal(nodes.filter(n => n.class === 'member-mark').length, 1);
-  assert.equal(nodes.find(n => n['data-key'] === 'burst1').catchtap, 'onPreviewTap');
+  assert.equal(nodes.filter(n => n.catchtap === 'onMemberTap').length, 4);
+  assert.ok(!nodes.some(n => /burst|終結技/.test(JSON.stringify(n))));
+  page.onMemberTap({ currentTarget: { dataset: { key: 'unknown' } } });
+  assert.equal(page.data.activeMember, 'slot2');
+});
+
+test('攻擊與召喚預設各留空圓框，圖示跟隨角色，換回時不串圖', needsWcc, (t) => {
+  const page = pageFor('game', t);
+  const icons = () => render('game', page.data).filter(n => /\baction-icon\b/.test(n.class)).map(n => n.src);
+  const sprint = '/assets/hud/sprint.png';
+  assert.deepEqual(icons(), [sprint]);
+  assert.ok(!render('game', page.data).some(n => /^(counter|pip|orbit|summon-label|element)\b/.test(n.class)));
+  const attack = '/assets/hud/attack.png';
+  const summon = '/assets/hud/summon.png';
+  page.setActionIcons('slot2', { attack, summon });
+  assert.deepEqual(icons(), [sprint]);
+  const select = key => page.onMemberTap({ currentTarget: { dataset: { key } } });
+  select('slot2');
+  assert.deepEqual(icons(), [summon, attack, sprint]);
+  page.setActionIcons('slot2', { attack });
+  assert.deepEqual(icons(), [attack, sprint]);
+  select('slot1');
+  assert.deepEqual(icons(), [sprint]);
+});
+
+test('地名只讀；小地圖不顯示底圖，位置決定區域和四種警戒框', needsWcc, (t) => {
+  const page = pageFor('game', t);
+  const nodes = render('game', page.data);
+  const label = nodes.find(n => n.class.trim() === 'location');
+  assert.ok(!label.catchtap && !label.bindtap && !label.bindtouchstart && !label.ariaRole);
+  assert.ok(!nodes.some(n => n.src === '/assets/hud/minimap.png'));
+  assert.equal(page.data.mapState, 'normal');
+  const names = new Set();
+  for (const [x, y, state] of [[10, 50, 'safe'], [50, 50, 'normal'], [65, 50, 'warning'],
+    [90, 50, 'detected'], [90, 0, 'normal']]) {
+    page.setPosition({ x, y });
+    const frame = render('game', page.data);
+    const map = frame.find(n => n['data-key'] === 'map');
+    assert.ok(map.class.split(' ').includes(`map-${state}`), map.class);
+    assert.equal(frame.find(n => n.class === 'location').ariaLabel, page.data.location);
+    assert.ok(frame.some(n => n.src === '/assets/hud/pointer.png'));
+    names.add(page.data.location);
+  }
+  assert.equal(names.size, 3);
+});
+
+function joystick(t) {
+  const page = pageFor('game', t);
+  global.wx = { getWindowInfo: () => ({ windowWidth: 880, windowHeight: 400 }) };
+  const stick = render('game', page.data).find(n => n['data-key'] === 'stick');
+  assert.ok(!stick.catchtap && !stick.bindtap);
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'] });
+  t.after(() => page.onUnload());
+  function touch(type, x, y, identifier = 0) {
+    const handler = stick[`catchtouch${type}`] || stick[`bindtouch${type}`];
+    page[handler]({ changedTouches: [{ identifier, clientX: x, clientY: y }] });
+  }
+  const advance = frames => {
+    for (let i = 0; i < frames; i++) t.mock.timers.tick(40);
+  };
+  touch('start', 120, 300);
+  return { page, touch, advance };
+}
+
+test('短滑在第一幀前放手亦能走動；視窗資訊失效時不啟動搖桿', needsWcc, (t) => {
+  const { page, touch } = joystick(t);
+  touch('move', 150, 300);
+  t.mock.timers.tick(18);
+  touch('end', 150, 300);
+  assert.ok(page.data.position.x > 50 && page.data.position.x < 51);
+  global.wx.getWindowInfo = () => { throw new Error('旋轉中'); };
+  touch('start', 120, 300);
+  assert.equal(page.data.dragging, false);
+});
+
+test('搖桿滑動後持續行走並轉向，輕觸不移動，跨區自動更新，放手即停', needsWcc, (t) => {
+  const { page, touch, advance } = joystick(t);
+  const start = page.data.position;
+  const name = page.data.location;
+  touch('move', 121, 300);
+  advance(10);
+  assert.deepEqual(page.data.position, start);
+  touch('move', 400, 300);
+  assert.equal(page.data.heading, 90);
+  assert.equal(page.data.knobX, 6);
+  advance(5);
+  const first = page.data.position.x;
+  assert.ok(first > start.x);
+  advance(30);
+  assert.ok(page.data.position.x > first);
+  assert.equal(page.data.position.y, start.y);
+  assert.notEqual(page.data.location, name);
+  assert.equal(page.data.mapState, 'detected');
+  touch('move', 0, 300);
+  advance(100);
+  assert.equal(page.data.position.x, 0);
+  assert.equal(page.data.mapState, 'safe');
+  touch('move', 120, 220);
+  advance(3);
+  touch('end', 120, 220);
+  const end = page.data.position;
+  assert.ok(end.y < start.y);
+  advance(10);
+  assert.deepEqual(page.data.position, end);
+  assert.equal(page.data.heading, 0);
+  assert.deepEqual([page.data.knobX, page.data.knobY, page.data.dragging], [0, 0, false]);
+});
+
+test('搖桿只跟首指，斜向限幅，切換隊員不打斷，回中／取消／旋轉／離頁停止', needsWcc, (t) => {
+  const { page, touch, advance } = joystick(t);
+  touch('move', 200, 220);
+  assert.ok(Math.abs(Math.hypot(page.data.knobX, page.data.knobY) - 6) < 0.01);
+  touch('start', 10, 10, 2);
+  touch('move', 0, 300, 2);
+  touch('end', 0, 300, 2);
+  page.onMemberTap({ currentTarget: { dataset: { key: 'slot3' } } });
+  advance(4);
+  assert.equal(page.data.activeMember, 'slot3');
+  assert.ok(page.data.position.x > 50 && page.data.position.y < 50);
+  touch('move', 120, 300);
+  const centered = page.data.position;
+  advance(5);
+  assert.deepEqual(page.data.position, centered);
+  for (const stop of [() => touch('cancel', 100, 300), () => page.onResize(), () => page.onHide(), () => page.onUnload()]) {
+    touch('start', 120, 300);
+    touch('move', 100, 300);
+    advance(2);
+    assert.ok(page.data.dragging);
+    stop();
+    const stopped = page.data.position;
+    advance(5);
+    assert.deepEqual(page.data.position, stopped);
+    assert.equal(page.data.dragging, false);
+  }
 });
 
 test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及操作區', needsWcc, (t) => {
@@ -169,7 +329,9 @@ test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及�
   assert.deepEqual(rail.map(n => n.ariaLabel),
     ['商店', '萬國行旅', '世界之門', '指南', '背包', '編隊', '角色']);
   const keys = checkControls('game', page, {});
-  for (const key of ['location', 'map', 'menu', 'tasks', 'lesson', 'status', 'chat', 'stick',
+  assert.ok(!keys.includes('location'));
+  assert.ok(!keys.includes('stick'));
+  for (const key of ['map', 'menu', 'tasks', 'lesson', 'status', 'chat',
     'slot1', 'slot2', 'slot3', 'slot4', 'summon', 'attack', 'sprint']) {
     assert.ok(keys.includes(key), key);
   }
