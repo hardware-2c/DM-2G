@@ -38,12 +38,14 @@ function flush() {
   return new Promise(resolve => setImmediate(resolve));
 }
 
-test('普通帳號註冊→強制選服→鎖定後顯示所選服且無法更改，並同步 UID 至遊戲頁／教學頁', async (t) => {
+test('普通帳號註冊→選服鎖定皆無 UID→點選進入呼叫 /api/enter 獲 900000001→同步遊戲頁／教學頁', async (t) => {
   const storage = createStorage();
   const toasts = [];
-  const calls = [];
+  const urls = [];
+  const apiPaths = [];
   const userState = {
-    uid: '100000042',
+    uid: '',
+    characterCreated: false,
     username: 'normal01',
     accountType: 'normal',
     server: '',
@@ -53,9 +55,10 @@ test('普通帳號註冊→強制選服→鎖定後顯示所選服且無法更�
   const wx = {
     ...storage,
     showToast: ({ title }) => toasts.push(title),
+    redirectTo: ({ url }) => urls.push(url),
     request(opts) {
-      calls.push(opts);
       const url = new URL(opts.url);
+      apiPaths.push(url.pathname);
       if (url.pathname === '/api/register') {
         opts.success({ statusCode: 201, data: { token: 'tok_normal', user: { ...userState } } });
       } else if (url.pathname === '/api/server') {
@@ -66,6 +69,10 @@ test('普通帳號註冊→強制選服→鎖定後顯示所選服且無法更�
           userState.serverLocked = true;
           opts.success({ statusCode: 200, data: { user: { ...userState } } });
         }
+      } else if (url.pathname === '/api/enter') {
+        userState.uid = '900000001';
+        userState.characterCreated = true;
+        opts.success({ statusCode: 200, data: { user: { ...userState }, created: true } });
       } else if (url.pathname === '/api/me') {
         opts.success({ statusCode: 200, data: { user: { ...userState } } });
       } else if (url.pathname === '/api/logout') {
@@ -89,6 +96,7 @@ test('普通帳號註冊→強制選服→鎖定後顯示所選服且無法更�
   assert.equal(main.data.loggedIn, true);
   assert.equal(main.data.showServerModal, true);
   assert.equal(main.data.server, '');
+  assert.equal(main.data.uid, '');
 
   main.onServerCancelTap();
   assert.equal(main.data.showServerModal, false);
@@ -104,50 +112,64 @@ test('普通帳號註冊→強制選服→鎖定後顯示所選服且無法更�
   assert.equal(main.data.showServerModal, false);
   assert.equal(main.data.server, 'TW,HK,MO');
   assert.equal(main.data.serverLocked, true);
-  assert.equal(main.data.uid, '100000042');
+  assert.equal(main.data.uid, '', '選服完成後仍應等首次進遊戲建角才配發 UID');
 
   main.onServerPillTap();
   assert.equal(main.data.showServerModal, false);
   assert.equal(toasts.at(-1), '伺服器選定後無法更改');
 
+  main.onBlankTap();
+  assert.equal(main.data.showEntry, true);
+  await main.onEntryTap();
+  await flush();
+
+  assert.ok(apiPaths.includes('/api/enter'));
+  assert.equal(main.data.uid, '900000001');
+  assert.deepEqual(urls, ['/pages/game/game']);
+
   const game = loadPage(t, 'game', wx, app);
   game.onShow();
-  assert.equal(game.data.uid, '100000042');
+  assert.equal(game.data.uid, '900000001');
   game.onUnload();
 
   const lesson = loadPage(t, 'lesson', wx, app);
   lesson.onLoad();
-  assert.equal(lesson.data.uid, '100000042');
+  assert.equal(lesson.data.uid, '900000001');
 
   main.onUnload();
 });
 
-test('管理員派發的測試帳號登入直接顯示 Develop 且不彈選服視窗', async (t) => {
+test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UID），進遊戲獲 1（隱藏前導零）', async (t) => {
   const storage = createStorage();
   const toasts = [];
+  const urls = [];
+  const userState = {
+    uid: '',
+    characterCreated: false,
+    username: 'qa_bot',
+    accountType: 'test',
+    server: 'Develop',
+    serverLocked: true,
+    userData: { settings: { volAll: 4, gameLangIndex: 1 } }
+  };
   const wx = {
     ...storage,
     showToast: ({ title }) => toasts.push(title),
+    redirectTo: ({ url }) => urls.push(url),
     request(opts) {
       if (opts.url.endsWith('/api/login')) {
-        opts.success({
-          statusCode: 200,
-          data: {
-            token: 'tok_test',
-            user: {
-              uid: '100000099',
-              username: 'qa_bot',
-              accountType: 'test',
-              server: 'Develop',
-              serverLocked: true,
-              userData: { settings: { volAll: 4, gameLangIndex: 1 } }
-            }
-          }
-        });
+        opts.success({ statusCode: 200, data: { token: 'tok_test', user: { ...userState } } });
+      } else if (opts.url.endsWith('/api/enter')) {
+        userState.uid = '1';
+        userState.characterCreated = true;
+        opts.success({ statusCode: 200, data: { user: { ...userState }, created: true } });
+      } else {
+        opts.fail();
       }
     }
   };
-  const main = loadPage(t, 'main', wx);
+  const app = { globalData: {} };
+  const main = loadPage(t, 'main', wx, app);
   main.setData({ showLogin: true, account: 'qa_bot', password: 'password123' });
   await main.onEnterGameTap();
   await flush();
@@ -156,11 +178,25 @@ test('管理員派發的測試帳號登入直接顯示 Develop 且不彈選服�
   assert.equal(main.data.showServerModal, false);
   assert.equal(main.data.server, 'Develop');
   assert.equal(main.data.accountType, 'test');
+  assert.equal(main.data.uid, '');
   assert.equal(main.data.volAll, 4);
   assert.equal(main.data.gameLangIndex, 1);
 
   main.onServerPillTap();
   assert.equal(toasts.at(-1), '測試帳號伺服器固定為 Develop，無法更改');
+
+  main.onBlankTap();
+  await main.onEntryTap();
+  await flush();
+
+  assert.equal(main.data.uid, '1');
+  assert.ok(main.data.uid.length < 9);
+  assert.deepEqual(urls, ['/pages/game/game']);
+
+  const game = loadPage(t, 'game', wx, app);
+  game.onShow();
+  assert.equal(game.data.uid, '1');
+  game.onUnload();
   main.onUnload();
 });
 

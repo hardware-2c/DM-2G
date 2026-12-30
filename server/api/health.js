@@ -13,10 +13,20 @@ export default async function handler(req, res) {
       database: 'neon',
       latencyMs: Date.now() - start
     });
-  } catch {
+  } catch (err) {
+    if (err && err.code === 'DB_NOT_CONFIGURED') {
+      sendJson(res, 503, {
+        ok: false,
+        database: 'neon',
+        code: 'DB_NOT_CONFIGURED',
+        error: '資料庫尚未設定'
+      });
+      return;
+    }
     sendJson(res, 503, {
       ok: false,
       database: 'neon',
+      code: 'DB_UNREACHABLE',
       error: '資料庫連線異常'
     });
   }

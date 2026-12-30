@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { query } from '../lib/db.js';
-import { hashPassword, TEST_SERVER, validateAccount, validatePassword } from '../lib/auth.js';
+import { formatUid, hashPassword, TEST_SERVER, validateAccount, validatePassword } from '../lib/auth.js';
 
 function loadLocalEnv() {
   if (process.env.DATABASE_URL) return;
@@ -35,7 +35,7 @@ async function main() {
     console.error('用法：node server/scripts/provision-test-account.mjs <username> <password> [--reset-password]');
     process.exit(1);
   }
-  if (!process.env.DATABASE_URL) {
+  if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
     console.error('缺少 DATABASE_URL（請透過環境變數或未進版控的 server/.env 提供）');
     process.exit(1);
   }
@@ -54,12 +54,13 @@ async function main() {
 
   if (existing.length) {
     const row = existing[0];
+    const currentUid = formatUid(row.uid);
     if (row.account_type !== 'test') {
-      console.error(`帳號 ${row.username} 已是普通帳號（UID: ${row.uid}），拒絕改為測試帳號。`);
+      console.error(`帳號 ${row.username} 已是普通帳號（UID: ${currentUid || '尚未建角'}），拒絕改為測試帳號。`);
       process.exit(1);
     }
     if (!resetPassword) {
-      console.error(`測試帳號 ${row.username} 已存在（UID: ${row.uid}，伺服器: ${row.server_region}）。如需重設密碼請加上 --reset-password。`);
+      console.error(`測試帳號 ${row.username} 已存在（UID: ${currentUid || '尚未建角'}，伺服器: ${row.server_region}）。如需重設密碼請加上 --reset-password。`);
       process.exit(1);
     }
     const updated = await query(
@@ -69,12 +70,14 @@ async function main() {
        RETURNING uid, username, account_type, server_region`,
       [passwordHash, row.id]
     );
+    const uid = formatUid(updated[0].uid);
     console.log(JSON.stringify({
       action: 'password_reset',
-      uid: String(updated[0].uid),
+      uid,
       username: updated[0].username,
       accountType: updated[0].account_type,
-      server: updated[0].server_region
+      server: updated[0].server_region,
+      ...(uid ? {} : { note: 'UID 將於首次進入遊戲建立角色時依 Develop 規則生成' })
     }));
     return;
   }
@@ -87,10 +90,11 @@ async function main() {
   );
   console.log(JSON.stringify({
     action: 'created',
-    uid: String(inserted[0].uid),
+    uid: formatUid(inserted[0].uid),
     username: inserted[0].username,
     accountType: inserted[0].account_type,
-    server: inserted[0].server_region
+    server: inserted[0].server_region,
+    note: 'UID 將於首次進入遊戲建立角色時依 Develop 規則生成'
   }));
 }
 

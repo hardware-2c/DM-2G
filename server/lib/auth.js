@@ -4,6 +4,15 @@ import { HttpError } from './http.js';
 
 export const NORMAL_SERVERS = Object.freeze(['Asia', 'Europe', 'America', 'TW,HK,MO']);
 export const TEST_SERVER = 'Develop';
+export const SERVER_UID_PREFIX = Object.freeze({
+  Develop: 0,
+  CN_Official: 1,
+  CN_Channel: 5,
+  America: 6,
+  Europe: 7,
+  Asia: 8,
+  'TW,HK,MO': 9
+});
 export const SESSION_TTL_DAYS = 30;
 export const ALLOWED_USER_DATA_KEYS = Object.freeze(['settings', 'trainingDone', 'position', 'profile']);
 export const MAX_USER_DATA_BYTES = 32768;
@@ -90,11 +99,24 @@ export async function createSession(userId) {
   return { token, expiresAt };
 }
 
+export function formatUid(rawUid) {
+  if (rawUid === null || rawUid === undefined) return '';
+  const text = String(rawUid).trim();
+  if (!text) return '';
+  if (/^\d+$/.test(text)) {
+    const stripped = text.replace(/^0+/, '');
+    return stripped || '';
+  }
+  return text;
+}
+
 export function formatUser(row) {
   const rawData = row && row.user_data;
   const userData = rawData && typeof rawData === 'object' && !Array.isArray(rawData) ? rawData : {};
+  const uid = formatUid(row && row.uid);
   return {
-    uid: String(row.uid),
+    uid,
+    characterCreated: Boolean(uid),
     username: row.username,
     accountType: row.account_type,
     server: row.server_region || '',
@@ -108,7 +130,7 @@ export async function authenticateRequest(req) {
   if (!token) return null;
   const tokenHash = hashToken(token);
   const rows = await query(
-    `SELECT u.id, u.uid, u.username, u.account_type, u.server_region, u.server_locked_at, u.user_data
+    `SELECT u.id, u.uid, u.username, u.account_type, u.server_region, u.server_locked_at, u.character_created_at, u.user_data
      FROM public.sessions s
      INNER JOIN public.users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > NOW()

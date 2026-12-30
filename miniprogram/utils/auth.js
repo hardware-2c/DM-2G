@@ -1,4 +1,4 @@
-const DEFAULT_API_BASE = 'https://dm-2g-api.vercel.app';
+const DEFAULT_API_BASE = 'https://dm-2g.vercel.app';
 const API_BASE_KEY = 'dm2g_api_base';
 const SESSION_KEY = 'dm2g_session';
 const LEGACY_LOGIN_KEY = 'dm2g_logged_in';
@@ -210,6 +210,33 @@ async function selectServer(server) {
   }
 }
 
+async function enterGame() {
+  const current = getStoredSession();
+  if (!current) {
+    throw makeError('請先登入帳號', { status: 401, code: 'UNAUTHORIZED' });
+  }
+  try {
+    const payload = await request('/api/enter', {
+      method: 'POST',
+      token: current.token
+    });
+    if (!payload || !payload.user) {
+      throw makeError('伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
+    }
+    saveSession(current.token, payload.user);
+    return {
+      token: current.token,
+      user: payload.user,
+      created: Boolean(payload.created)
+    };
+  } catch (err) {
+    if (err && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
+      clearSession();
+    }
+    throw err;
+  }
+}
+
 async function saveUserData(patch) {
   const current = getStoredSession();
   if (!current) {
@@ -256,6 +283,7 @@ module.exports = {
   login,
   fetchSession,
   selectServer,
+  enterGame,
   saveUserData,
   logout
 };

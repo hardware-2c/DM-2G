@@ -1,16 +1,42 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE SEQUENCE IF NOT EXISTS public.user_uid_seq START WITH 100000001 INCREMENT BY 1;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_develop START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_official START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_channel START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_america START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_europe START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_asia START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.uid_seq_tw_hk_mo START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
+
+CREATE OR REPLACE FUNCTION public.allocate_server_uid(p_server TEXT)
+RETURNS BIGINT
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  CASE p_server
+    WHEN 'Develop' THEN RETURN nextval('public.uid_seq_develop');
+    WHEN 'CN_Official' THEN RETURN 100000000 + nextval('public.uid_seq_cn_official');
+    WHEN 'CN_Channel' THEN RETURN 500000000 + nextval('public.uid_seq_cn_channel');
+    WHEN 'America' THEN RETURN 600000000 + nextval('public.uid_seq_america');
+    WHEN 'Europe' THEN RETURN 700000000 + nextval('public.uid_seq_europe');
+    WHEN 'Asia' THEN RETURN 800000000 + nextval('public.uid_seq_asia');
+    WHEN 'TW,HK,MO' THEN RETURN 900000000 + nextval('public.uid_seq_tw_hk_mo');
+    ELSE
+      RAISE EXCEPTION 'unsupported server_region for uid allocation: %', p_server USING ERRCODE = '23514';
+  END CASE;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS public.users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  uid BIGINT NOT NULL UNIQUE DEFAULT nextval('public.user_uid_seq'),
+  uid BIGINT NULL UNIQUE,
   username TEXT NOT NULL,
   username_lower TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   account_type TEXT NOT NULL DEFAULT 'normal' CHECK (account_type IN ('normal', 'test')),
   server_region TEXT NULL,
   server_locked_at TIMESTAMPTZ NULL,
+  character_created_at TIMESTAMPTZ NULL,
   user_data JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -18,12 +44,29 @@ CREATE TABLE IF NOT EXISTS public.users (
     (account_type = 'test' AND server_region = 'Develop')
     OR (
       account_type = 'normal'
-      AND (server_region IS NULL OR server_region IN ('Asia', 'Europe', 'America', 'TW,HK,MO'))
+      AND (server_region IS NULL OR server_region IN ('CN_Official', 'CN_Channel', 'America', 'Europe', 'Asia', 'TW,HK,MO'))
     )
   ),
   CONSTRAINT users_server_lock_consistency CHECK (
     (server_region IS NULL AND server_locked_at IS NULL)
     OR (server_region IS NOT NULL AND server_locked_at IS NOT NULL)
+  ),
+  CONSTRAINT users_uid_consistency CHECK (
+    (uid IS NULL AND character_created_at IS NULL)
+    OR (
+      uid IS NOT NULL
+      AND server_region IS NOT NULL
+      AND character_created_at IS NOT NULL
+      AND (
+        (server_region = 'Develop' AND uid BETWEEN 1 AND 99999999)
+        OR (server_region = 'CN_Official' AND uid BETWEEN 100000001 AND 199999999)
+        OR (server_region = 'CN_Channel' AND uid BETWEEN 500000001 AND 599999999)
+        OR (server_region = 'America' AND uid BETWEEN 600000001 AND 699999999)
+        OR (server_region = 'Europe' AND uid BETWEEN 700000001 AND 799999999)
+        OR (server_region = 'Asia' AND uid BETWEEN 800000001 AND 899999999)
+        OR (server_region = 'TW,HK,MO' AND uid BETWEEN 900000001 AND 999999999)
+      )
+    )
   )
 );
 
@@ -51,6 +94,14 @@ BEGIN
     ELSE
       NEW.server_locked_at := NULL;
     END IF;
+    IF NEW.uid IS NOT NULL THEN
+      IF NEW.server_region IS NULL THEN
+        RAISE EXCEPTION 'server_region is required before assigning uid' USING ERRCODE = '23514';
+      END IF;
+      NEW.character_created_at := COALESCE(NEW.character_created_at, NOW());
+    ELSE
+      NEW.character_created_at := NULL;
+    END IF;
     RETURN NEW;
   END IF;
 
@@ -71,6 +122,20 @@ BEGIN
     ELSIF NEW.server_region IS NOT NULL THEN
       NEW.server_locked_at := COALESCE(NEW.server_locked_at, NOW());
     END IF;
+  END IF;
+
+  IF OLD.uid IS NOT NULL THEN
+    IF NEW.uid IS DISTINCT FROM OLD.uid THEN
+      RAISE EXCEPTION 'uid cannot be changed once assigned' USING ERRCODE = '23514';
+    END IF;
+    NEW.character_created_at := OLD.character_created_at;
+  ELSIF NEW.uid IS NOT NULL THEN
+    IF NEW.server_region IS NULL THEN
+      RAISE EXCEPTION 'server_region is required before assigning uid' USING ERRCODE = '23514';
+    END IF;
+    NEW.character_created_at := COALESCE(NEW.character_created_at, NOW());
+  ELSE
+    NEW.character_created_at := NULL;
   END IF;
 
   NEW.updated_at := NOW();

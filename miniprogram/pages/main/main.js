@@ -252,17 +252,59 @@ Page({
     this.setData({ entryPressed: e.type === 'touchstart' && this.canEnterGame() });
   },
 
-  // 只在微信判定為 tap 後進入；滑動或取消觸控不會換頁。
+  // 只在微信判定為 tap 後進入；滑動或取消觸控不會換頁。首次進入須先建立角色取得伺服器 UID。
   onEntryTap() {
     if (!this.canEnterGame()) return;
     this._entering = true;
-    wx.redirectTo({
-      url: '/pages/game/game',
-      fail: () => {
+    if (this.data.entryPressed) this.setData({ entryPressed: false });
+    const redirect = () => {
+      wx.redirectTo({
+        url: '/pages/game/game',
+        fail: () => {
+          this._entering = false;
+          showToast('未能進入遊戲，請重試');
+        }
+      });
+    };
+    if (this.data.uid) {
+      redirect();
+      return;
+    }
+    return auth.enterGame()
+      .then(({ user }) => {
+        this.setData(sessionPatch(user));
+        redirect();
+      })
+      .catch((err) => {
         this._entering = false;
-        showToast('未能進入遊戲，請重試');
-      }
-    });
+        if (err && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
+          this.setData({
+            loggedIn: false,
+            showLogin: true,
+            showEntry: false,
+            showSettings: false,
+            showServerModal: false,
+            showWelcomeBanner: false,
+            bannerIn: false,
+            uid: '',
+            accountLabel: '',
+            accountType: 'normal',
+            accountTypeLabel: '普通帳號',
+            server: '',
+            serverLocked: false,
+            authError: err.message || '登入階段已失效，請重新登入'
+          });
+          return;
+        }
+        if (err && err.code === 'SERVER_REQUIRED') {
+          this.setData({
+            showEntry: false,
+            showServerModal: true,
+            pendingServer: this.data.pendingServer || 'Asia'
+          });
+        }
+        showToast((err && err.message) || '未能建立角色，請重試');
+      });
   },
 
   noop() {},

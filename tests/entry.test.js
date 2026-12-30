@@ -16,6 +16,7 @@ function openEntry(wx = {}) {
   page.data.loggedIn = true;
   page.data.server = 'Asia';
   page.data.serverLocked = true;
+  page.data.uid = '800000001';
   page.onBlankTap();
   assert.equal(page.data.showEntry, true);
   return page;
@@ -80,4 +81,48 @@ test('轉頁失敗會提示，下一次點按可以重試', () => {
   assert.match(messages[0], /重試/);
   page.onEntryTap();
   assert.equal(requests.length, 2);
+});
+
+test('首次進遊戲（尚無 UID）會先呼叫 /api/enter 建角取得 UID 才跳轉，失敗不跳轉且可重試', async (t) => {
+  const urls = [];
+  const toasts = [];
+  const storage = new Map([['dm2g_session', {
+    token: 'tok_first',
+    user: { uid: '', username: 'first', accountType: 'normal', server: 'Asia', serverLocked: true, userData: {} }
+  }]]);
+  let failEnter = true;
+  const wx = {
+    getStorageSync: (k) => storage.get(k),
+    setStorageSync: (k, v) => storage.set(k, v),
+    removeStorageSync: (k) => storage.delete(k),
+    redirectTo: ({ url }) => urls.push(url),
+    showToast: ({ title }) => toasts.push(title),
+    request(opts) {
+      assert.ok(opts.url.endsWith('/api/enter'));
+      if (failEnter) {
+        opts.fail();
+        return;
+      }
+      opts.success({
+        statusCode: 200,
+        data: {
+          created: true,
+          user: { uid: '800000003', characterCreated: true, username: 'first', accountType: 'normal', server: 'Asia', serverLocked: true, userData: {} }
+        }
+      });
+    }
+  };
+  global.wx = wx;
+  t.after(() => { delete global.wx; });
+  const page = openEntry(wx);
+  page.setData({ uid: '' });
+
+  await page.onEntryTap();
+  assert.deepEqual(urls, []);
+  assert.match(toasts.at(-1), /無法連線/);
+
+  failEnter = false;
+  await page.onEntryTap();
+  assert.equal(page.data.uid, '800000003');
+  assert.deepEqual(urls, ['/pages/game/game']);
 });

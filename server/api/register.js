@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     const rows = await query(
       `INSERT INTO public.users (username, username_lower, password_hash, account_type, server_region)
        VALUES ($1, $2, $3, 'normal', NULL)
-       RETURNING id, uid, username, account_type, server_region, server_locked_at, user_data`,
+       RETURNING id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data`,
       [username, usernameLower, passwordHash]
     );
     const row = rows[0];
