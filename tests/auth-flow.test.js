@@ -97,6 +97,7 @@ test('普通帳號註冊→選服鎖定皆無 UID→點選進入呼叫 /api/ente
   assert.equal(main.data.showServerModal, true);
   assert.equal(main.data.server, '');
   assert.equal(main.data.uid, '');
+  assert.equal(main.data.accountTypeLabel, '');
 
   main.onServerCancelTap();
   assert.equal(main.data.showServerModal, false);
@@ -178,6 +179,7 @@ test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UI
   assert.equal(main.data.showServerModal, false);
   assert.equal(main.data.server, 'Develop');
   assert.equal(main.data.accountType, 'test');
+  assert.equal(main.data.accountTypeLabel, '（beta）');
   assert.equal(main.data.uid, '');
   assert.equal(main.data.volAll, 4);
   assert.equal(main.data.gameLangIndex, 1);

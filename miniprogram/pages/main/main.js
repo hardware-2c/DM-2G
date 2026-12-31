@@ -50,7 +50,7 @@ function sessionPatch(user) {
     uid: user.uid ? String(user.uid) : '',
     accountLabel: user.username || '',
     accountType,
-    accountTypeLabel: accountType === 'test' ? '測試帳號' : '普通帳號',
+    accountTypeLabel: accountType === 'test' ? '（beta）' : '',
     server,
     serverLocked: Boolean(user.serverLocked || server || accountType === 'test'),
     ...applySettingsFromUserData(user.userData)
@@ -74,7 +74,7 @@ Page({
     uid: '',
     accountLabel: '',
     accountType: 'normal',
-    accountTypeLabel: '普通帳號',
+    accountTypeLabel: '',
     account: '',
     password: '',
     confirmPassword: '',
@@ -170,7 +170,7 @@ Page({
         uid: '',
         accountLabel: '',
         accountType: 'normal',
-        accountTypeLabel: '普通帳號',
+        accountTypeLabel: '',
         server: '',
         serverLocked: false
       });
@@ -216,7 +216,7 @@ Page({
             uid: '',
             accountLabel: '',
             accountType: 'normal',
-            accountTypeLabel: '普通帳號',
+            accountTypeLabel: '',
             server: '',
             serverLocked: false,
             authError: err.message || '登入階段已失效，請重新登入'
@@ -289,7 +289,7 @@ Page({
             uid: '',
             accountLabel: '',
             accountType: 'normal',
-            accountTypeLabel: '普通帳號',
+            accountTypeLabel: '',
             server: '',
             serverLocked: false,
             authError: err.message || '登入階段已失效，請重新登入'
@@ -454,7 +454,7 @@ Page({
             uid: '',
             accountLabel: '',
             accountType: 'normal',
-            accountTypeLabel: '普通帳號',
+            accountTypeLabel: '',
             server: '',
             serverLocked: false,
             authError: err.message || '登入階段已失效，請重新登入'
@@ -546,7 +546,7 @@ Page({
       uid: '',
       accountLabel: '',
       accountType: 'normal',
-      accountTypeLabel: '普通帳號',
+      accountTypeLabel: '',
       server: '',
       serverLocked: false,
       showServerModal: false,

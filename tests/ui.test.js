@@ -155,6 +155,26 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   }
 });
 
+test('設定帳號資訊僅開發帳號顯示（beta），普通帳號與未登入不附標註', needsWcc, (t) => {
+  const page = pageFor('main', t);
+  const renderAccount = (extra) => JSON.stringify(renders.get('main')({
+    ...page.data,
+    loggedIn: true,
+    showSettings: true,
+    tab: 'account',
+    ...extra
+  }));
+  const normalTree = renderAccount({ accountLabel: 'Rimuru', accountType: 'normal', accountTypeLabel: '' });
+  assert.match(normalTree, /"Rimuru"/);
+  assert.doesNotMatch(normalTree, /Rimuru（|普通帳號|測試帳號|beta/);
+  const devTree = renderAccount({ accountLabel: 'qa_bot', accountType: 'test', accountTypeLabel: '（beta）' });
+  assert.match(devTree, /"qa_bot（beta）"/);
+  assert.doesNotMatch(devTree, /測試帳號|普通帳號/);
+  const guestTree = renderAccount({ accountLabel: '', accountType: 'normal', accountTypeLabel: '' });
+  assert.match(guestTree, /"—"/);
+  assert.doesNotMatch(guestTree, /—（|普通帳號|測試帳號|beta/);
+});
+
 test('商店不常亮；未讀項目按入口合併，最後一項已讀才消失', needsWcc, (t) => {
   const page = pageFor('game', t);
   global.wx = {};

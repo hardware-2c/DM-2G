@@ -185,7 +185,7 @@
         <view class="rows">
           <view class="row row--readonly">
             <view class="row-label">帳號資訊</view>
-            <view class="row-value"><text class="picker-text">{{accountLabel || '—'}}（{{accountTypeLabel}}）</text></view>
+            <view class="row-value"><text class="picker-text">{{accountLabel ? accountLabel + accountTypeLabel : '—'}}</text></view>
           </view>
           <view class="row row--readonly">
             <view class="row-label">伺服器 / UID</view>
