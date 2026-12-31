@@ -1,5 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
+CREATE SEQUENCE IF NOT EXISTS public.account_id_seq START WITH 100000001 INCREMENT BY 1 MINVALUE 100000001 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_develop START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_official START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_channel START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
@@ -29,10 +30,16 @@ $$;
 
 CREATE TABLE IF NOT EXISTS public.users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id BIGINT NOT NULL UNIQUE DEFAULT nextval('public.account_id_seq'),
   uid BIGINT NULL UNIQUE,
   username TEXT NOT NULL,
   username_lower TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  password_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  email TEXT NULL,
+  phone TEXT NULL,
+  marketing_subscribed BOOLEAN NOT NULL DEFAULT FALSE,
+  targeted_ads BOOLEAN NOT NULL DEFAULT FALSE,
   account_type TEXT NOT NULL DEFAULT 'normal' CHECK (account_type IN ('normal', 'test')),
   server_region TEXT NULL,
   server_locked_at TIMESTAMPTZ NULL,
@@ -70,15 +77,32 @@ CREATE TABLE IF NOT EXISTS public.users (
   )
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_account_id_unique ON public.users (account_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower_unique ON public.users (LOWER(email)) WHERE email IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS public.sessions (
   token_hash TEXT PRIMARY KEY,
+  id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  device_name TEXT NOT NULL DEFAULT '未知裝置',
+  device_model TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT 'web' CHECK (device_type IN ('desktop', 'ios', 'android', 'wechat', 'web')),
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON public.sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON public.sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS public.portal_tickets (
+  ticket_hash TEXT PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_portal_tickets_expires_at ON public.portal_tickets (expires_at);
 
 CREATE OR REPLACE FUNCTION public.enforce_user_server_immutable()
 RETURNS TRIGGER
@@ -103,6 +127,10 @@ BEGIN
       NEW.character_created_at := NULL;
     END IF;
     RETURN NEW;
+  END IF;
+
+  IF OLD.account_id IS NOT NULL AND NEW.account_id IS DISTINCT FROM OLD.account_id THEN
+    RAISE EXCEPTION 'account_id cannot be changed once assigned' USING ERRCODE = '23514';
   END IF;
 
   IF OLD.account_type = 'test' THEN

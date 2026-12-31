@@ -142,7 +142,7 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   }
   for (const key of ['notice', 'login', 'settings', 'feedback', 'logout', 'start', 'entry',
     'serverPill', 'server_Asia', 'server_Europe', 'server_America', 'server_TW_HK_MO',
-    'serverCancel', 'serverConfirm',
+    'serverCancel', 'serverConfirm', 'userCenter',
     'register', 'switchLogin', 'forgot', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
     assert.ok(all.has(key), key);
   }

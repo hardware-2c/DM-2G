@@ -3,7 +3,8 @@
     "pages/login/login",
     "pages/main/main",
     "pages/game/game",
-    "pages/lesson/lesson"
+    "pages/lesson/lesson",
+    "pages/account/account"
   ],
   "window": {
     "navigationStyle": "custom",

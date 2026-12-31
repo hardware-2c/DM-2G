@@ -224,3 +224,64 @@ test('後端錯誤或斷線時絕不靜默假登入，並清楚顯示錯誤', as
   assert.match(toasts.at(-1), /無法連線/);
   main.onUnload();
 });
+
+test('設定頁使用者中心導向帳號中心（防連點），並透過單次票券組裝網址或降級複製', async (t) => {
+  const storage = createStorage();
+  const navs = [];
+  const toasts = [];
+  const copied = [];
+  const apiCalls = [];
+  let shouldFailTicket = false;
+
+  const wx = {
+    ...storage,
+    showToast: ({ title }) => toasts.push(title),
+    navigateTo: (opts) => navs.push(opts),
+    navigateBack: () => {},
+    setClipboardData: ({ data, success }) => { copied.push(data); if (success) success(); },
+    request(opts) {
+      apiCalls.push({ url: opts.url, method: opts.method, auth: opts.header && opts.header.Authorization });
+      if (opts.url.endsWith('/api/portal-ticket')) {
+        if (shouldFailTicket) {
+          opts.fail();
+          return;
+        }
+        opts.success({ statusCode: 201, data: { ticket: 'a'.repeat(64), expiresIn: 60 } });
+        return;
+      }
+      opts.fail();
+    }
+  };
+  const app = { globalData: {} };
+  storage.setStorageSync('dm2g_session', {
+    token: 'b'.repeat(64),
+    user: { uid: '800000001', username: 'Rimuru', accountType: 'normal', server: 'Asia', serverLocked: true, userData: {} }
+  });
+
+  const main = loadPage(t, 'main', wx, app);
+  main.checkLogin();
+  main.onUserCenterTap();
+  main.onUserCenterTap();
+  assert.deepEqual(navs.map(n => n.url), ['/pages/account/account']);
+  assert.ok(require('../miniprogram/app.json').pages.includes('pages/account/account'));
+  navs[0].fail();
+  main.onUserCenterTap();
+  assert.equal(navs.length, 2);
+  main.onShow();
+  main.onUnload();
+
+  const accountPage = loadPage(t, 'account', wx, app);
+  await accountPage.onLoad();
+  await flush();
+  assert.equal(accountPage.data.webError, false);
+  assert.match(accountPage.data.url, /^https:\/\/dm-2g\.vercel\.app\/account#ticket=[a-f0-9]{64}$/);
+  assert.ok(apiCalls.some(c => c.url.endsWith('/api/portal-ticket') && c.auth === `Bearer ${'b'.repeat(64)}`));
+
+  shouldFailTicket = true;
+  await accountPage.onLoad();
+  await flush();
+  assert.equal(accountPage.data.webError, true);
+  accountPage.onCopyUrl();
+  assert.deepEqual(copied, ['https://dm-2g.vercel.app/account']);
+  assert.equal(toasts.at(-1), '已複製網址');
+});

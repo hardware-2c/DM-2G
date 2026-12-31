@@ -1,0 +1,15 @@
+<view class="account-page" style="{{safeStyle}}">
+  <web-view wx:if="{{url && !webError}}" src="{{url}}" bindload="onWebLoad" binderror="onWebError" />
+  <view wx:else class="fallback-card">
+    <text class="fallback-title">{{error ? '無法在內建視窗開啟帳號中心' : '正在開啟帳號中心…'}}</text>
+    <text wx:if="{{error}}" class="fallback-desc">{{error}}</text>
+    <text class="fallback-url">{{portalUrl}}</text>
+    <view wx:if="{{error}}" class="fallback-actions">
+      <view class="btn btn--primary" aria-role="button" catchtap="onCopyUrl">複製網址於瀏覽器開啟</view>
+      <view class="btn btn--ghost" aria-role="button" catchtap="onBack">返回設定</view>
+    </view>
+    <view wx:else class="fallback-actions">
+      <view class="btn btn--ghost" aria-role="button" catchtap="onBack">返回設定</view>
+    </view>
+  </view>
+</view>

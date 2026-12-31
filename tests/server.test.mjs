@@ -29,6 +29,8 @@ import meHandler from '../server/api/me.js';
 import serverHandler from '../server/api/server.js';
 import enterHandler from '../server/api/enter.js';
 import userDataHandler from '../server/api/user-data.js';
+import accountHandler from '../server/api/account.js';
+import portalTicketHandler from '../server/api/portal-ticket.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -49,6 +51,7 @@ function makeRes() {
 function createFakeDb() {
   const users = new Map();
   const sessions = new Map();
+  const portalTickets = new Map();
   const seqs = {
     Develop: 0,
     CN_Official: 0,
@@ -59,6 +62,8 @@ function createFakeDb() {
     'TW,HK,MO': 0
   };
   let seqId = 1;
+  let accountSeq = 100000000;
+  let sessionSeq = 1;
   const seenSql = [];
 
   function allocateUid(serverRegion) {
@@ -85,12 +90,20 @@ function createFakeDb() {
         err.code = '23505';
         throw err;
       }
+      accountSeq += 1;
+      const now = new Date().toISOString();
       const row = {
         id: `uuid-${seqId++}`,
+        account_id: String(accountSeq),
         uid: null,
         username,
         username_lower: usernameLower,
         password_hash: passwordHash,
+        password_updated_at: now,
+        email: null,
+        phone: null,
+        marketing_subscribed: false,
+        targeted_ads: false,
         account_type: 'normal',
         server_region: null,
         server_locked_at: null,
@@ -102,14 +115,68 @@ function createFakeDb() {
     }
 
     if (q.startsWith('INSERT INTO public.sessions')) {
-      const [tokenHash, userId, expiresAt] = params;
-      sessions.set(tokenHash, { token_hash: tokenHash, user_id: userId, expires_at: expiresAt });
+      const [tokenHash, userId, deviceName, deviceModel, deviceType, expiresAt] = params;
+      const now = new Date().toISOString();
+      const id = `sess-0000-${String(sessionSeq++).padStart(4, '0')}`;
+      sessions.set(tokenHash, {
+        id,
+        token_hash: tokenHash,
+        user_id: userId,
+        device_name: deviceName || '網頁瀏覽器',
+        device_model: deviceModel || '',
+        device_type: deviceType || 'web',
+        last_used_at: now,
+        created_at: now,
+        expires_at: expiresAt
+      });
+      return [{ id }];
+    }
+
+    if (q.startsWith('DELETE FROM public.sessions WHERE token_hash = $1')) {
+      sessions.delete(params[0]);
       return [];
     }
 
-    if (q.startsWith('DELETE FROM public.sessions')) {
-      sessions.delete(params[0]);
+    if (q.startsWith('DELETE FROM public.sessions WHERE id = $1 AND user_id = $2')) {
+      const [devId, userId] = params;
+      for (const [k, s] of sessions.entries()) {
+        if (s.id === devId && s.user_id === userId) {
+          sessions.delete(k);
+          return [{ id: s.id }];
+        }
+      }
       return [];
+    }
+
+    if (q.includes('FROM public.sessions WHERE user_id = $1 AND expires_at > NOW()')) {
+      const nowMs = Date.now();
+      return Array.from(sessions.values())
+        .filter(s => s.user_id === params[0] && new Date(s.expires_at).getTime() > nowMs)
+        .sort((a, b) => new Date(b.last_used_at).getTime() - new Date(a.last_used_at).getTime())
+        .map(s => ({ ...s }));
+    }
+
+    if (q.startsWith('DELETE FROM public.portal_tickets WHERE user_id = $1')) {
+      const nowMs = Date.now();
+      for (const [k, tk] of portalTickets.entries()) {
+        if (tk.user_id === params[0] && new Date(tk.expires_at).getTime() <= nowMs) {
+          portalTickets.delete(k);
+        }
+      }
+      return [];
+    }
+
+    if (q.startsWith('INSERT INTO public.portal_tickets')) {
+      const [ticketHash, userId, expiresAt] = params;
+      portalTickets.set(ticketHash, { ticket_hash: ticketHash, user_id: userId, expires_at: expiresAt });
+      return [];
+    }
+
+    if (q.startsWith('DELETE FROM public.portal_tickets WHERE ticket_hash = $1 AND expires_at > NOW()')) {
+      const tk = portalTickets.get(params[0]);
+      if (!tk || new Date(tk.expires_at).getTime() <= Date.now()) return [];
+      portalTickets.delete(params[0]);
+      return [{ user_id: tk.user_id }];
     }
 
     if (q.includes('FROM public.users WHERE username_lower = $1')) {
@@ -121,7 +188,7 @@ function createFakeDb() {
       const session = sessions.get(params[0]);
       if (!session || new Date(session.expires_at).getTime() <= Date.now()) return [];
       const user = Array.from(users.values()).find(u => u.id === session.user_id);
-      return user ? [{ ...user }] : [];
+      return user ? [{ session_id: session.id, ...user }] : [];
     }
 
     if (q.startsWith('UPDATE public.users SET server_region = $1')) {
@@ -142,12 +209,83 @@ function createFakeDb() {
       return [{ ...user }];
     }
 
+    if (q.startsWith('UPDATE public.users SET email = $1')) {
+      const [email, userId] = params;
+      const clash = Array.from(users.values()).find(u => u.id !== userId && u.email && u.email.toLowerCase() === email.toLowerCase());
+      if (clash) {
+        const err = new Error('duplicate email');
+        err.code = '23505';
+        throw err;
+      }
+      const user = Array.from(users.values()).find(u => u.id === userId);
+      if (user) user.email = email;
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.users SET email = NULL')) {
+      const user = Array.from(users.values()).find(u => u.id === params[0]);
+      if (user) user.email = null;
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.users SET phone = $1')) {
+      const [phone, userId] = params;
+      const user = Array.from(users.values()).find(u => u.id === userId);
+      if (user) user.phone = phone;
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.users SET phone = NULL')) {
+      const user = Array.from(users.values()).find(u => u.id === params[0]);
+      if (user) user.phone = null;
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.users SET password_hash = $1')) {
+      const [hash, userId] = params;
+      const user = Array.from(users.values()).find(u => u.id === userId);
+      if (user) {
+        user.password_hash = hash;
+        user.password_updated_at = new Date().toISOString();
+      }
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.users SET marketing_subscribed = $1')) {
+      const [marketing, targeted, userId] = params;
+      const user = Array.from(users.values()).find(u => u.id === userId);
+      if (user) {
+        user.marketing_subscribed = Boolean(marketing);
+        user.targeted_ads = Boolean(targeted);
+      }
+      return [];
+    }
+
+    if (q.startsWith('DELETE FROM public.users WHERE id = $1')) {
+      const userId = params[0];
+      for (const [k, u] of users.entries()) {
+        if (u.id === userId) users.delete(k);
+      }
+      for (const [k, s] of sessions.entries()) {
+        if (s.user_id === userId) sessions.delete(k);
+      }
+      for (const [k, tk] of portalTickets.entries()) {
+        if (tk.user_id === userId) portalTickets.delete(k);
+      }
+      return [];
+    }
+
+    if (q.includes('SELECT password_hash FROM public.users WHERE id = $1')) {
+      const user = Array.from(users.values()).find(u => u.id === params[0]);
+      return user ? [{ password_hash: user.password_hash }] : [];
+    }
+
     if (q.includes('SELECT account_type, server_region FROM public.users WHERE id = $1')) {
       const user = Array.from(users.values()).find(u => u.id === params[0]);
       return user ? [{ account_type: user.account_type, server_region: user.server_region }] : [];
     }
 
-    if (q.includes('SELECT id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data FROM public.users WHERE id = $1')) {
+    if (q.includes('FROM public.users WHERE id = $1')) {
       const user = Array.from(users.values()).find(u => u.id === params[0]);
       return user ? [{ ...user }] : [];
     }
@@ -166,19 +304,28 @@ function createFakeDb() {
   return {
     users,
     sessions,
+    portalTickets,
     seqs,
     seenSql,
     exec: runQuery,
     seedTestAccount(username, password) {
+      accountSeq += 1;
+      const now = new Date().toISOString();
       const row = {
         id: `uuid-${seqId++}`,
+        account_id: String(accountSeq),
         uid: null,
         username,
         username_lower: username.toLowerCase(),
         password_hash: hashPassword(password),
+        password_updated_at: now,
+        email: null,
+        phone: null,
+        marketing_subscribed: false,
+        targeted_ads: false,
         account_type: 'test',
         server_region: TEST_SERVER,
-        server_locked_at: new Date().toISOString(),
+        server_locked_at: now,
         character_created_at: null,
         user_data: {}
       };
@@ -466,4 +613,198 @@ test('管理員派發的測試帳號固定 Develop，首次進遊戲依序得 1/
   assert.equal(ent2.statusCode, 200);
   assert.equal(ent2.json.user.uid, '2');
   assert.ok(ent2.json.user.uid.length < 9);
+});
+
+test('帳號中心遷移檔與 schema 包含 account_id、portal_tickets 與裝置欄位', () => {
+  for (const rel of ['db/001_schema.sql', 'db/003_account_center.sql']) {
+    const sql = readFileSync(path.join(repoRoot, rel), 'utf8');
+    assert.match(sql, /account_id_seq/i, rel);
+    assert.match(sql, /marketing_subscribed/i, rel);
+    assert.match(sql, /targeted_ads/i, rel);
+    assert.match(sql, /password_updated_at/i, rel);
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.portal_tickets/i, rel);
+    assert.match(sql, /account_id cannot be changed once assigned/i, rel);
+  }
+});
+
+test('帳號管理 API 支援信箱、手機、改密、推薦偏好、裝置撤銷與帳號註銷保護', async (t) => {
+  const db = createFakeDb();
+  db.seedTestAccount('dev_qa', 'DevPass123!');
+  __setQueryExecutor(db.exec);
+  t.after(() => __setQueryExecutor(null));
+
+  const reg = makeRes();
+  await registerHandler({
+    method: 'POST',
+    body: {
+      account: 'PlayerOne',
+      password: 'password123',
+      device: { name: 'MacBook Pro', model: 'Mac16%2C8%20%28Apple%20Inc.%29', type: 'desktop' }
+    }
+  }, reg);
+  assert.equal(reg.statusCode, 201);
+  assert.equal(reg.json.user.accountId, '100000002');
+  const h1 = { authorization: `Bearer ${reg.json.token}` };
+
+  const login2 = makeRes();
+  await loginHandler({
+    method: 'POST',
+    body: {
+      account: 'PlayerOne',
+      password: 'password123',
+      device: { name: 'iPhone SE', model: 'iPhone SE', type: 'ios' }
+    }
+  }, login2);
+  assert.equal(login2.statusCode, 200);
+  const h2 = { authorization: `Bearer ${login2.json.token}` };
+
+  const getRes = makeRes();
+  await accountHandler({ method: 'GET', headers: h1 }, getRes);
+  assert.equal(getRes.statusCode, 200);
+  assert.equal(getRes.json.account.accountId, '100000002');
+  assert.equal(getRes.json.account.devices.length, 2);
+  assert.ok(!JSON.stringify(getRes.json).includes('token_hash'));
+  assert.ok(!JSON.stringify(getRes.json).includes('%2C'), '裝置型號不應留存 URL 編碼');
+  assert.ok(getRes.json.account.devices.some(d => d.isCurrent));
+
+  // 綁定信箱／手機／更新偏好／改密碼
+  const emailRes = makeRes();
+  await accountHandler({ method: 'PATCH', headers: h1, body: { action: 'updateEmail', email: 'player01@example.com' } }, emailRes);
+  assert.equal(emailRes.statusCode, 200);
+  assert.equal(emailRes.json.account.hasEmail, true);
+  assert.match(emailRes.json.account.emailMasked, /\*{4}.*@example\.com$/);
+
+  const phoneRes = makeRes();
+  await accountHandler({ method: 'PATCH', headers: h1, body: { action: 'updatePhone', phone: '+853 6688 1234' } }, phoneRes);
+  assert.equal(phoneRes.statusCode, 200);
+  assert.equal(phoneRes.json.account.hasPhone, true);
+  assert.match(phoneRes.json.account.phoneMasked, /^\+853\*{4}34$/);
+
+  const prefRes = makeRes();
+  await accountHandler({
+    method: 'PATCH',
+    headers: h1,
+    body: { action: 'updatePreferences', marketingSubscribed: true, targetedAds: true }
+  }, prefRes);
+  assert.equal(prefRes.statusCode, 200);
+  assert.deepEqual(prefRes.json.account.preferences, { marketingSubscribed: true, targetedAds: true });
+
+  const badPw = makeRes();
+  await accountHandler({
+    method: 'PATCH',
+    headers: h1,
+    body: { action: 'updatePassword', currentPassword: 'wrongpassword', newPassword: 'newpassword456' }
+  }, badPw);
+  assert.equal(badPw.statusCode, 401);
+
+  const okPw = makeRes();
+  await accountHandler({
+    method: 'PATCH',
+    headers: h1,
+    body: { action: 'updatePassword', currentPassword: 'password123', newPassword: 'newpassword456' }
+  }, okPw);
+  assert.equal(okPw.statusCode, 200);
+
+  // 移除另一台裝置（h2）
+  const otherDevice = getRes.json.account.devices.find(d => !d.isCurrent);
+  const rmRes = makeRes();
+  await accountHandler({ method: 'POST', headers: h1, body: { action: 'removeDevice', deviceId: otherDevice.id } }, rmRes);
+  assert.equal(rmRes.statusCode, 200);
+  assert.equal(rmRes.json.removed, true);
+  assert.equal(rmRes.json.revokedCurrent, false);
+  const afterRm = makeRes();
+  await meHandler({ method: 'GET', headers: h2 }, afterRm);
+  assert.equal(afterRm.statusCode, 401);
+
+  // 解除手機綁定
+  const unbindPhone = makeRes();
+  await accountHandler({ method: 'PATCH', headers: h1, body: { action: 'unbindPhone' } }, unbindPhone);
+  assert.equal(unbindPhone.statusCode, 200);
+  assert.equal(unbindPhone.json.account.hasPhone, false);
+
+  // 開發帳號拒絕自助註銷
+  const devLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'dev_qa', password: 'DevPass123!' } }, devLogin);
+  const devDel = makeRes();
+  await accountHandler({
+    method: 'POST',
+    headers: { authorization: `Bearer ${devLogin.json.token}` },
+    body: { action: 'deleteAccount', password: 'DevPass123!', confirmText: '註銷' }
+  }, devDel);
+  assert.equal(devDel.statusCode, 403);
+  assert.equal(devDel.json.code, 'TEST_ACCOUNT_PROTECTED');
+
+  // 普通帳號註銷需正確確認文字與密碼
+  const badConfirm = makeRes();
+  await accountHandler({
+    method: 'POST',
+    headers: h1,
+    body: { action: 'deleteAccount', password: 'newpassword456', confirmText: 'delete' }
+  }, badConfirm);
+  assert.equal(badConfirm.statusCode, 400);
+
+  const okDel = makeRes();
+  await accountHandler({
+    method: 'POST',
+    headers: h1,
+    body: { action: 'deleteAccount', password: 'newpassword456', confirmText: '註銷' }
+  }, okDel);
+  assert.equal(okDel.statusCode, 200);
+  assert.equal(okDel.json.deleted, true);
+
+  const afterDel = makeRes();
+  await meHandler({ method: 'GET', headers: h1 }, afterDel);
+  assert.equal(afterDel.statusCode, 401);
+});
+
+test('portal-ticket 簽發 60 秒單次票券並拒絕重放', async (t) => {
+  const db = createFakeDb();
+  __setQueryExecutor(db.exec);
+  t.after(() => __setQueryExecutor(null));
+
+  const reg = makeRes();
+  await registerHandler({ method: 'POST', body: { account: 'TicketUser', password: 'password123' } }, reg);
+  const authHeader = { authorization: `Bearer ${reg.json.token}` };
+
+  const issueRes = makeRes();
+  await portalTicketHandler({ method: 'POST', headers: authHeader, body: {} }, issueRes);
+  assert.equal(issueRes.statusCode, 201);
+  assert.equal(issueRes.json.expiresIn, 60);
+  assert.match(issueRes.json.ticket, /^[a-f0-9]{64}$/);
+
+  const exchangeRes = makeRes();
+  await portalTicketHandler({
+    method: 'POST',
+    headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) MicroMessenger/8.0' },
+    body: { ticket: issueRes.json.ticket }
+  }, exchangeRes);
+  assert.equal(exchangeRes.statusCode, 200);
+  assert.match(exchangeRes.json.token, /^[a-f0-9]{64}$/);
+  assert.equal(exchangeRes.json.user.username, 'TicketUser');
+
+  const replayRes = makeRes();
+  await portalTicketHandler({ method: 'POST', body: { ticket: issueRes.json.ticket } }, replayRes);
+  assert.equal(replayRes.statusCode, 401);
+  assert.equal(replayRes.json.code, 'INVALID_TICKET');
+});
+
+test('帳號中心靜態頁面不含第三方品牌與綁定帳號區塊，且 API 函數數不超過 Hobby 上限 12', () => {
+  const apiFiles = readdirSync(path.join(repoRoot, 'server/api')).filter(f => f.endsWith('.js'));
+  assert.ok(apiFiles.length <= 12, `預期 <= 12 個 API 檔案，實際 ${apiFiles.length}`);
+
+  const forbidden = [
+    /HoYoverse/i,
+    /COGNOSPHERE/i,
+    /miHoYo/i,
+    /米哈遊|米哈游/,
+    /已綁定帳號|已绑定账号|Linked Accounts/i,
+    /Facebook|Game Center|PlayStation|Xbox|Steam|Discord|Twitter/i,
+    /innerHTML/
+  ];
+  for (const name of ['index.html', 'account.css', 'account.js']) {
+    const content = readFileSync(path.join(repoRoot, 'server/public', name), 'utf8');
+    for (const pat of forbidden) {
+      assert.doesNotMatch(content, pat, `server/public/${name} 不應含 ${pat}`);
+    }
+  }
 });

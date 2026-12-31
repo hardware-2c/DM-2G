@@ -192,7 +192,7 @@
             <view class="row-value"><text class="picker-text">{{server || '未選擇'}} / {{uid || '—'}}</text></view>
           </view>
           <view class="row {{pressed === 'userCenter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="使用者中心"
-            data-key="userCenter" data-label="使用者中心" bindtouchstart="onPress" catchtap="onPreviewTap">
+            data-key="userCenter" data-label="使用者中心" bindtouchstart="onPress" catchtap="onUserCenterTap">
             <view class="row-label">使用者中心</view>
             <view class="row-value">
               <text class="picker-text">點選前往</text>

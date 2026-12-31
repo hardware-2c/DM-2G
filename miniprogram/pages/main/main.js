@@ -126,6 +126,7 @@ Page({
   },
 
   onShow() {
+    this._openingAccount = false;
     updateSafeArea.call(this);
     const session = this.checkLogin();
     if (session && typeof wx !== 'undefined' && typeof wx.request === 'function' && !this._syncingSession) {
@@ -515,6 +516,23 @@ Page({
   onVoiceLangChange(e) {
     this.setData({ pressed: '', voiceLangIndex: Number(e.detail.value) });
     this.syncSettingsToCloud();
+  },
+
+  onUserCenterTap() {
+    if (!this.data.loggedIn || !auth.getStoredSession()) {
+      showToast('請先登入帳號');
+      this.setData({ showSettings: false, showLogin: true, authError: '' });
+      return;
+    }
+    if (this._openingAccount) return;
+    this._openingAccount = true;
+    wx.navigateTo({
+      url: '/pages/account/account',
+      fail: () => {
+        this._openingAccount = false;
+        showToast('無法開啟帳號中心，請重試');
+      }
+    });
   },
 
   // ---------- 登出 ----------

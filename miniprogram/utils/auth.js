@@ -138,10 +138,32 @@ function request(path, { method = 'GET', data, token } = {}) {
   });
 }
 
+function getClientDeviceInfo() {
+  try {
+    if (typeof wx === 'undefined') return undefined;
+    const info = typeof wx.getDeviceInfo === 'function'
+      ? wx.getDeviceInfo()
+      : (typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null);
+    if (!info || typeof info !== 'object') return undefined;
+    const brand = typeof info.brand === 'string' ? info.brand.trim() : '';
+    const model = typeof info.model === 'string' ? info.model.trim() : '';
+    const platform = typeof info.platform === 'string' ? info.platform.trim() : '';
+    const system = typeof info.system === 'string' ? info.system.trim() : '';
+    const name = brand && model && model.toLowerCase().indexOf(brand.toLowerCase()) === -1
+      ? `${brand} ${model}`
+      : (model || brand || 'WeChat');
+    return { name, model: model || system, platform, system };
+  } catch (e) {
+    return undefined;
+  }
+}
+
 async function register(account, password) {
+  const device = getClientDeviceInfo();
+  const data = device ? { account, password, device } : { account, password };
   const payload = await request('/api/register', {
     method: 'POST',
-    data: { account, password }
+    data
   });
   if (!payload || !payload.token || !payload.user) {
     throw makeError('伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
@@ -150,14 +172,38 @@ async function register(account, password) {
 }
 
 async function login(account, password) {
+  const device = getClientDeviceInfo();
+  const data = device ? { account, password, device } : { account, password };
   const payload = await request('/api/login', {
     method: 'POST',
-    data: { account, password }
+    data
   });
   if (!payload || !payload.token || !payload.user) {
     throw makeError('伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
   }
   return saveSession(payload.token, payload.user);
+}
+
+async function createPortalTicket() {
+  const current = getStoredSession();
+  if (!current) {
+    throw makeError('請先登入帳號', { status: 401, code: 'UNAUTHORIZED' });
+  }
+  try {
+    const payload = await request('/api/portal-ticket', {
+      method: 'POST',
+      token: current.token
+    });
+    if (!payload || !payload.ticket) {
+      throw makeError('無法取得帳號中心登入憑證', { code: 'INVALID_RESPONSE' });
+    }
+    return payload.ticket;
+  } catch (err) {
+    if (err && (err.status === 401 || err.code === 'UNAUTHORIZED')) {
+      clearSession();
+    }
+    throw err;
+  }
 }
 
 async function fetchSession() {
@@ -281,6 +327,7 @@ module.exports = {
   clearSession,
   register,
   login,
+  createPortalTicket,
   fetchSession,
   selectServer,
   enterGame,
