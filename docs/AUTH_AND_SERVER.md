@@ -4,7 +4,7 @@
 
 - **資料庫（Neon PostgreSQL 17）**：`gary-and-masahiro` 帳號（組織 `Rimuru` / `org-round-math-01162853`）下的 `dm-2g` 專案（`sweet-hat-10963335`，區域 `aws-ap-southeast-1`）。
 - **HTTPS API 轉接層（Vercel Serverless）**：目標遷移至 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`），目標位址 `https://dm-2g.vercel.app`。小程序透過 `miniprogram/utils/auth.js` 呼叫 API，前端不包含任何資料庫連線字串或金鑰。
-  - **目前部署狀態**：`https://dm-2g.vercel.app/api/health` 尚回 `404`（該專案僅有初始 GitHub 範本部署 `dpl_47Cupu4JJ5T4gCta88rRxRsMmPDN`，預覽網址回 `302` SSO；先前透過 `vercel_mcp` 直接部署因 `OUTCOME_UNKNOWN` 待確認後重試，且 `vercel_mcp` 無環境變數寫入工具，須於 Vercel Dashboard 補設 `DATABASE_URL`）。先前誤建於 `mylearning` 的 `dm-2g-api`（`https://dm-2g-api.vercel.app`）不再作為目標，待確認是否刪除。
+  - **目前部署狀態**：`https://dm-2g.vercel.app/api/health` 尚回 `404`（該專案僅有初始 GitHub 範本部署 `dpl_47Cupu4JJ5T4gCta88rRxRsMmPDN`，預覽網址回 `302` SSO）。雖已獲授權重送，但 `vercel_mcp` 的 `DEPLOY_TO_VERCEL` 因前次 `PROVIDER_ERROR` 持續被 Hermes 的 `OUTCOME_UNKNOWN` 防重複鎖擋下；唯讀 `LIST_DEPLOYMENTS` 已確認無新部署（`count: 1`），須改由 `vercel` CLI／連結正確 Git repo 部署或清除連線重試。另外 `vercel_mcp` 無環境變數寫入工具，須於 Vercel Dashboard 補設 `DATABASE_URL`。先前誤建於 `mylearning` 的 `dm-2g-api`（`prj_35YkDK0nwkmKA6z7NmFWtKLjeaZf`）已覆寫清除 `DATABASE_URL` 並暫停專案（實測 `https://dm-2g-api.vercel.app/api/health` 回 `503 DEPLOYMENT_PAUSED`），因 MCP 無刪除專案工具，待用戶於 Dashboard 永久刪除。
 
 ## 帳號與伺服器規則
 
