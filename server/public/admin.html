@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <title>DM-2G 管理控制台</title>
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <span class="brand-ring" aria-hidden="true"></span>
+        <span class="brand-word">DM-2G</span>
+        <span class="private-badge">不公開</span>
+      </div>
+      <h1 class="login-title">管理控制台登入</h1>
+      <p class="login-desc">僅限已授權的管理員帳號存取，用於動態維護四語專有名詞、教學目錄、戰術訓練、卡池與活動資料。</p>
+      <p id="loginError" class="alert alert-error" role="alert" hidden></p>
+      <form id="loginForm" class="stack-md" novalidate>
+        <label class="field">
+          <span class="field-label">管理員帳號</span>
+          <input id="loginAccount" class="input" type="text" autocomplete="username" placeholder="輸入帳號名稱" required />
+        </label>
+        <label class="field">
+          <span class="field-label">密碼</span>
+          <input id="loginPassword" class="input" type="password" autocomplete="current-password" placeholder="輸入密碼" required />
+        </label>
+        <label class="field">
+          <span class="field-label">管理存取金鑰（選填）</span>
+          <input id="loginAdminKey" class="input" type="password" autocomplete="off" placeholder="輸入管理金鑰" />
+          <span class="field-hint">若伺服器未啟用額外金鑰驗證可留空</span>
+        </label>
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-block">登入後台</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="adminShell" class="admin-shell" hidden>
+    <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="管理選單">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <span class="brand-ring brand-ring--dark" aria-hidden="true"></span>
+          <div class="sidebar-brand-text">
+            <span class="brand-word brand-word--dark">DM-2G</span>
+            <span class="sidebar-sub">內容與術語管理</span>
+          </div>
+        </div>
+        <button id="sidebarCloseBtn" type="button" class="icon-btn sidebar-close" aria-label="關閉選單">×</button>
+      </div>
+
+      <div class="version-pill-wrap">
+        <span id="sidebarVersion" class="version-pill">版本 v1</span>
+        <span class="private-badge private-badge--dark">noindex</span>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button type="button" class="nav-item active" data-tab="glossary">
+          <span class="nav-label">專有名詞</span>
+          <span class="nav-count" id="countGlossary">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="lessons">
+          <span class="nav-label">教學目錄</span>
+          <span class="nav-count" id="countLessons">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="drills">
+          <span class="nav-label">戰術訓練</span>
+          <span class="nav-count" id="countDrills">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="banners">
+          <span class="nav-label">卡池管理</span>
+          <span class="nav-count" id="countBanners">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="events">
+          <span class="nav-label">活動管理</span>
+          <span class="nav-count" id="countEvents">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="audit">
+          <span class="nav-label">異動紀錄</span>
+          <span class="nav-count" id="countAudit">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-meta">
+          <div class="admin-name" id="adminUsername">—</div>
+          <div class="admin-id" id="adminMetaSub">管理員</div>
+        </div>
+        <button id="logoutBtn" type="button" class="btn btn-dark-ghost btn-sm">登出</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggleBtn" type="button" class="icon-btn menu-toggle" aria-label="開啟選單">
+            <span class="hamburger"></span>
+          </button>
+          <div>
+            <h1 id="pageTitle" class="page-title">專有名詞</h1>
+            <p id="pageSubtitle" class="page-subtitle">四種語言全數人手維護，遊戲內以 {{term:key}} 引用後會自動同步</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <input id="searchInput" class="input search-input" type="search" placeholder="搜尋關鍵字或 ID…" aria-label="搜尋" />
+          <button id="refreshBtn" type="button" class="btn btn-ghost btn-sm">重新同步</button>
+          <button id="createBtn" type="button" class="btn btn-primary btn-sm">+ 新增</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section id="bannerAlert" class="alert alert-error workspace-alert" role="alert" hidden></section>
+        <div id="contentMount" class="content-mount"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="editorBackdrop" class="modal-backdrop" hidden>
+    <div class="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+      <div class="editor-head">
+        <div>
+          <h2 id="editorTitle" class="editor-title">編輯項目</h2>
+          <p id="editorHint" class="editor-hint"></p>
+        </div>
+        <button id="editorCloseBtn" type="button" class="icon-btn close-btn" aria-label="關閉編輯器">×</button>
+      </div>
+
+      <div id="termToolbar" class="term-toolbar" hidden>
+        <span class="term-toolbar-label">插入專有名詞：</span>
+        <select id="termInsertSelect" class="input input-sm"></select>
+        <button id="termInsertBtn" type="button" class="btn btn-ghost btn-sm">插入至目前欄位</button>
+        <span class="term-toolbar-tip">格式：{{term:key}}</span>
+      </div>
+
+      <form id="editorForm" class="editor-form" novalidate>
+        <div id="editorScroll" class="editor-body">
+          <p id="editorError" class="alert alert-error" role="alert" hidden></p>
+          <div id="editorErrorRefs" class="refs-box" hidden></div>
+          <div id="editorFields" class="editor-fields"></div>
+          <div id="editorPreview" class="preview-panel" hidden></div>
+        </div>
+        <div class="editor-actions">
+          <button id="editorDeleteBtn" type="button" class="btn btn-danger" hidden>刪除</button>
+          <div class="editor-actions-right">
+            <button id="editorCancelBtn" type="button" class="btn btn-ghost">取消</button>
+            <button id="editorSaveBtn" type="submit" class="btn btn-primary">儲存並發布</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/admin.js" defer></script>
+</body>
+</html>

@@ -1,4 +1,6 @@
 const auth = require('../../utils/auth.js');
+const { langFromIndex } = require('../../utils/glossary.js');
+const gameData = require('../../utils/game-data.js');
 const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 
@@ -34,7 +36,7 @@ function applySettingsFromUserData(userData) {
       patch[key] = settings[key];
     }
   });
-  if (Number.isInteger(settings.gameLangIndex) && settings.gameLangIndex >= 0 && settings.gameLangIndex < 3) {
+  if (Number.isInteger(settings.gameLangIndex) && settings.gameLangIndex >= 0 && settings.gameLangIndex < 4) {
     patch.gameLangIndex = settings.gameLangIndex;
   }
   if (Number.isInteger(settings.voiceLangIndex) && settings.voiceLangIndex >= 0 && settings.voiceLangIndex < 2) {
@@ -93,7 +95,7 @@ Page({
     volMusic: 10,
     volVoice: 10,
     volSfx: 10,
-    gameLangs: ['繁體中文', '简体中文', 'English'],
+    gameLangs: ['繁體中文', '简体中文', 'English', 'Português'],
     gameLangIndex: 0,
     voiceLangs: ['華語', '英語'],
     voiceLangIndex: 0
@@ -105,6 +107,7 @@ Page({
   onLoad() {
     updateSafeArea.call(this);
     const session = this.checkLogin();
+    gameData.setActiveLang(langFromIndex(this.data.gameLangIndex));
     if (session) {
       if (!session.user.server && session.user.accountType !== 'test') {
         this.setData({ showServerModal: true, pendingServer: 'Asia' });
@@ -114,6 +117,9 @@ Page({
       if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
         this.syncSession();
       }
+    }
+    if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
+      gameData.syncGameData();
     }
   },
 
@@ -201,6 +207,9 @@ Page({
           patch.showServerModal = false;
         }
         this.setData(patch);
+        if (patch.gameLangIndex !== undefined) {
+          gameData.setActiveLang(langFromIndex(patch.gameLangIndex));
+        }
         return session;
       })
       .catch((err) => {
@@ -509,7 +518,9 @@ Page({
   },
 
   onGameLangChange(e) {
-    this.setData({ pressed: '', gameLangIndex: Number(e.detail.value) });
+    const nextIndex = Number(e.detail.value);
+    this.setData({ pressed: '', gameLangIndex: nextIndex });
+    gameData.setActiveLang(langFromIndex(nextIndex));
     this.syncSettingsToCloud();
   },
 

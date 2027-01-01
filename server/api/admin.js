@@ -1,0 +1,352 @@
+import crypto from 'node:crypto';
+import { query } from '../lib/db.js';
+import { authenticateRequest } from '../lib/auth.js';
+import {
+  computeGlossaryUsage,
+  formatAuditRow,
+  formatBannerRow,
+  formatDrillRow,
+  formatEventRow,
+  formatGlossaryRow,
+  formatLessonRow,
+  validateBannerInput,
+  validateDrillInput,
+  validateEntityId,
+  validateEventInput,
+  validateGlossaryInput,
+  validateLessonInput,
+  TERM_KEY_PATTERN
+} from '../lib/cms.js';
+import { handleCors, handleError, HttpError, readJsonBody, requireMethod, sendJson } from '../lib/http.js';
+
+function setNoIndexHeaders(res) {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+function digestSecret(value) {
+  return crypto.createHash('sha256').update(String(value), 'utf8').digest();
+}
+
+function verifyAdminAccessKey(req) {
+  const configured = typeof process.env.ADMIN_ACCESS_KEY === 'string'
+    ? process.env.ADMIN_ACCESS_KEY.trim()
+    : '';
+  if (!configured) return true;
+  const headers = (req && req.headers) || {};
+  const supplied = headers['x-admin-key'] || headers['X-Admin-Key'] || '';
+  if (typeof supplied !== 'string' || !supplied) return false;
+  return crypto.timingSafeEqual(digestSecret(supplied), digestSecret(configured));
+}
+
+async function requireAdmin(req, res) {
+  if (!verifyAdminAccessKey(req)) {
+    sendJson(res, 403, { code: 'ADMIN_KEY_REQUIRED', error: '管理存取金鑰無效或未提供' });
+    return null;
+  }
+  const session = await authenticateRequest(req);
+  if (!session) {
+    sendJson(res, 401, { code: 'UNAUTHORIZED', error: '登入階段已失效，請重新登入' });
+    return null;
+  }
+  if (!session.row || !session.row.is_admin) {
+    sendJson(res, 403, { code: 'FORBIDDEN', error: '此帳號不具備管理員權限' });
+    return null;
+  }
+  return session;
+}
+
+async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
+  let metaRows = await query(
+    `UPDATE public.cms_meta
+     SET content_version = content_version + 1, updated_at = NOW(), updated_by = $1
+     WHERE id = 1
+     RETURNING content_version, updated_at`,
+    [actor.row.id]
+  );
+  if (!metaRows.length) {
+    metaRows = await query(
+      `INSERT INTO public.cms_meta (id, content_version, updated_at, updated_by)
+       VALUES (1, 2, NOW(), $1)
+       ON CONFLICT (id) DO UPDATE
+       SET content_version = public.cms_meta.content_version + 1, updated_at = NOW(), updated_by = $1
+       RETURNING content_version, updated_at`,
+      [actor.row.id]
+    );
+  }
+  await query(
+    `INSERT INTO public.cms_audit_logs (actor_id, actor_username, action, entity_type, entity_id, summary)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [actor.row.id, actor.row.username || '', action, entityType, entityId, summary]
+  );
+  const meta = metaRows[0] || { content_version: 1, updated_at: new Date().toISOString() };
+  return {
+    version: Number(meta.content_version) || 1,
+    updatedAt: meta.updated_at ? new Date(meta.updated_at).toISOString() : ''
+  };
+}
+
+async function loadAllContent() {
+  const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows, auditRows] = await Promise.all([
+    query(`SELECT content_version, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
+    query(`SELECT term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, term_key ASC`),
+    query(`SELECT id, category, sort_order, title, pages, enabled, updated_at FROM public.cms_lessons ORDER BY sort_order ASC, id ASC`),
+    query(`SELECT id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at FROM public.cms_drills ORDER BY sort_order ASC, id ASC`),
+    query(`SELECT id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_banners ORDER BY sort_order ASC, id ASC`),
+    query(`SELECT id, event_type, title, description, image, rewards, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_events ORDER BY sort_order ASC, id ASC`),
+    query(`SELECT id, actor_username, action, entity_type, entity_id, summary, created_at FROM public.cms_audit_logs ORDER BY id DESC LIMIT 100`)
+  ]);
+  const meta = metaRows[0] || { content_version: 1, updated_at: null };
+  return {
+    meta: {
+      version: Number(meta.content_version) || 1,
+      updatedAt: meta.updated_at ? new Date(meta.updated_at).toISOString() : ''
+    },
+    glossaryRows,
+    lessonRows,
+    drillRows,
+    bannerRows,
+    eventRows,
+    auditRows
+  };
+}
+
+export default async function handler(req, res) {
+  setNoIndexHeaders(res);
+  if (handleCors(req, res)) return;
+  if (!requireMethod(req, res, ['GET', 'POST', 'PATCH'])) return;
+
+  try {
+    const session = await requireAdmin(req, res);
+    if (!session) return;
+
+    if (req.method === 'GET') {
+      const data = await loadAllContent();
+      const glossaryUsage = computeGlossaryUsage(data.glossaryRows, {
+        lessons: data.lessonRows,
+        drills: data.drillRows,
+        banners: data.bannerRows,
+        events: data.eventRows
+      });
+      sendJson(res, 200, {
+        meta: data.meta,
+        admin: {
+          username: session.user.username,
+          accountId: session.user.accountId,
+          uid: session.user.uid
+        },
+        requiresAccessKey: Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_ACCESS_KEY.trim()),
+        glossary: data.glossaryRows.map(formatGlossaryRow),
+        glossaryUsage,
+        lessons: data.lessonRows.map(formatLessonRow),
+        drills: data.drillRows.map(formatDrillRow),
+        banners: data.bannerRows.map(formatBannerRow),
+        events: data.eventRows.map(formatEventRow),
+        auditLogs: data.auditRows.map(formatAuditRow)
+      });
+      return;
+    }
+
+    const body = await readJsonBody(req, 131072);
+    const entity = typeof body.entity === 'string' ? body.entity.trim() : '';
+    const action = typeof body.action === 'string' ? body.action.trim() : 'upsert';
+    const payload = body.data && typeof body.data === 'object' ? body.data : body;
+
+    if (!['glossary', 'lesson', 'drill', 'banner', 'event'].includes(entity)) {
+      throw new HttpError(400, 'INVALID_ENTITY', '不支援的管理資源類型');
+    }
+    if (!['upsert', 'delete'].includes(action)) {
+      throw new HttpError(400, 'INVALID_ACTION', '不支援的管理操作');
+    }
+
+    if (action === 'delete') {
+      if (entity === 'glossary') {
+        const key = typeof (body.id || payload.key) === 'string' ? String(body.id || payload.key).trim() : '';
+        if (!TERM_KEY_PATTERN.test(key)) {
+          throw new HttpError(400, 'INVALID_TERM_KEY', '名詞鍵值格式錯誤');
+        }
+        const [lessonRows, drillRows, bannerRows, eventRows] = await Promise.all([
+          query(`SELECT id, title, pages FROM public.cms_lessons`),
+          query(`SELECT id, title, summary, mechanic, guides FROM public.cms_drills`),
+          query(`SELECT id, title, description, featured_items FROM public.cms_banners`),
+          query(`SELECT id, title, description, rewards FROM public.cms_events`)
+        ]);
+        const usage = computeGlossaryUsage([{ term_key: key }], {
+          lessons: lessonRows,
+          drills: drillRows,
+          banners: bannerRows,
+          events: eventRows
+        });
+        const refs = usage[key] || [];
+        if (refs.length > 0) {
+          sendJson(res, 409, {
+            code: 'TERM_IN_USE',
+            error: `此專有名詞仍被 ${refs.length} 筆資料引用，請先移除引用後再刪除`,
+            references: refs
+          });
+          return;
+        }
+        const deleted = await query(`DELETE FROM public.glossary_terms WHERE term_key = $1 RETURNING term_key`, [key]);
+        if (!deleted.length) {
+          sendJson(res, 404, { code: 'NOT_FOUND', error: '找不到指定的專有名詞' });
+          return;
+        }
+        const meta = await bumpMetaAndAudit(session, 'delete', 'glossary', key, `刪除專有名詞 ${key}`);
+        sendJson(res, 200, { ok: true, entity, action, id: key, meta });
+        return;
+      }
+
+      const id = validateEntityId(body.id || payload.id, '項目編號');
+      const tableMap = {
+        lesson: 'public.cms_lessons',
+        drill: 'public.cms_drills',
+        banner: 'public.cms_banners',
+        event: 'public.cms_events'
+      };
+      const deleted = await query(`DELETE FROM ${tableMap[entity]} WHERE id = $1 RETURNING id`, [id]);
+      if (!deleted.length) {
+        sendJson(res, 404, { code: 'NOT_FOUND', error: '找不到指定項目' });
+        return;
+      }
+      const meta = await bumpMetaAndAudit(session, 'delete', entity, id, `刪除 ${entity} ${id}`);
+      sendJson(res, 200, { ok: true, entity, action, id, meta });
+      return;
+    }
+
+    // upsert
+    if (entity === 'glossary') {
+      const term = validateGlossaryInput(payload);
+      const rows = await query(
+        `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+         ON CONFLICT (term_key) DO UPDATE SET
+           category = EXCLUDED.category,
+           label_zh = EXCLUDED.label_zh,
+           label_cn = EXCLUDED.label_cn,
+           label_en = EXCLUDED.label_en,
+           label_pt = EXCLUDED.label_pt,
+           note = EXCLUDED.note,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()
+         RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+        [term.key, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+      );
+      const meta = await bumpMetaAndAudit(
+        session, 'upsert', 'glossary', term.key,
+        `儲存專有名詞 ${term.key}（${term.labels.zh} / ${term.labels.cn} / ${term.labels.en} / ${term.labels.pt}）`
+      );
+      sendJson(res, 200, { ok: true, entity, action, id: term.key, item: formatGlossaryRow(rows[0]), meta });
+      return;
+    }
+
+    if (entity === 'lesson') {
+      const lesson = validateLessonInput(payload);
+      const rows = await query(
+        `INSERT INTO public.cms_lessons (id, category, sort_order, title, pages, enabled, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           category = EXCLUDED.category,
+           sort_order = EXCLUDED.sort_order,
+           title = EXCLUDED.title,
+           pages = EXCLUDED.pages,
+           enabled = EXCLUDED.enabled,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()
+         RETURNING id, category, sort_order, title, pages, enabled, updated_at`,
+        [lesson.id, lesson.category, lesson.sortOrder, JSON.stringify(lesson.title), JSON.stringify(lesson.pages), lesson.enabled, session.row.id]
+      );
+      const meta = await bumpMetaAndAudit(session, 'upsert', 'lesson', lesson.id, `儲存教學 ${lesson.id}（${lesson.title.zh}）`);
+      sendJson(res, 200, { ok: true, entity, action, id: lesson.id, item: formatLessonRow(rows[0]), meta });
+      return;
+    }
+
+    if (entity === 'drill') {
+      const drill = validateDrillInput(payload);
+      const rows = await query(
+        `INSERT INTO public.cms_drills (id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           category = EXCLUDED.category,
+           sort_order = EXCLUDED.sort_order,
+           title = EXCLUDED.title,
+           image = EXCLUDED.image,
+           summary = EXCLUDED.summary,
+           mechanic = EXCLUDED.mechanic,
+           guides = EXCLUDED.guides,
+           rewards = EXCLUDED.rewards,
+           note = EXCLUDED.note,
+           enabled = EXCLUDED.enabled,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()
+         RETURNING id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at`,
+        [
+          drill.id, drill.category, drill.sortOrder, JSON.stringify(drill.title), drill.image,
+          JSON.stringify(drill.summary), JSON.stringify(drill.mechanic), JSON.stringify(drill.guides),
+          JSON.stringify(drill.rewards), drill.note, drill.enabled, session.row.id
+        ]
+      );
+      const meta = await bumpMetaAndAudit(session, 'upsert', 'drill', drill.id, `儲存戰術訓練 ${drill.id}（${drill.title.zh}）`);
+      sendJson(res, 200, { ok: true, entity, action, id: drill.id, item: formatDrillRow(rows[0]), meta });
+      return;
+    }
+
+    if (entity === 'banner') {
+      const banner = validateBannerInput(payload);
+      const rows = await query(
+        `INSERT INTO public.cms_banners (id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_by, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6::jsonb, $7::timestamptz, $8::timestamptz, $9, $10, $11, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           pool_type = EXCLUDED.pool_type,
+           title = EXCLUDED.title,
+           description = EXCLUDED.description,
+           image = EXCLUDED.image,
+           featured_items = EXCLUDED.featured_items,
+           start_at = EXCLUDED.start_at,
+           end_at = EXCLUDED.end_at,
+           sort_order = EXCLUDED.sort_order,
+           enabled = EXCLUDED.enabled,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()
+         RETURNING id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at`,
+        [
+          banner.id, banner.poolType, JSON.stringify(banner.title), JSON.stringify(banner.description),
+          banner.image, JSON.stringify(banner.featuredItems), banner.startAt, banner.endAt,
+          banner.sortOrder, banner.enabled, session.row.id
+        ]
+      );
+      const meta = await bumpMetaAndAudit(session, 'upsert', 'banner', banner.id, `儲存卡池 ${banner.id}（${banner.title.zh}）`);
+      sendJson(res, 200, { ok: true, entity, action, id: banner.id, item: formatBannerRow(rows[0]), meta });
+      return;
+    }
+
+    if (entity === 'event') {
+      const event = validateEventInput(payload);
+      const rows = await query(
+        `INSERT INTO public.cms_events (id, event_type, title, description, image, rewards, start_at, end_at, sort_order, enabled, updated_by, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4::jsonb, $5, $6::jsonb, $7::timestamptz, $8::timestamptz, $9, $10, $11, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           event_type = EXCLUDED.event_type,
+           title = EXCLUDED.title,
+           description = EXCLUDED.description,
+           image = EXCLUDED.image,
+           rewards = EXCLUDED.rewards,
+           start_at = EXCLUDED.start_at,
+           end_at = EXCLUDED.end_at,
+           sort_order = EXCLUDED.sort_order,
+           enabled = EXCLUDED.enabled,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = NOW()
+         RETURNING id, event_type, title, description, image, rewards, start_at, end_at, sort_order, enabled, updated_at`,
+        [
+          event.id, event.eventType, JSON.stringify(event.title), JSON.stringify(event.description),
+          event.image, JSON.stringify(event.rewards), event.startAt, event.endAt,
+          event.sortOrder, event.enabled, session.row.id
+        ]
+      );
+      const meta = await bumpMetaAndAudit(session, 'upsert', 'event', event.id, `儲存活動 ${event.id}（${event.title.zh}）`);
+      sendJson(res, 200, { ok: true, entity, action, id: event.id, item: formatEventRow(rows[0]), meta });
+    }
+  } catch (err) {
+    handleError(res, err, '管理操作失敗，請稍後再試');
+  }
+}

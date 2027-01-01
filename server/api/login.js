@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     const password = validatePassword(body.password);
 
     const rows = await query(
-      `SELECT id, account_id, uid, username, password_hash, account_type, server_region, server_locked_at, character_created_at, user_data
+      `SELECT id, account_id, uid, username, password_hash, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data
        FROM public.users
        WHERE username_lower = $1
        LIMIT 1`,

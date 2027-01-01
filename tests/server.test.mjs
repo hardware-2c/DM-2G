@@ -31,6 +31,16 @@ import enterHandler from '../server/api/enter.js';
 import userDataHandler from '../server/api/user-data.js';
 import accountHandler from '../server/api/account.js';
 import portalTicketHandler from '../server/api/portal-ticket.js';
+import gameDataHandler from '../server/api/game-data.js';
+import adminHandler from '../server/api/admin.js';
+import {
+  buildGlossaryMap,
+  computeGlossaryUsage,
+  normalizeLang,
+  resolveGlossaryText,
+  validateBannerInput,
+  validateGlossaryInput
+} from '../server/lib/cms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -807,4 +817,357 @@ test('帳號中心靜態頁面不含第三方品牌與綁定帳號區塊，且 A
       assert.doesNotMatch(content, pat, `server/public/${name} 不應含 ${pat}`);
     }
   }
+});
+
+// ================= CMS / 不公開管理員後台與四語專有名詞同步測試 =================
+
+function createCmsFakeDb() {
+  const users = new Map();
+  const sessions = new Map();
+  const glossary = new Map();
+  const lessons = new Map();
+  const drills = new Map();
+  const banners = new Map();
+  const events = new Map();
+  const auditLogs = [];
+  let meta = { content_version: 1, updated_at: new Date().toISOString() };
+  let auditSeq = 1;
+
+  function seedUser({ id, username, password, isAdmin = false }) {
+    const lower = username.toLowerCase();
+    const row = {
+      id,
+      account_id: String(100000000 + users.size + 1),
+      uid: String(800000000 + users.size + 1),
+      username,
+      username_lower: lower,
+      password_hash: hashPassword(password),
+      password_updated_at: new Date().toISOString(),
+      email: null,
+      phone: null,
+      marketing_subscribed: false,
+      targeted_ads: false,
+      account_type: 'normal',
+      is_admin: isAdmin,
+      server_region: 'Asia',
+      server_locked_at: new Date().toISOString(),
+      character_created_at: new Date().toISOString(),
+      user_data: {}
+    };
+    users.set(lower, row);
+    return row;
+  }
+
+  async function exec(sql, params = []) {
+    const q = sql.replace(/\s+/g, ' ').trim();
+
+    if (q.startsWith('SELECT id, account_id, uid, username, password_hash, account_type, is_admin')) {
+      const row = users.get(params[0]);
+      return row ? [{ ...row }] : [];
+    }
+    if (q.startsWith('INSERT INTO public.sessions')) {
+      const [tokenHash, userId, deviceName, deviceModel, deviceType, expiresAt] = params;
+      const id = `sess-${sessions.size + 1}`;
+      sessions.set(tokenHash, { id, token_hash: tokenHash, user_id: userId, device_name: deviceName, device_model: deviceModel, device_type: deviceType, expires_at: expiresAt });
+      return [{ id }];
+    }
+    if (q.startsWith('SELECT s.id AS session_id, u.id')) {
+      const sess = sessions.get(params[0]);
+      if (!sess) return [];
+      const user = Array.from(users.values()).find(u => u.id === sess.user_id);
+      return user ? [{ session_id: sess.id, ...user }] : [];
+    }
+    if (q.startsWith('SELECT content_version, updated_at FROM public.cms_meta')) {
+      return [{ ...meta }];
+    }
+    if (q.startsWith('UPDATE public.cms_meta SET content_version = content_version + 1')) {
+      meta = { content_version: meta.content_version + 1, updated_at: new Date().toISOString() };
+      return [{ ...meta }];
+    }
+    if (q.startsWith('INSERT INTO public.cms_audit_logs')) {
+      const [, actor_username, action, entity_type, entity_id, summary] = params;
+      auditLogs.unshift({ id: auditSeq++, actor_username, action, entity_type, entity_id, summary, created_at: new Date().toISOString() });
+      return [];
+    }
+    if (q.startsWith('SELECT id, actor_username, action, entity_type, entity_id, summary, created_at FROM public.cms_audit_logs')) {
+      return auditLogs.slice(0, 100);
+    }
+
+    // glossary
+    if (q.startsWith('SELECT term_key, category, label_zh')) {
+      return Array.from(glossary.values());
+    }
+    if (q.startsWith('INSERT INTO public.glossary_terms')) {
+      const [term_key, category, label_zh, label_cn, label_en, label_pt, note] = params;
+      const row = { term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
+      glossary.set(term_key, row);
+      return [row];
+    }
+    if (q.startsWith('DELETE FROM public.glossary_terms WHERE term_key = $1')) {
+      if (!glossary.has(params[0])) return [];
+      glossary.delete(params[0]);
+      return [{ term_key: params[0] }];
+    }
+
+    // lessons
+    if (q.includes('FROM public.cms_lessons')) {
+      const all = Array.from(lessons.values());
+      return q.includes('enabled = TRUE') ? all.filter(r => r.enabled) : all;
+    }
+    if (q.startsWith('INSERT INTO public.cms_lessons')) {
+      const [id, category, sort_order, title, pages, enabled] = params;
+      const row = { id, category, sort_order, title: JSON.parse(title), pages: JSON.parse(pages), enabled, updated_at: new Date().toISOString() };
+      lessons.set(id, row);
+      return [row];
+    }
+    if (q.startsWith('DELETE FROM public.cms_lessons WHERE id = $1')) {
+      if (!lessons.has(params[0])) return [];
+      lessons.delete(params[0]);
+      return [{ id: params[0] }];
+    }
+
+    // drills
+    if (q.includes('FROM public.cms_drills')) {
+      const all = Array.from(drills.values());
+      return q.includes('enabled = TRUE') ? all.filter(r => r.enabled) : all;
+    }
+    if (q.startsWith('INSERT INTO public.cms_drills')) {
+      const [id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled] = params;
+      const row = {
+        id, category, sort_order, title: JSON.parse(title), image,
+        summary: JSON.parse(summary), mechanic: JSON.parse(mechanic), guides: JSON.parse(guides),
+        rewards: JSON.parse(rewards), note, enabled, updated_at: new Date().toISOString()
+      };
+      drills.set(id, row);
+      return [row];
+    }
+    if (q.startsWith('DELETE FROM public.cms_drills WHERE id = $1')) {
+      if (!drills.has(params[0])) return [];
+      drills.delete(params[0]);
+      return [{ id: params[0] }];
+    }
+
+    // banners
+    if (q.includes('FROM public.cms_banners')) {
+      const all = Array.from(banners.values());
+      return q.includes('enabled = TRUE') ? all.filter(r => r.enabled) : all;
+    }
+    if (q.startsWith('INSERT INTO public.cms_banners')) {
+      const [id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled] = params;
+      const row = {
+        id, pool_type, title: JSON.parse(title), description: JSON.parse(description), image,
+        featured_items: JSON.parse(featured_items), start_at, end_at, sort_order, enabled, updated_at: new Date().toISOString()
+      };
+      banners.set(id, row);
+      return [row];
+    }
+    if (q.startsWith('DELETE FROM public.cms_banners WHERE id = $1')) {
+      if (!banners.has(params[0])) return [];
+      banners.delete(params[0]);
+      return [{ id: params[0] }];
+    }
+
+    // events
+    if (q.includes('FROM public.cms_events')) {
+      const all = Array.from(events.values());
+      return q.includes('enabled = TRUE') ? all.filter(r => r.enabled) : all;
+    }
+    if (q.startsWith('INSERT INTO public.cms_events')) {
+      const [id, event_type, title, description, image, rewards, start_at, end_at, sort_order, enabled] = params;
+      const row = {
+        id, event_type, title: JSON.parse(title), description: JSON.parse(description), image,
+        rewards: JSON.parse(rewards), start_at, end_at, sort_order, enabled, updated_at: new Date().toISOString()
+      };
+      events.set(id, row);
+      return [row];
+    }
+    if (q.startsWith('DELETE FROM public.cms_events WHERE id = $1')) {
+      if (!events.has(params[0])) return [];
+      events.delete(params[0]);
+      return [{ id: params[0] }];
+    }
+
+    throw new Error(`未處理的 CMS 測試 SQL: ${q}`);
+  }
+
+  return { exec, seedUser, glossary, lessons, drills, banners, events, auditLogs };
+}
+
+test('db/004_admin_cms.sql 與 db/001_schema.sql 結構一致且包含 12 組四語名詞種子', () => {
+  const mig = readFileSync(path.join(repoRoot, 'db/004_admin_cms.sql'), 'utf8');
+  const schema = readFileSync(path.join(repoRoot, 'db/001_schema.sql'), 'utf8');
+  for (const tbl of ['cms_meta', 'glossary_terms', 'cms_lessons', 'cms_drills', 'cms_banners', 'cms_events', 'cms_audit_logs']) {
+    assert.match(mig, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}`), `004 缺少 ${tbl}`);
+    assert.match(schema, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}`), `001 缺少 ${tbl}`);
+  }
+  assert.match(mig, /ADD COLUMN IF NOT EXISTS is_admin BOOLEAN/);
+  assert.match(schema, /is_admin BOOLEAN NOT NULL DEFAULT FALSE/);
+  const keys = ['skill_point', 'combat_skill', 'basic_attack', 'weakness_break', 'toughness', 'break_effect', 'break_damage', 'action_order', 'action_value', 'initial_delay', 'tactical_training', 'lesson_catalog'];
+  for (const k of keys) {
+    assert.match(mig, new RegExp(`'${k}'`), `缺少種子名詞 ${k}`);
+  }
+  const apiFiles = readdirSync(path.join(repoRoot, 'server/api')).filter(f => f.endsWith('.js'));
+  assert.equal(apiFiles.length, 12, `預期剛好 12 個 API 檔案（Hobby 上限），實際 ${apiFiles.length}`);
+});
+
+test('cms.js 四語解析、回退、驗證與引用統計正常', () => {
+  assert.equal(normalizeLang('zh-TW'), 'zh');
+  assert.equal(normalizeLang('zh_Hans'), 'cn');
+  assert.equal(normalizeLang('en-US'), 'en');
+  assert.equal(normalizeLang('pt-BR'), 'pt');
+  assert.equal(normalizeLang('ja-JP'), 'zh');
+
+  const g = buildGlossaryMap([{
+    term_key: 'skill_point', category: 'battle',
+    label_zh: '戰技點', label_cn: '战技点', label_en: 'Skill Point', label_pt: 'Ponto de Perícia'
+  }]);
+  assert.equal(resolveGlossaryText('需要{{term:skill_point}}與{{term:unknown_key}}', g, 'pt'), '需要Ponto de Perícia與{{term:unknown_key}}');
+  assert.equal(resolveGlossaryText('需要{{term:skill_point}}', g, 'cn'), '需要战技点');
+
+  assert.throws(() => validateGlossaryInput({
+    key: 'bad_term', category: 'battle',
+    labels: { zh: '繁中', cn: '简中', en: 'English', pt: '' }
+  }), /缺少 pt/);
+
+  assert.throws(() => validateBannerInput({
+    id: 'b1', poolType: 'character', title: { zh: '卡池' },
+    startAt: '2027-02-01T00:00:00Z', endAt: '2027-01-01T00:00:00Z'
+  }), /結束時間/);
+
+  const usage = computeGlossaryUsage(
+    [{ term_key: 'skill_point' }, { term_key: 'unused_key' }],
+    {
+      lessons: [{ id: 'points', title: { zh: '{{term:skill_point}}' }, pages: [] }],
+      drills: [{ id: 'T001', title: { zh: '訓練' }, summary: { zh: '【{{term:skill_point}}】' }, mechanic: { zh: '' }, guides: [] }],
+      banners: [],
+      events: []
+    }
+  );
+  assert.equal(usage.skill_point.length, 2);
+  assert.equal(usage.unused_key.length, 0);
+});
+
+test('/api/admin 權限驗證、X-Robots-Tag、引用刪除保護與 /api/game-data 即時同步', async (t) => {
+  const db = createCmsFakeDb();
+  db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
+  db.seedUser({ id: 'u-user', username: 'PlayerOne', password: 'UserPass123!', isAdmin: false });
+  __setQueryExecutor(db.exec);
+  const prevKey = process.env.ADMIN_ACCESS_KEY;
+  delete process.env.ADMIN_ACCESS_KEY;
+  t.after(() => {
+    __setQueryExecutor(null);
+    if (prevKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+    else process.env.ADMIN_ACCESS_KEY = prevKey;
+  });
+
+  // 未登入 -> 401 且仍帶 noindex
+  const unauth = makeRes();
+  await adminHandler({ method: 'GET', headers: {} }, unauth);
+  assert.equal(unauth.statusCode, 401);
+  assert.equal(unauth.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
+  assert.equal(unauth.headers['cache-control'], 'no-store');
+
+  // 普通帳號 -> 403
+  const userLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'PlayerOne', password: 'UserPass123!' } }, userLogin);
+  assert.equal(userLogin.json.user.isAdmin, false);
+  const forbidden = makeRes();
+  await adminHandler({ method: 'GET', headers: { authorization: `Bearer ${userLogin.json.token}` } }, forbidden);
+  assert.equal(forbidden.statusCode, 403);
+
+  // 管理員登入並測試可選 ADMIN_ACCESS_KEY
+  const adminLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass123!' } }, adminLogin);
+  assert.equal(adminLogin.json.user.isAdmin, true);
+  const adminAuth = { authorization: `Bearer ${adminLogin.json.token}` };
+
+  process.env.ADMIN_ACCESS_KEY = 'secret-cms-key';
+  const badKey = makeRes();
+  await adminHandler({ method: 'GET', headers: { ...adminAuth, 'x-admin-key': 'wrong' } }, badKey);
+  assert.equal(badKey.statusCode, 403);
+  assert.equal(badKey.json.code, 'ADMIN_KEY_REQUIRED');
+  const okKey = makeRes();
+  await adminHandler({ method: 'GET', headers: { ...adminAuth, 'x-admin-key': 'secret-cms-key' } }, okKey);
+  assert.equal(okKey.statusCode, 200);
+  delete process.env.ADMIN_ACCESS_KEY;
+
+  // 新增四語專有名詞 + 教學 + 訓練 + 卡池 + 活動
+  for (const body of [
+    { entity: 'glossary', action: 'upsert', data: { key: 'skill_point', category: 'battle', labels: { zh: '戰技點', cn: '战技点', en: 'Skill Point', pt: 'Ponto de Perícia' } } },
+    { entity: 'glossary', action: 'upsert', data: { key: 'temp_term', category: 'general', labels: { zh: '暫時詞', cn: '暂时词', en: 'Temp', pt: 'Temp' } } },
+    { entity: 'lesson', action: 'upsert', data: { id: 'points', category: 'battle', sortOrder: 1, title: { zh: '{{term:skill_point}}' }, pages: [{ image: '/assets/lesson/points.jpg', text: { zh: '消耗{{term:skill_point}}' } }], enabled: true } },
+    { entity: 'drill', action: 'upsert', data: { id: 'T001', category: 'basic', sortOrder: 1, title: { zh: '{{term:skill_point}}訓練' }, image: '/assets/lesson/points.jpg', summary: { zh: '【{{term:skill_point}}】說明' }, mechanic: { zh: '使用【{{term:skill_point}}】' }, guides: [{ step: 1, text: { zh: '引導{{term:skill_point}}' } }], enabled: true } },
+    { entity: 'banner', action: 'upsert', data: { id: 'b01', poolType: 'character', title: { zh: '{{term:skill_point}}UP池' }, featuredItems: ['角色A'], enabled: true } },
+    { entity: 'event', action: 'upsert', data: { id: 'e01', eventType: 'limited', title: { zh: '{{term:skill_point}}活動' }, rewards: [{ label: '{{term:skill_point}}禮包', count: 1 }], enabled: true } }
+  ]) {
+    const r = makeRes();
+    await adminHandler({ method: 'POST', headers: adminAuth, body }, r);
+    assert.equal(r.statusCode, 200, JSON.stringify(r.json));
+  }
+
+  // 刪除引用中的專有名詞 -> 409 TERM_IN_USE
+  const delInUse = makeRes();
+  await adminHandler({ method: 'POST', headers: adminAuth, body: { entity: 'glossary', action: 'delete', id: 'skill_point' } }, delInUse);
+  assert.equal(delInUse.statusCode, 409);
+  assert.equal(delInUse.json.code, 'TERM_IN_USE');
+  assert.equal(delInUse.json.references.length, 4);
+
+  // 刪除未引用的專有名詞 -> 200
+  const delUnused = makeRes();
+  await adminHandler({ method: 'POST', headers: adminAuth, body: { entity: 'glossary', action: 'delete', id: 'temp_term' } }, delUnused);
+  assert.equal(delUnused.statusCode, 200);
+
+  // 修改專有名詞 -> /api/game-data 所有引用全部自動同步
+  const updTerm = makeRes();
+  await adminHandler({
+    method: 'POST', headers: adminAuth,
+    body: { entity: 'glossary', action: 'upsert', data: { key: 'skill_point', category: 'battle', labels: { zh: '星魂點', cn: '星魂点', en: 'Soul Point', pt: 'Ponto de Alma' } } }
+  }, updTerm);
+  assert.equal(updTerm.statusCode, 200);
+
+  const gdZh = makeRes();
+  await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, gdZh);
+  assert.equal(gdZh.statusCode, 200);
+  assert.equal(gdZh.json.lessons[0].title, '星魂點');
+  assert.equal(gdZh.json.drills[0].summary, '【星魂點】說明');
+  assert.equal(gdZh.json.banners[0].title, '星魂點UP池');
+  assert.equal(gdZh.json.events[0].rewards[0].label, '星魂點禮包');
+  assert.equal(gdZh.json.templates.lessons[0].title.zh, '{{term:skill_point}}');
+
+  const gdPt = makeRes();
+  await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=pt' }, gdPt);
+  assert.equal(gdPt.json.lessons[0].title, 'Ponto de Alma');
+  assert.equal(gdPt.json.drills[0].title, 'Ponto de Alma訓練');
+});
+
+test('不公開後台具 noindex 且不暴露於帳號中心或小程序，無 innerHTML 與第三方品牌', () => {
+  const adminForbidden = [/HoYoverse/i, /COGNOSPHERE/i, /miHoYo/i, /米哈遊|米哈游/, /innerHTML/, /outerHTML/, /https?:\/\/cdn\./i];
+  for (const name of ['admin.html', 'admin.css', 'admin.js']) {
+    const text = readFileSync(path.join(repoRoot, 'server/public', name), 'utf8');
+    for (const pat of adminForbidden) {
+      assert.doesNotMatch(text, pat, `server/public/${name} 不應含 ${pat}`);
+    }
+  }
+  assert.match(readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8'), /noindex,\s*nofollow,\s*noarchive/);
+  assert.match(readFileSync(path.join(repoRoot, 'server/public/robots.txt'), 'utf8'), /Disallow:\s*\/admin/);
+
+  const vercelJson = JSON.parse(readFileSync(path.join(repoRoot, 'server/vercel.json'), 'utf8'));
+  assert.ok(vercelJson.rewrites.some(r => r.source === '/admin' && r.destination === '/admin.html'));
+  assert.ok(vercelJson.headers.some(h => h.source === '/api/admin'));
+
+  for (const name of ['index.html', 'account.js', 'account.css']) {
+    const text = readFileSync(path.join(repoRoot, 'server/public', name), 'utf8');
+    assert.doesNotMatch(text, /\/admin\b/, `公開帳號中心 ${name} 不應連結不公開後台`);
+  }
+  function walkMini(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkMini(full);
+      else if (/\.(js|wxml|wxss|json)$/.test(entry.name)) {
+        const text = readFileSync(full, 'utf8');
+        assert.doesNotMatch(text, /\/api\/admin|\/admin\.html|["']\/admin["']/, `小程序 ${entry.name} 不應暴露 /admin`);
+      }
+    }
+  }
+  walkMini(path.join(repoRoot, 'miniprogram'));
 });

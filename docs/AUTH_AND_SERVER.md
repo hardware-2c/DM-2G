@@ -4,7 +4,7 @@
 
 - **資料庫（Neon PostgreSQL 17）**：`gary-and-masahiro` 帳號（組織 `Rimuru` / `org-round-math-01162853`）下的 `dm-2g` 專案（`sweet-hat-10963335`，區域 `aws-ap-southeast-1`）。
 - **HTTPS API 轉接層（Vercel Serverless）**：目標遷移至 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`），目標位址 `https://dm-2g.vercel.app`。小程序透過 `miniprogram/utils/auth.js` 呼叫 API，前端不包含任何資料庫連線字串或金鑰。
-  - **目前部署狀態**：舊 `mylearning` 帳號下的 `dm-2g-api` 已永久刪除（`list_projects` 確認 `count: 0`）。`gary-and-masahiro` 下的 `dm-2g` 已連結至 `RimuruTempest0417/dm-2g`（空範本），須由用戶在 Vercel Dashboard 改連 `hardware-2c/DM-2G`、Root Directory 設為 `server` 並確認關閉 Deployment Protection（SSO）。依 Hobby 方案限制：Production 追蹤 1 條分支（預設 `main`）、Preview 自動追蹤所有未指派分支（已新建並推送 `beta` 分支供 Preview 測試）、Development 僅供本機 CLI（Custom Environments 需 Pro）。
+  - **分支與部署策略**：舊 `mylearning` 帳號下的 `dm-2g-api` 已永久刪除（`list_projects` 確認 `count: 0`）。`gary-and-masahiro` 下的 `dm-2g` 已改連至 `hardware-2c/DM-2G`。**`beta` 分支已從本機與遠端刪除**：依 Hobby 方案限制，Production Branch 維持追蹤 `main`、Preview 改為追蹤 `develop`（請於 Vercel Dashboard 確認 Root Directory 設為 `server`、Preview Branch 規則與關閉 SSO 保護、設定 `DATABASE_URL` 及可選 `ADMIN_ACCESS_KEY`），Development 僅供本機 CLI（Custom Environments 需 Pro）。
 
 ## 帳號與伺服器規則
 
@@ -27,6 +27,15 @@
 - 新增端點（`server/api/*.js` 共 10 個 ≤ Vercel Hobby 12 上限）：
   - `GET` / `PATCH` / `POST /api/account`：查詢與更新信箱、手機、密碼、偏好設定、撤銷單一裝置、普通帳號註銷（開發帳號回 `403 TEST_ACCOUNT_PROTECTED`）。
   - `POST /api/portal-ticket`：小程序以 Bearer token 簽發 60 秒單次票券；網頁以票券原子交換 session token（重放回 `401 INVALID_TICKET`）。
+
+## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`）
+
+- 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*` 與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
+- **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
+- **遷移檔 `db/004_admin_cms.sql`** 已套用並驗證於 Neon `sweet-hat-10963335`：新增 `users.is_admin`、`cms_meta`（`content_version = 1`）、`glossary_terms`（種子 12 組四語名詞）、`cms_lessons`（7 筆模板）、`cms_drills`（6 筆模板，保留 `T001` 原文）、`cms_banners`（空）、`cms_events`（空）、`cms_audit_logs`。
+- **專有名詞引用機制**：所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用四語專有名詞（`zh`、`cn`、`en`、`pt` 全部人手輸入必填）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。若嘗試刪除仍被其他內容引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
+- **API 總數剛好 12/12（Vercel Hobby 上限）**：新增公開唯讀 `GET /api/game-data` 與受保護管理端點 `GET` / `POST` / `PATCH /api/admin`。
+- **小程序語言設定**：`miniprogram/pages/main/main.js` 的遊戲語言已擴充至 4 語（`繁體中文`、`简体中文`、`English`、`Português`），切換時同步更新 `game-data.js` 並即時重解析 `pages/lesson/lesson.js`。
 
 ## 9 位數伺服器 UID 規則
 

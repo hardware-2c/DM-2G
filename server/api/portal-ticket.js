@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       return;
     }
     const userRows = await query(
-      `SELECT id, account_id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data
+      `SELECT id, account_id, uid, username, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data
        FROM public.users
        WHERE id = $1
        LIMIT 1`,

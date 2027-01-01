@@ -260,6 +260,7 @@ export function formatUser(row) {
     characterCreated: Boolean(uid),
     username: row.username,
     accountType: row.account_type,
+    isAdmin: Boolean(row && row.is_admin),
     server: row.server_region || '',
     serverLocked: Boolean(row.server_region),
     userData
@@ -308,7 +309,7 @@ export async function authenticateRequest(req) {
   if (!token) return null;
   const tokenHash = hashToken(token);
   const rows = await query(
-    `SELECT s.id AS session_id, u.id, u.account_id, u.uid, u.username, u.account_type, u.server_region,
+    `SELECT s.id AS session_id, u.id, u.account_id, u.uid, u.username, u.account_type, u.is_admin, u.server_region,
             u.server_locked_at, u.character_created_at, u.user_data, u.email, u.phone,
             u.password_updated_at, u.marketing_subscribed, u.targeted_ads
      FROM public.sessions s

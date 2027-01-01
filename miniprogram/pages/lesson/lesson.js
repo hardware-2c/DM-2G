@@ -1,32 +1,91 @@
 const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease } = require('../../utils/press.js');
-const { catalog, lessons, training, drills, parseRichText } = require('./content.js');
+const {
+  catalog,
+  training,
+  lessonTemplates,
+  drillTemplates,
+  lessons,
+  drills,
+  resolveLessons,
+  resolveDrills,
+  parseRichText
+} = require('./content.js');
 const auth = require('../../utils/auth.js');
+const gameData = require('../../utils/game-data.js');
 const progressKey = 'dm2g_training_local';
 
-function selection(current, index = 0, rows = []) {
+function activeLessons(page) {
+  return page && Array.isArray(page._lessons) ? page._lessons : lessons;
+}
+
+function activeDrills(page) {
+  return page && Array.isArray(page._drills) ? page._drills : drills;
+}
+
+function selection(current, index = 0, rows = [], preserveStage = null) {
   const slide = current && current.pages ? current.pages[index] : null;
+  const safeIndex = slide ? index : 0;
+  const activeSlide = current && current.pages ? current.pages[safeIndex] : null;
   const summary = current && current.summary ? parseRichText(current.summary) : [];
   const mechanic = current && current.mechanic ? parseRichText(current.mechanic) : [];
   const guides = current && Array.isArray(current.guides)
     ? current.guides.map(item => ({ step: item.step, parts: parseRichText(item.text) }))
     : [];
-  const dots = slide ? current.pages.map((_, i) => i) : [];
+  const dots = activeSlide ? current.pages.map((_, i) => i) : [];
   const rowIndex = current ? rows.findIndex(row => row.id === current.id) : -1;
-  const hasNext = Boolean(slide && (index + 1 < current.pages.length || (rowIndex >= 0 && rowIndex + 1 < rows.length)));
+  const hasNext = Boolean(activeSlide && (safeIndex + 1 < current.pages.length || (rowIndex >= 0 && rowIndex + 1 < rows.length)));
+  const inStage = Boolean(preserveStage && preserveStage.inStage && guides.length);
+  const guideIndex = inStage
+    ? Math.max(0, Math.min(guides.length - 1, Number(preserveStage.guideIndex) || 0))
+    : 0;
   return {
-    current, index, slide, dots, summary, mechanic, guides,
-    guideIndex: 0, guideItem: guides[0] || null, hasNext, inStage: false
+    current, index: safeIndex, slide: activeSlide, dots, summary, mechanic, guides,
+    guideIndex, guideItem: guides[guideIndex] || null, hasNext, inStage
   };
 }
 
-function listFor(tab, query = '') {
+function listFor(tab, query = '', sources = null, preferId = '', preferIndex = 0, preserveStage = null) {
   const term = query.trim().toLowerCase();
-  const source = training.some(t => t.id === tab.id) ? drills : lessons;
+  const isTraining = training.some(t => t.id === tab.id);
+  const source = isTraining
+    ? (sources && Array.isArray(sources.drills) ? sources.drills : drills)
+    : (sources && Array.isArray(sources.lessons) ? sources.lessons : lessons);
   const matches = source.filter(item => (tab.id === 'all' || item.category === tab.id) &&
-    (!term || item.title.toLowerCase().includes(term) || item.pages.some(p => p.text.toLowerCase().includes(term))));
+    (!term || item.title.toLowerCase().includes(term) || (item.pages && item.pages.some(p => p.text.toLowerCase().includes(term)))));
   const rows = matches.map(({ id, title }) => ({ id, title }));
-  return { tabId: tab.id, tabName: tab.name, rows, query, ...selection(matches[0] || null, 0, rows) };
+  const picked = (preferId && matches.find(item => item.id === preferId)) || matches[0] || null;
+  const keptIndex = picked && picked.id === preferId ? preferIndex : 0;
+  return {
+    tabId: tab.id,
+    tabName: tab.name,
+    rows,
+    query,
+    ...selection(picked, keptIndex, rows, picked && picked.id === preferId ? preserveStage : null)
+  };
+}
+
+function computeResolvedSources() {
+  const snapshot = gameData.getSnapshot();
+  if (snapshot && Array.isArray(snapshot.lessons) && Array.isArray(snapshot.drills)) {
+    return {
+      lessons: snapshot.lessons.length ? snapshot.lessons : lessons,
+      drills: snapshot.drills.length ? snapshot.drills : drills
+    };
+  }
+  const glossaryMap = gameData.getGlossaryMap();
+  const lang = gameData.getActiveLang();
+  return {
+    lessons: resolveLessons(lessonTemplates, glossaryMap, lang),
+    drills: resolveDrills(drillTemplates, glossaryMap, lang)
+  };
+}
+
+function cleanupSubscription(page) {
+  if (typeof page._unsubGameData === 'function') {
+    page._unsubGameData();
+    page._unsubGameData = null;
+  }
 }
 
 Page({
@@ -36,11 +95,25 @@ Page({
     rewards: [{ icon: 'special', count: 30 }, { icon: 'catalog', count: 5 }, { icon: 'adventure', count: 1500 }],
     ...listFor(catalog[0])
   },
+  applyGameData() {
+    const resolved = computeResolvedSources();
+    this._lessons = resolved.lessons;
+    this._drills = resolved.drills;
+    const tabs = this.data.section === 'training' ? training : catalog;
+    const tab = tabs.find(t => t.id === this.data.tabId) || tabs[0];
+    const currentId = this.data.current ? this.data.current.id : '';
+    const preserveStage = {
+      inStage: this.data.inStage,
+      guideIndex: this.data.guideIndex
+    };
+    this.setData(listFor(tab, this.data.query || '', resolved, currentId, this.data.index || 0, preserveStage));
+  },
   onLoad() {
     updateSafeArea.call(this);
     const session = auth.getStoredSession();
     const cloudDone = session && session.user && session.user.userData && session.user.userData.trainingDone;
     if (session && session.user && session.user.uid) this.setData({ uid: String(session.user.uid) });
+    this.applyGameData();
     if (!wx.getStorageSync) return;
     try {
       const done = wx.getStorageSync(progressKey);
@@ -55,10 +128,23 @@ Page({
     const session = auth.getStoredSession();
     const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
     if (uid !== this.data.uid) this.setData({ uid });
+    this.applyGameData();
+    if (!this._unsubGameData) {
+      this._unsubGameData = gameData.subscribe(() => this.applyGameData());
+    }
+    if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
+      gameData.syncGameData();
+    }
   },
   onReady: updateSafeArea,
   onResize: updateSafeArea,
-  onHide: onRelease,
+  onHide() {
+    cleanupSubscription(this);
+    onRelease.call(this);
+  },
+  onUnload() {
+    cleanupSubscription(this);
+  },
   onPress,
   onRelease,
 
@@ -66,29 +152,39 @@ Page({
     const section = event.currentTarget.dataset.key;
     if (section === this.data.section) return;
     const tabs = section === 'training' ? training : catalog;
-    this.setData({ section, tabs, ...listFor(tabs[0]) });
+    this.setData({
+      section,
+      tabs,
+      ...listFor(tabs[0], '', { lessons: activeLessons(this), drills: activeDrills(this) })
+    });
   },
 
   onTab(event) {
     const tabs = this.data.section === 'training' ? training : catalog;
     const tab = tabs.find(t => t.id === event.currentTarget.dataset.key);
-    if (tab) this.setData(listFor(tab));
+    if (tab) {
+      this.setData(listFor(tab, '', { lessons: activeLessons(this), drills: activeDrills(this) }));
+    }
   },
 
   onSearch(event) {
     const tab = catalog.find(t => t.id === this.data.tabId);
-    if (tab) this.setData(listFor(tab, event.detail.value));
+    if (tab) {
+      this.setData(listFor(tab, event.detail.value, { lessons: activeLessons(this), drills: activeDrills(this) }));
+    }
   },
 
   onClear() {
     const tab = catalog.find(t => t.id === this.data.tabId);
-    if (tab) this.setData(listFor(tab));
+    if (tab) {
+      this.setData(listFor(tab, '', { lessons: activeLessons(this), drills: activeDrills(this) }));
+    }
   },
 
   onSelect(event) {
     const key = event.currentTarget.dataset.key;
     if (!this.data.rows.some(row => row.id === key)) return;
-    const source = this.data.section === 'training' ? drills : lessons;
+    const source = this.data.section === 'training' ? activeDrills(this) : activeLessons(this);
     this.setData(selection(source.find(item => item.id === key), 0, this.data.rows));
   },
 
@@ -102,7 +198,7 @@ Page({
       }
       const rowIndex = rows.findIndex(row => row.id === current.id);
       if (rowIndex >= 0 && rowIndex + 1 < rows.length) {
-        const nextLesson = lessons.find(item => item.id === rows[rowIndex + 1].id);
+        const nextLesson = activeLessons(this).find(item => item.id === rows[rowIndex + 1].id);
         if (nextLesson) this.setData(selection(nextLesson, 0, rows));
       }
       return;
