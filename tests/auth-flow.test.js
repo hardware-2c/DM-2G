@@ -274,7 +274,7 @@ test('設定頁使用者中心導向帳號中心（防連點），並透過單�
   await accountPage.onLoad();
   await flush();
   assert.equal(accountPage.data.webError, false);
-  assert.match(accountPage.data.url, /^https:\/\/dm-2g\.vercel\.app\/account#ticket=[a-f0-9]{64}$/);
+  assert.match(accountPage.data.url, /^https:\/\/dm-2g-git-develop-rimuru0417tempest-9362\.vercel\.app\/account#ticket=[a-f0-9]{64}$/);
   assert.ok(apiCalls.some(c => c.url.endsWith('/api/portal-ticket') && c.auth === `Bearer ${'b'.repeat(64)}`));
 
   shouldFailTicket = true;
@@ -282,6 +282,58 @@ test('設定頁使用者中心導向帳號中心（防連點），並透過單�
   await flush();
   assert.equal(accountPage.data.webError, true);
   accountPage.onCopyUrl();
-  assert.deepEqual(copied, ['https://dm-2g.vercel.app/account']);
+  assert.deepEqual(copied, ['https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/account']);
   assert.equal(toasts.at(-1), '已複製網址');
+});
+
+test('微信小程序所有伺服器連線預設皆指向 develop (Preview)', async (t) => {
+  const expectedBase = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
+  const auth = require('../miniprogram/utils/auth.js');
+  const gameData = require('../miniprogram/utils/game-data.js');
+  const storage = createStorage();
+  const requestedUrls = [];
+  const wx = {
+    ...storage,
+    request(opts) {
+      requestedUrls.push(opts.url);
+      if (opts.url.endsWith('/api/login')) {
+        opts.success({
+          statusCode: 200,
+          data: { token: 'tok_preview', user: { uid: '800000001', username: 'Rimuru', accountType: 'normal', server: 'Asia', serverLocked: true, userData: {} } }
+        });
+        return;
+      }
+      if (opts.url.includes('/api/game-data?lang=zh')) {
+        opts.success({
+          statusCode: 200,
+          data: { version: 28, lang: 'zh', glossary: {}, glossaryFull: {}, lessons: [], drills: [], banners: [], events: [] }
+        });
+        return;
+      }
+      opts.fail();
+    }
+  };
+  global.wx = wx;
+  global.getApp = () => ({ globalData: {} });
+  gameData.__resetForTests();
+  t.after(() => {
+    gameData.__resetForTests();
+    delete global.wx;
+    delete global.getApp;
+  });
+
+  assert.equal(auth.DEFAULT_API_BASE, auth.DEVELOP_PREVIEW_API_BASE);
+  assert.equal(auth.getApiBaseUrl(), expectedBase);
+  assert.equal(auth.PROD_API_BASE, 'https://dm-2g.vercel.app');
+
+  await auth.login('Rimuru', 'password123');
+  await gameData.syncGameData('zh');
+
+  assert.deepEqual(requestedUrls, [
+    `${expectedBase}/api/login`,
+    `${expectedBase}/api/game-data?lang=zh`
+  ]);
+  for (const url of requestedUrls) {
+    assert.ok(url.startsWith(`${expectedBase}/`), url);
+  }
 });

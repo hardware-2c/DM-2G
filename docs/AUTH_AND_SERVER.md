@@ -3,7 +3,7 @@
 ## 雲端資源
 
 - **資料庫（Neon PostgreSQL 17）**：`gary-and-masahiro` 帳號（組織 `Rimuru` / `org-round-math-01162853`）下的 `dm-2g` 專案（`sweet-hat-10963335`，區域 `aws-ap-southeast-1`）。
-- **HTTPS API 轉接層（Vercel Serverless）**：目標遷移至 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`），目標位址 `https://dm-2g.vercel.app`。小程序透過 `miniprogram/utils/auth.js` 呼叫 API，前端不包含任何資料庫連線字串或金鑰。
+- **HTTPS API 轉接層（Vercel Serverless）**：正式目標位址為 `https://dm-2g.vercel.app`（`main`），歸屬 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`）。目前開發階段小程序 `miniprogram/utils/auth.js` 暫將 `DEFAULT_API_BASE` 指向 `develop`（Preview）`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app`（對應 Neon `preview/develop` `br-small-sound-br321lki`），待全部功能完成並合入 `main` 後切回 `PROD_API_BASE`；前端不包含任何資料庫連線字串或金鑰。
   - **分支與部署策略**：舊 `mylearning` 帳號下的 `dm-2g-api` 已永久刪除（`list_projects` 確認 `count: 0`）。`gary-and-masahiro` 下的 `dm-2g` 已改連至 `hardware-2c/DM-2G`。**`beta` 分支已從本機與遠端刪除**：依 Hobby 方案限制，Production Branch 維持追蹤 `main`、Preview 改為追蹤 `develop`（請於 Vercel Dashboard 確認 Root Directory 設為 `server`、Preview Branch 規則與關閉 SSO 保護、設定 `DATABASE_URL` 及可選 `ADMIN_ACCESS_KEY`），Development 僅供本機 CLI（Custom Environments 需 Pro）。
 
 ## 帳號與伺服器規則
@@ -31,7 +31,7 @@
 ## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
-  - **穩定分支 Preview 網址**：`https://dm-2g-git-feat-miniprogram-login-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新部署，避免停留在舊版固定 deployment URL。
+  - **穩定分支 Preview 網址**：`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新 `develop` 部署，避免停留在舊版固定 deployment URL。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
 - **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（取自 Preview 後台 `content_version = 28`：12 組專有名詞、5 篇教學、1 個戰術訓練 `F001`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改），已套用並透過 MD5 驗證於 Neon `main` 分支（`br-frosty-sea-brfdj2ba`），與 Preview 分支（`br-late-cake-brcexaij`）及小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
 - **專有名詞引用與規則**：新增專有名詞時**僅繁體中文（`zh`）必填**，`cn`、`en`、`pt` 皆為選填（留空在列表顯示「待補」且遊戲端自動回退顯示繁體中文）；**名詞鍵值 `key` 由系統自動生成**（有英文譯名轉小寫蛇形並自動避撞，無英文則產生 `term_<8hex>`），建立後唯讀不可修改。專有名詞頁面提供**頂部「分類篩選選單」＋彩色膠囊列雙重同步篩選**（顯示筆數、可搭配搜尋與清除篩選），並附可收合的 **6 條分類規則說明**與**分類專屬顏色**：
@@ -94,5 +94,5 @@ node server/scripts/provision-test-account.mjs <username> <password>
 
 ## 微信小程序真機注意事項
 
-- 開發者工具可關閉合法域名校驗先測；正式或體驗版真機測試需在微信公眾平台後台的 `request 合法域名` 加入 `https://dm-2g.vercel.app`。
+- 開發者工具可關閉合法域名校驗先測；目前暫連 `develop`（Preview）期間，若真機測試未開啟調試模式需在微信公眾平台後台的 `request 合法域名` 加入 `https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app`；日後切回正式站後改用 `https://dm-2g.vercel.app`。
 - Neon 免費方案閒置 5 分鐘會自動休眠，首次喚醒查詢約需 0.4–0.6 秒；額度用完會暫停到下個計費週期，資料不會刪除。

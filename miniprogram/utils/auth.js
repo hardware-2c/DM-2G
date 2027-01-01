@@ -1,4 +1,7 @@
-const DEFAULT_API_BASE = 'https://dm-2g.vercel.app';
+const PROD_API_BASE = 'https://dm-2g.vercel.app';
+const DEVELOP_PREVIEW_API_BASE = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
+// 開發與測試階段暫連 develop (Preview)，待全部功能完成並合入 main 後改回 PROD_API_BASE。
+const DEFAULT_API_BASE = DEVELOP_PREVIEW_API_BASE;
 const API_BASE_KEY = 'dm2g_api_base';
 const SESSION_KEY = 'dm2g_session';
 const LEGACY_LOGIN_KEY = 'dm2g_logged_in';
@@ -316,6 +319,8 @@ function logout() {
 }
 
 module.exports = {
+  PROD_API_BASE,
+  DEVELOP_PREVIEW_API_BASE,
   DEFAULT_API_BASE,
   API_BASE_KEY,
   SESSION_KEY,
