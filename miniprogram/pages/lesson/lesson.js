@@ -13,7 +13,50 @@ const {
 } = require('./content.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
+const { resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const progressKey = 'dm2g_training_local';
+
+const SECTION_TEMPLATES = [
+  { id: 'catalog', name: '{{term:lesson_catalog}}' },
+  { id: 'training', name: '{{term:tactical_training}}' }
+];
+
+const LESSON_UI_TEMPLATES = {
+  prev: '上一頁',
+  next: '下一頁',
+  challenge: '挑戰',
+  backPreview: '返回預覽',
+  guidePrev: '上一則',
+  guideNext: '下一則',
+  close: '關閉教學',
+  advancedRank: '進階訓練'
+};
+
+function buildLessonUi(section, glossaryMap, lang) {
+  const sections = SECTION_TEMPLATES.map(item => ({
+    id: item.id,
+    name: resolveUiLabel(item.name, glossaryMap, lang)
+  }));
+  const catalogTabs = catalog.map(item => ({
+    id: item.id,
+    name: resolveUiLabel(item.name, glossaryMap, lang)
+  }));
+  const trainingTabs = training.map(item => ({
+    id: item.id,
+    name: resolveUiLabel(item.name, glossaryMap, lang)
+  }));
+  const activeSection = sections.find(item => item.id === section) || sections[0];
+  const trainingSection = sections.find(item => item.id === 'training') || sections[1];
+  return {
+    sections,
+    catalogTabs,
+    trainingTabs,
+    tabs: section === 'training' ? trainingTabs : catalogTabs,
+    sectionName: activeSection.name,
+    trainingLabel: trainingSection.name,
+    uiLabels: resolveUiLabels(LESSON_UI_TEMPLATES, glossaryMap, lang)
+  };
+}
 
 function activeLessons(page) {
   return page && Array.isArray(page._lessons) ? page._lessons : lessons;
@@ -92,25 +135,41 @@ function cleanupSubscription(page) {
   }
 }
 
+const initialUi = buildLessonUi('catalog', gameData.getGlossaryMap(), gameData.getActiveLang());
+
 Page({
   data: {
-    safeStyle: '', pressed: '', uid: '', section: 'catalog', tabs: catalog, done: {},
-    sections: [{ id: 'catalog', name: '教學目錄' }, { id: 'training', name: '戰術訓練' }],
+    safeStyle: '', pressed: '', uid: '', section: 'catalog',
+    sections: initialUi.sections,
+    sectionName: initialUi.sectionName,
+    trainingLabel: initialUi.trainingLabel,
+    tabs: initialUi.tabs,
+    uiLabels: initialUi.uiLabels,
+    done: {},
     rewards: [{ icon: 'special', count: 30 }, { icon: 'catalog', count: 5 }, { icon: 'adventure', count: 1500 }],
-    ...listFor(catalog[0])
+    ...listFor(initialUi.catalogTabs[0])
   },
   applyGameData() {
     const resolved = computeResolvedSources();
+    const ui = buildLessonUi(this.data.section, gameData.getGlossaryMap(), gameData.getActiveLang());
     this._lessons = resolved.lessons;
     this._drills = resolved.drills;
-    const tabs = this.data.section === 'training' ? training : catalog;
-    const tab = tabs.find(t => t.id === this.data.tabId) || tabs[0];
+    this._catalogTabs = ui.catalogTabs;
+    this._trainingTabs = ui.trainingTabs;
+    const tab = ui.tabs.find(t => t.id === this.data.tabId) || ui.tabs[0];
     const currentId = this.data.current ? this.data.current.id : '';
     const preserveStage = {
       inStage: this.data.inStage,
       guideIndex: this.data.guideIndex
     };
-    this.setData(listFor(tab, this.data.query || '', resolved, currentId, this.data.index || 0, preserveStage));
+    this.setData({
+      sections: ui.sections,
+      sectionName: ui.sectionName,
+      trainingLabel: ui.trainingLabel,
+      tabs: ui.tabs,
+      uiLabels: ui.uiLabels,
+      ...listFor(tab, this.data.query || '', resolved, currentId, this.data.index || 0, preserveStage)
+    });
   },
   onLoad() {
     updateSafeArea.call(this);
@@ -155,16 +214,24 @@ Page({
   onSection(event) {
     const section = event.currentTarget.dataset.key;
     if (section === this.data.section) return;
-    const tabs = section === 'training' ? training : catalog;
+    const ui = buildLessonUi(section, gameData.getGlossaryMap(), gameData.getActiveLang());
+    this._catalogTabs = ui.catalogTabs;
+    this._trainingTabs = ui.trainingTabs;
     this.setData({
       section,
-      tabs,
-      ...listFor(tabs[0], '', { lessons: activeLessons(this), drills: activeDrills(this) })
+      sections: ui.sections,
+      sectionName: ui.sectionName,
+      trainingLabel: ui.trainingLabel,
+      tabs: ui.tabs,
+      uiLabels: ui.uiLabels,
+      ...listFor(ui.tabs[0], '', { lessons: activeLessons(this), drills: activeDrills(this) })
     });
   },
 
   onTab(event) {
-    const tabs = this.data.section === 'training' ? training : catalog;
+    const tabs = this.data.section === 'training'
+      ? (this._trainingTabs || training)
+      : (this._catalogTabs || catalog);
     const tab = tabs.find(t => t.id === event.currentTarget.dataset.key);
     if (tab) {
       this.setData(listFor(tab, '', { lessons: activeLessons(this), drills: activeDrills(this) }));
@@ -172,14 +239,16 @@ Page({
   },
 
   onSearch(event) {
-    const tab = catalog.find(t => t.id === this.data.tabId);
+    const tabs = this._catalogTabs || catalog;
+    const tab = tabs.find(t => t.id === this.data.tabId);
     if (tab) {
       this.setData(listFor(tab, event.detail.value, { lessons: activeLessons(this), drills: activeDrills(this) }));
     }
   },
 
   onClear() {
-    const tab = catalog.find(t => t.id === this.data.tabId);
+    const tabs = this._catalogTabs || catalog;
+    const tab = tabs.find(t => t.id === this.data.tabId);
     if (tab) {
       this.setData(listFor(tab, '', { lessons: activeLessons(this), drills: activeDrills(this) }));
     }

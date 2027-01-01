@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { query } from '../lib/db.js';
 import { authenticateRequest } from '../lib/auth.js';
 import {
+  CLIENT_UI_TERM_REFS,
   computeGlossaryUsage,
   formatAuditRow,
   formatBannerRow,
@@ -127,7 +128,8 @@ export default async function handler(req, res) {
         lessons: data.lessonRows,
         drills: data.drillRows,
         banners: data.bannerRows,
-        events: data.eventRows
+        events: data.eventRows,
+        ui: CLIENT_UI_TERM_REFS
       });
       sendJson(res, 200, {
         meta: data.meta,
@@ -176,7 +178,8 @@ export default async function handler(req, res) {
           lessons: lessonRows,
           drills: drillRows,
           banners: bannerRows,
-          events: eventRows
+          events: eventRows,
+          ui: CLIENT_UI_TERM_REFS
         });
         const refs = usage[key] || [];
         if (refs.length > 0) {

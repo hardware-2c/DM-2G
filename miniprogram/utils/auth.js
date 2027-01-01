@@ -310,6 +310,36 @@ async function saveUserData(patch) {
   }
 }
 
+function pingServer({ timeout = 5000 } = {}) {
+  if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
+    return Promise.resolve({ ok: false, latencyMs: null, status: 0, unavailable: true });
+  }
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    wx.request({
+      url: `${getApiBaseUrl()}/api/health?ping=1&t=${startedAt}`,
+      method: 'GET',
+      timeout,
+      success(res) {
+        const status = Number(res && res.statusCode) || 0;
+        const ok = status >= 200 && status < 300 && !(res && res.data && res.data.ok === false);
+        if (ok) {
+          resolve({
+            ok: true,
+            latencyMs: Math.max(1, Math.round(Date.now() - startedAt)),
+            status
+          });
+          return;
+        }
+        resolve({ ok: false, latencyMs: null, status });
+      },
+      fail() {
+        resolve({ ok: false, latencyMs: null, status: 0 });
+      }
+    });
+  });
+}
+
 function logout() {
   const current = getStoredSession();
   clearSession();
@@ -337,5 +367,6 @@ module.exports = {
   selectServer,
   enterGame,
   saveUserData,
+  pingServer,
   logout
 };

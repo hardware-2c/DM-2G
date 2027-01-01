@@ -3,16 +3,16 @@
   <text wx:if="{{!loggedIn && !showLogin}}" class="main-title">背景</text>
 
   <block wx:if="{{loggedIn}}">
-    <view wx:if="{{!showEntry}}" class="start-surface safe-frame {{pressed === 'start' ? 'is-pressed' : ''}}" aria-role="button" aria-label="開始遊戲"
+    <view wx:if="{{!showEntry}}" class="start-surface safe-frame {{pressed === 'start' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.start}}"
       data-key="start" bindtouchstart="onPress" catchtap="onBlankTap">
-      <text class="start-title">開始遊戲</text>
+      <text class="start-title">{{uiLabels.start}}</text>
     </view>
     <view wx:else class="entry-surface safe-frame {{entryPressed ? 'is-pressed' : ''}}"
-      aria-role="button" aria-label="點選進入" data-key="entry"
+      aria-role="button" aria-label="{{uiLabels.entry}}" data-key="entry"
       bindtouchstart="onEntryTouch" bindtouchend="onEntryTouch" bindtouchcancel="onEntryTouch"
       catchtap="onEntryTap">
       <view class="entry-bar">
-        <text class="entry-text">點選進入</text>
+        <text class="entry-text">{{uiLabels.entry}}</text>
       </view>
     </view>
     <view wx:if="{{!showEntry}}" class="server-bar">
@@ -27,30 +27,30 @@
 
   <!-- 同一列覆蓋所有登入階段，工具按鍵不會觸發整頁點按。 -->
   <view wx:if="{{!showLogin}}" class="corner-nav" catchtap="noop">
-    <view class="nav-item {{pressed === 'notice' ? 'is-pressed' : ''}}" aria-role="button" aria-label="公告"
-      data-key="notice" data-label="公告" bindtouchstart="onPress" catchtap="onPreviewTap">
+    <view class="nav-item {{pressed === 'notice' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.notice}}"
+      data-key="notice" data-label="{{uiLabels.notice}}" bindtouchstart="onPress" catchtap="onPreviewTap">
       <image class="nav-icon ink-icon" src="/assets/icons/notice.png" mode="aspectFit" />
-      <text class="nav-label">公告</text>
+      <text class="nav-label">{{uiLabels.notice}}</text>
     </view>
-    <view wx:if="{{!loggedIn}}" class="nav-item {{pressed === 'login' ? 'is-pressed' : ''}}" aria-role="button" aria-label="登入"
+    <view wx:if="{{!loggedIn}}" class="nav-item {{pressed === 'login' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.login}}"
       data-key="login" bindtouchstart="onPress" catchtap="onLoginTap">
       <image class="nav-icon ink-icon" src="/assets/icons/login.png" mode="aspectFit" />
-      <text class="nav-label">登入</text>
+      <text class="nav-label">{{uiLabels.login}}</text>
     </view>
-    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'settings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="設定"
+    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'settings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.settings}}"
       data-key="settings" bindtouchstart="onPress" catchtap="onSettingsTap">
       <image class="nav-icon ink-icon" src="/assets/icons/settings.png" mode="aspectFit" />
-      <text class="nav-label">設定</text>
+      <text class="nav-label">{{uiLabels.settings}}</text>
     </view>
-    <view wx:if="{{loggedIn && showEntry}}" class="nav-item {{pressed === 'feedback' ? 'is-pressed' : ''}}" aria-role="button" aria-label="意見回饋"
-      data-key="feedback" data-label="意見回饋" bindtouchstart="onPress" catchtap="onPreviewTap">
+    <view wx:if="{{loggedIn && showEntry}}" class="nav-item {{pressed === 'feedback' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.feedback}}"
+      data-key="feedback" data-label="{{uiLabels.feedback}}" bindtouchstart="onPress" catchtap="onPreviewTap">
       <image class="nav-icon ink-icon" src="/assets/icons/feedback.png" mode="aspectFit" />
-      <text class="nav-label">意見回饋</text>
+      <text class="nav-label">{{uiLabels.feedback}}</text>
     </view>
-    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'logout' ? 'is-pressed' : ''}}" aria-role="button" aria-label="登出"
+    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'logout' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.logout}}"
       data-key="logout" bindtouchstart="onPress" catchtap="onLogoutTap">
       <image class="nav-icon ink-icon" src="/assets/icons/logout.png" mode="aspectFit" />
-      <text class="nav-label">登出</text>
+      <text class="nav-label">{{uiLabels.logout}}</text>
     </view>
   </view>
 
@@ -191,9 +191,9 @@
             <view class="row-label">伺服器 / UID</view>
             <view class="row-value"><text class="picker-text">{{server || '未選擇'}} / {{uid || '—'}}</text></view>
           </view>
-          <view class="row {{pressed === 'userCenter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="使用者中心"
-            data-key="userCenter" data-label="使用者中心" bindtouchstart="onPress" catchtap="onUserCenterTap">
-            <view class="row-label">使用者中心</view>
+          <view class="row {{pressed === 'userCenter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.userCenter}}"
+            data-key="userCenter" data-label="{{uiLabels.userCenter}}" bindtouchstart="onPress" catchtap="onUserCenterTap">
+            <view class="row-label">{{uiLabels.userCenter}}</view>
             <view class="row-value">
               <text class="picker-text">點選前往</text>
               <view class="chevron"></view>
@@ -203,7 +203,7 @@
       </block>
     </view>
 
-    <view class="close-x {{pressed === 'closeSettings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉設定"
+    <view class="close-x {{pressed === 'closeSettings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.closeSettings}}"
       data-key="closeSettings" bindtouchstart="onPress" catchtap="onSettingsCloseTap">
       <image class="close-glyph ink-icon" src="/assets/icons/close.png" mode="aspectFit" />
     </view>
@@ -214,13 +214,13 @@
     <view class="logout-dialog" catchtap="noop">
       <text class="logout-title">確定切換帳號？</text>
       <view class="logout-actions">
-        <view class="logout-btn logout-btn--cancel {{pressed === 'cancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="取消"
+        <view class="logout-btn logout-btn--cancel {{pressed === 'cancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.cancel}}"
           data-key="cancel" bindtouchstart="onPress" catchtap="onLogoutCancelTap">
-          <text class="logout-btn-text logout-btn-text--cancel">取消</text>
+          <text class="logout-btn-text logout-btn-text--cancel">{{uiLabels.cancel}}</text>
         </view>
-        <view class="logout-btn logout-btn--confirm {{pressed === 'confirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="確定"
+        <view class="logout-btn logout-btn--confirm {{pressed === 'confirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.confirm}}"
           data-key="confirm" bindtouchstart="onPress" catchtap="onLogoutConfirmTap">
-          <text class="logout-btn-text logout-btn-text--confirm">確定</text>
+          <text class="logout-btn-text logout-btn-text--confirm">{{uiLabels.confirm}}</text>
         </view>
       </view>
     </view>
@@ -255,15 +255,15 @@
         </view>
         <view class="server-footer">
           <view class="server-watermark"></view>
-          <view class="server-btn {{pressed === 'serverCancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="取消"
+          <view class="server-btn {{pressed === 'serverCancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.cancel}}"
             data-key="serverCancel" bindtouchstart="onPress" catchtap="onServerCancelTap">
             <view class="server-btn-badge server-btn-badge--cancel"></view>
-            <text class="server-btn-text">取消</text>
+            <text class="server-btn-text">{{uiLabels.cancel}}</text>
           </view>
-          <view class="server-btn server-btn--right {{pressed === 'serverConfirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="確認"
+          <view class="server-btn server-btn--right {{pressed === 'serverConfirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.serverConfirm}}"
             data-key="serverConfirm" bindtouchstart="onPress" catchtap="onServerConfirmTap">
             <view class="server-btn-badge server-btn-badge--confirm"></view>
-            <text class="server-btn-text">{{serverSubmitting ? '鎖定中…' : '確認'}}</text>
+            <text class="server-btn-text">{{serverSubmitting ? '鎖定中…' : uiLabels.serverConfirm}}</text>
           </view>
         </view>
       </view>
@@ -294,18 +294,18 @@
 
       <view class="panel-links">
         <block wx:if="{{authMode === 'login'}}">
-          <view class="link-orange {{pressed === 'register' ? 'is-pressed' : ''}}" aria-role="button" aria-label="立即註冊"
-            data-key="register" bindtouchstart="onPress" catchtap="onSwitchAuthMode">立即註冊</view>
-          <view class="link-orange {{pressed === 'forgot' ? 'is-pressed' : ''}}" aria-role="button" aria-label="忘記密碼"
-            data-key="forgot" data-label="忘記密碼" bindtouchstart="onPress" catchtap="onPreviewTap">忘記密碼</view>
+          <view class="link-orange {{pressed === 'register' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.register}}"
+            data-key="register" bindtouchstart="onPress" catchtap="onSwitchAuthMode">{{uiLabels.register}}</view>
+          <view class="link-orange {{pressed === 'forgot' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.forgot}}"
+            data-key="forgot" data-label="{{uiLabels.forgot}}" bindtouchstart="onPress" catchtap="onPreviewTap">{{uiLabels.forgot}}</view>
         </block>
         <view wx:else class="link-orange {{pressed === 'switchLogin' ? 'is-pressed' : ''}}" aria-role="button" aria-label="返回登入"
           data-key="switchLogin" bindtouchstart="onPress" catchtap="onSwitchAuthMode">已有帳號？返回登入</view>
       </view>
 
-      <view class="btn-enter {{pressed === 'enter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="進入遊戲"
+      <view class="btn-enter {{pressed === 'enter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.enter}}"
         data-key="enter" bindtouchstart="onPress" catchtap="onEnterGameTap">
-        <text class="btn-enter-text">{{submitting ? '處理中…' : (authMode === 'register' ? '註冊並登入' : '進入遊戲')}}</text>
+        <text class="btn-enter-text">{{submitting ? '處理中…' : (authMode === 'register' ? '註冊並登入' : uiLabels.enter)}}</text>
       </view>
     </view>
   </view>

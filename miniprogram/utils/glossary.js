@@ -85,6 +85,41 @@ function resolveObject(value, glossaryMap, lang) {
   return value;
 }
 
+function resolveUiLabel(template, glossaryMap, lang) {
+  if (typeof template !== 'string' || !template) return '';
+  const target = normalizeLang(lang);
+  const map = glossaryMap && typeof glossaryMap === 'object' ? glossaryMap : DEFAULT_GLOSSARY;
+  TERM_REF_PATTERN.lastIndex = 0;
+  if (TERM_REF_PATTERN.test(template)) {
+    TERM_REF_PATTERN.lastIndex = 0;
+    return resolveText(template, map, target);
+  }
+  const needle = template.trim();
+  if (!needle) return template;
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i++) {
+    const entry = map[keys[i]];
+    if (!entry || typeof entry !== 'object') continue;
+    const labels = entry.labels && typeof entry.labels === 'object' ? entry.labels : entry;
+    if (typeof labels.zh === 'string' && labels.zh.trim() === needle) {
+      if (typeof labels[target] === 'string' && labels[target].trim()) return labels[target];
+      if (typeof labels.zh === 'string' && labels.zh.trim()) return labels.zh;
+    }
+  }
+  return template;
+}
+
+function resolveUiLabels(templates, glossaryMap, lang) {
+  const out = {};
+  if (!templates || typeof templates !== 'object') return out;
+  const keys = Object.keys(templates);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    out[k] = resolveUiLabel(templates[k], glossaryMap, lang);
+  }
+  return out;
+}
+
 module.exports = {
   SUPPORTED_LANGS,
   DEFAULT_GLOSSARY,
@@ -93,5 +128,7 @@ module.exports = {
   pickLocalized,
   resolveText,
   resolveLocalized,
-  resolveObject
+  resolveObject,
+  resolveUiLabel,
+  resolveUiLabels
 };

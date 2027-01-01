@@ -203,11 +203,19 @@ page,
 
 .signal-bar.low { height: 0.8vh; }
 .signal-bar.mid { height: 1.4vh; }
+.signal-bar.dim { opacity: 0.26; }
+
+.signal-good { color: #66f7f1; }
+.signal-fair { color: #f5c451; }
+.signal-poor,
+.signal-offline { color: #ff6b6b; }
+.signal-idle { color: rgba(255, 255, 255, 0.72); }
 
 .latency {
   margin-left: 0.25vh;
   font-size: 1.7vh;
   line-height: 2.1vh;
+  font-variant-numeric: tabular-nums;
 }
 
 .status {

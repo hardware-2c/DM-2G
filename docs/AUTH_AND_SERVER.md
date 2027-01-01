@@ -41,7 +41,7 @@
   - `story`（劇情・紫）：只在劇情中使用的算劇情
   - `adventure`（冒險・綠）：會在平時遊玩的時候（非戰鬥）使用的算冒險
   - `general`（一般・灰藍）：其他分類到一般
-  所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用名詞，並統一以全形 `［］` 標記橙色重點（保留原文 `【】`）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。若嘗試刪除仍被其他內容引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
+  所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用名詞，並統一以全形 `［］` 標記橙色重點（保留原文 `【】`）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。遊戲介面按鈕（`game`／`lesson`／`main`）亦透過 `resolveUiLabel` 同步引用人手維護的名詞（`lesson_catalog`、`tactical_training` 為顯式綁定並納入後台 `CLIENT_UI_TERM_REFS` 引用統計；其餘按鈕僅在繁中完全相符時動態替換）。若嘗試刪除仍被其他內容或遊戲介面引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
 - **API 總數剛好 12/12（Vercel Hobby 上限）**：新增公開唯讀 `GET /api/game-data` 與受保護管理端點 `GET` / `POST` / `PATCH /api/admin`。
 - **小程序語言設定**：`miniprogram/pages/main/main.js` 的遊戲語言已擴充至 4 語（`繁體中文`、`简体中文`、`English`、`Português`），切換時同步更新 `game-data.js` 並即時重解析 `pages/lesson/lesson.js`。
 
@@ -73,7 +73,7 @@ UID 改在**玩家首次進入遊戲建立角色**（呼叫 `POST /api/enter`）
 
 | 方法 | 路徑 | 說明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 檢查 Neon 資料庫連線與延遲（區分 `503 DB_NOT_CONFIGURED` 與 `DB_UNREACHABLE`） |
+| `GET` | `/api/health` | 檢查 Neon 資料庫連線與延遲（區分 `503 DB_NOT_CONFIGURED` 與 `DB_UNREACHABLE`）；加上 `?ping=1` 時走輕量 RTT 探測（不喚醒 Neon，回 `200 { ok, mode: 'ping', serverTime }` 並帶 `Cache-Control: no-store`），供遊戲頁右上角即時延遲顯示 |
 | `POST` | `/api/register` | 建立普通帳號並回傳 `{ token, user }`（此時尚未選服、`uid` 為空） |
 | `POST` | `/api/login` | 帳密登入並回傳 `{ token, user }` |
 | `POST` | `/api/logout` | 刪除目前 session token |

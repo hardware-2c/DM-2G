@@ -1,5 +1,5 @@
 const auth = require('../../utils/auth.js');
-const { langFromIndex } = require('../../utils/glossary.js');
+const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const gameData = require('../../utils/game-data.js');
 const { updateSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
@@ -9,6 +9,46 @@ const TAB_LABELS = {
   lang: '語言',
   account: '帳號'
 };
+
+const MAIN_UI_TEMPLATES = {
+  start: '開始遊戲',
+  entry: '點選進入',
+  notice: '公告',
+  login: '登入',
+  settings: '設定',
+  feedback: '意見回饋',
+  logout: '登出',
+  userCenter: '使用者中心',
+  register: '立即註冊',
+  forgot: '忘記密碼',
+  enter: '進入遊戲',
+  cancel: '取消',
+  confirm: '確定',
+  serverConfirm: '確認',
+  closeSettings: '關閉設定'
+};
+
+function buildMainUi(activeTab) {
+  const glossaryMap = gameData.getGlossaryMap();
+  const lang = gameData.getActiveLang();
+  const tabs = Object.keys(TAB_LABELS).map(id => ({
+    id,
+    label: resolveUiLabel(TAB_LABELS[id], glossaryMap, lang)
+  }));
+  const current = tabs.find(item => item.id === activeTab) || tabs[0];
+  return {
+    tabs,
+    tabLabel: current.label,
+    uiLabels: resolveUiLabels(MAIN_UI_TEMPLATES, glossaryMap, lang)
+  };
+}
+
+function cleanupGameDataSub(page) {
+  if (typeof page._unsubGameData === 'function') {
+    page._unsubGameData();
+    page._unsubGameData = null;
+  }
+}
 
 function clearBannerTimers(page) {
   ['_bannerDownTimer', '_bannerUpTimer', '_bannerHideTimer'].forEach((k) => {
@@ -88,9 +128,8 @@ Page({
     serverSubmitting: false,
     // 設定（本頁覆蓋顯示，不另開頁）
     showSettings: false,
-    tabs: Object.keys(TAB_LABELS).map(id => ({ id, label: TAB_LABELS[id] })),
+    ...buildMainUi('sound'),
     tab: 'sound',
-    tabLabel: '聲音',
     volAll: 10,
     volMusic: 10,
     volVoice: 10,
@@ -101,6 +140,10 @@ Page({
     voiceLangIndex: 0
   },
 
+  applyGameData() {
+    this.setData(buildMainUi(this.data.tab));
+  },
+
   onReady: updateSafeArea,
   onResize: updateSafeArea,
 
@@ -108,6 +151,7 @@ Page({
     updateSafeArea.call(this);
     const session = this.checkLogin();
     gameData.setActiveLang(langFromIndex(this.data.gameLangIndex));
+    this.applyGameData();
     if (session) {
       if (!session.user.server && session.user.accountType !== 'test') {
         this.setData({ showServerModal: true, pendingServer: 'Asia' });
@@ -124,6 +168,7 @@ Page({
   },
 
   onUnload() {
+    cleanupGameDataSub(this);
     clearBannerTimers(this);
     if (this._syncTimer) {
       clearTimeout(this._syncTimer);
@@ -135,6 +180,10 @@ Page({
     this._openingAccount = false;
     updateSafeArea.call(this);
     const session = this.checkLogin();
+    this.applyGameData();
+    if (!this._unsubGameData) {
+      this._unsubGameData = gameData.subscribe(() => this.applyGameData());
+    }
     if (session && typeof wx !== 'undefined' && typeof wx.request === 'function' && !this._syncingSession) {
       this.syncSession();
     }
@@ -145,6 +194,7 @@ Page({
   onPreviewTap,
 
   onHide() {
+    cleanupGameDataSub(this);
     this.onRelease();
     if (this.data.entryPressed) this.setData({ entryPressed: false });
   },
@@ -507,7 +557,8 @@ Page({
   onTabTap(e) {
     const tab = e.currentTarget.dataset.key;
     if (!tab || !TAB_LABELS[tab]) return;
-    this.setData({ tab, tabLabel: TAB_LABELS[tab] });
+    const found = Array.isArray(this.data.tabs) ? this.data.tabs.find(item => item.id === tab) : null;
+    this.setData({ tab, tabLabel: found ? found.label : TAB_LABELS[tab] });
   },
 
   onVolumeChange(e) {

@@ -47,7 +47,7 @@
     events: { title: '活動管理', subtitle: '動態維護遊戲活動、獎勵與上下架時間', addText: '+ 新增活動' },
     audit: { title: '異動紀錄', subtitle: '檢視最近 100 筆後台變更紀錄', addText: '' }
   };
-  var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動' };
+  var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動', ui: '遊戲介面' };
 
   var state = {
     token: readStorage(TOKEN_KEY),

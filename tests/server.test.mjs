@@ -1209,6 +1209,7 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
     assert.ok(adminJs.includes(rule), `admin.js 缺少分類規則：${rule}`);
   }
   assert.match(adminJs, /cat-/);
+  assert.match(adminJs, /ui:\s*'遊戲介面'/);
 
   const accountHtml = readFileSync(path.join(repoRoot, 'server/public/index.html'), 'utf8');
   const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
@@ -1243,4 +1244,80 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
     }
   }
   walkMini(path.join(repoRoot, 'miniprogram'));
+});
+
+test('health 端點支援 ?ping=1 輕量探測（不查資料庫、帶 no-store），一般模式維持資料庫檢查', async (t) => {
+  const oldDb = process.env.DATABASE_URL;
+  const oldPg = process.env.POSTGRES_URL;
+  delete process.env.DATABASE_URL;
+  delete process.env.POSTGRES_URL;
+  let dbCalls = 0;
+  __setQueryExecutor(async () => {
+    dbCalls += 1;
+    return [{ ok: 1 }];
+  });
+  __resetClientCache();
+  t.after(() => {
+    if (oldDb !== undefined) process.env.DATABASE_URL = oldDb;
+    if (oldPg !== undefined) process.env.POSTGRES_URL = oldPg;
+    __setQueryExecutor(null);
+    __resetClientCache();
+  });
+
+  const pingRes = makeRes();
+  await healthHandler({ method: 'GET', url: '/api/health?ping=1&t=123' }, pingRes);
+  assert.equal(pingRes.statusCode, 200);
+  assert.equal(pingRes.headers['cache-control'], 'no-store');
+  assert.equal(pingRes.json.ok, true);
+  assert.equal(pingRes.json.mode, 'ping');
+  assert.equal(typeof pingRes.json.serverTime, 'number');
+  assert.equal(dbCalls, 0);
+
+  const dbRes = makeRes();
+  await healthHandler({ method: 'GET', url: '/api/health' }, dbRes);
+  assert.equal(dbRes.statusCode, 200);
+  assert.equal(dbRes.headers['cache-control'], 'no-store');
+  assert.equal(dbRes.json.database, 'neon');
+  assert.equal(dbCalls, 1);
+});
+
+test('/api/admin 的 glossaryUsage 與刪除保護納入遊戲介面（ui）引用', async (t) => {
+  const db = createCmsFakeDb();
+  db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
+  __setQueryExecutor(db.exec);
+  const prevKey = process.env.ADMIN_ACCESS_KEY;
+  delete process.env.ADMIN_ACCESS_KEY;
+  t.after(() => {
+    __setQueryExecutor(null);
+    if (prevKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+    else process.env.ADMIN_ACCESS_KEY = prevKey;
+  });
+
+  const loginRes = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass123!' } }, loginRes);
+  const adminAuth = { authorization: `Bearer ${loginRes.json.token}` };
+
+  for (const data of [
+    { key: 'lesson_catalog', category: 'system', labels: { zh: '教學目錄', cn: '教学目录', en: '', pt: '' } },
+    { key: 'tactical_training', category: 'system', labels: { zh: '戰術訓練', cn: '战术训练', en: '', pt: '' } }
+  ]) {
+    const r = makeRes();
+    await adminHandler({ method: 'POST', headers: adminAuth, body: { entity: 'glossary', action: 'upsert', data } }, r);
+    assert.equal(r.statusCode, 200);
+  }
+
+  const listRes = makeRes();
+  await adminHandler({ method: 'GET', headers: adminAuth }, listRes);
+  assert.equal(listRes.statusCode, 200);
+  assert.ok(listRes.json.glossaryUsage.lesson_catalog.some(r => r.type === 'ui'));
+  assert.ok(listRes.json.glossaryUsage.tactical_training.some(r => r.type === 'ui'));
+
+  const delRes = makeRes();
+  await adminHandler({
+    method: 'POST', headers: adminAuth,
+    body: { entity: 'glossary', action: 'delete', id: 'lesson_catalog' }
+  }, delRes);
+  assert.equal(delRes.statusCode, 409);
+  assert.equal(delRes.json.code, 'TERM_IN_USE');
+  assert.ok(delRes.json.references.some(r => r.type === 'ui'));
 });

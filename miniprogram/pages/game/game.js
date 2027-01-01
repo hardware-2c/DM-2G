@@ -3,9 +3,153 @@ const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 const { locate } = require('./field.js');
 const notices = require('../../utils/notices.js');
 const auth = require('../../utils/auth.js');
+const gameData = require('../../utils/game-data.js');
+const { resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 
 const stickRadius = 6; // vh，16vh 底座扣除搖桿頭的半徑
 const walkSpeed = 28; // 訓練場每秒移動單位
+const PING_INTERVAL_MS = 5000;
+
+const SHORTCUT_TEMPLATES = [
+  { id: 'store', label: '商店' },
+  { id: 'events', label: '萬國行旅' },
+  { id: 'warp', label: '世界之門' },
+  { id: 'guide', label: '指南' },
+  { id: 'bag', label: '背包' },
+  { id: 'team', label: '編隊' },
+  { id: 'hero', label: '角色' }
+];
+
+const MAP_TOOL_TEMPLATES = [
+  { id: 'menu', label: '選單' },
+  { id: 'lesson', label: '{{term:lesson_catalog}}' },
+  { id: 'tasks', label: '任務' }
+];
+
+const HUD_LABEL_TEMPLATES = {
+  minimap: '小地圖',
+  map: '地圖',
+  status: '狀態效果',
+  chat: '聊天',
+  summon: '召喚',
+  attack: '攻擊',
+  sprint: '跑步'
+};
+
+function buildHudLabels() {
+  const glossaryMap = gameData.getGlossaryMap();
+  const lang = gameData.getActiveLang();
+  return {
+    shortcuts: SHORTCUT_TEMPLATES.map(item => ({ id: item.id, label: resolveUiLabel(item.label, glossaryMap, lang) })),
+    mapTools: MAP_TOOL_TEMPLATES.map(item => ({ id: item.id, label: resolveUiLabel(item.label, glossaryMap, lang) })),
+    uiLabels: resolveUiLabels(HUD_LABEL_TEMPLATES, glossaryMap, lang)
+  };
+}
+
+function classifyLatency(result) {
+  if (result && result.unavailable) {
+    return {
+      latencyMs: null,
+      latencyText: '— ms',
+      signalLevel: 'idle',
+      signalBars: 0,
+      signalAriaLabel: '未有延遲資料'
+    };
+  }
+  if (!result || !result.ok || !Number.isFinite(result.latencyMs)) {
+    return {
+      latencyMs: null,
+      latencyText: '— ms',
+      signalLevel: 'offline',
+      signalBars: 0,
+      signalAriaLabel: '伺服器連線異常'
+    };
+  }
+  const ms = Math.min(9999, Math.max(1, Math.round(result.latencyMs)));
+  if (ms <= 120) {
+    return {
+      latencyMs: ms,
+      latencyText: `${ms} ms`,
+      signalLevel: 'good',
+      signalBars: 3,
+      signalAriaLabel: `伺服器延遲 ${ms} 毫秒`
+    };
+  }
+  if (ms <= 280) {
+    return {
+      latencyMs: ms,
+      latencyText: `${ms} ms`,
+      signalLevel: 'fair',
+      signalBars: 2,
+      signalAriaLabel: `伺服器延遲 ${ms} 毫秒`
+    };
+  }
+  return {
+    latencyMs: ms,
+    latencyText: `${ms} ms`,
+    signalLevel: 'poor',
+    signalBars: 1,
+    signalAriaLabel: `伺服器延遲 ${ms} 毫秒`
+  };
+}
+
+function clearLatencyTimer(page) {
+  if (page._latencyTimer) {
+    clearTimeout(page._latencyTimer);
+    page._latencyTimer = null;
+  }
+}
+
+function stopLatencyMonitor(page) {
+  page._latencyActive = false;
+  page._pingSeq = (page._pingSeq || 0) + 1;
+  clearLatencyTimer(page);
+  if (page._netListener && typeof wx !== 'undefined' && typeof wx.offNetworkStatusChange === 'function') {
+    wx.offNetworkStatusChange(page._netListener);
+  }
+  page._netListener = null;
+}
+
+function startLatencyMonitor(page) {
+  if (typeof wx === 'undefined' || typeof wx.request !== 'function') return;
+  if (page._latencyActive) return;
+  page._latencyActive = true;
+  page._pingSeq = (page._pingSeq || 0) + 1;
+
+  const scheduleNext = () => {
+    clearLatencyTimer(page);
+    if (!page._latencyActive) return;
+    page._latencyTimer = setTimeout(probe, PING_INTERVAL_MS);
+  };
+
+  const probe = () => {
+    if (!page._latencyActive) return;
+    clearLatencyTimer(page);
+    const seq = (page._pingSeq || 0) + 1;
+    page._pingSeq = seq;
+    auth.pingServer().then((result) => {
+      if (!page._latencyActive || page._pingSeq !== seq) return;
+      page.setData(classifyLatency(result));
+      scheduleNext();
+    });
+  };
+
+  if (typeof wx.onNetworkStatusChange === 'function') {
+    page._netListener = (res) => {
+      if (!page._latencyActive) return;
+      if (res && res.isConnected === false) {
+        page._pingSeq = (page._pingSeq || 0) + 1;
+        clearLatencyTimer(page);
+        page.setData(classifyLatency({ ok: false, latencyMs: null }));
+        return;
+      }
+      probe();
+    };
+    wx.onNetworkStatusChange(page._netListener);
+  }
+
+  probe();
+}
 
 function advanceStick(page) {
   const stick = page._stick;
@@ -28,9 +172,12 @@ function stopStick(page) {
 
 function leaveGame() {
   stopStick(this);
+  stopLatencyMonitor(this);
   onRelease.call(this);
   if (this._unsubscribe) this._unsubscribe();
   this._unsubscribe = null;
+  if (this._unsubGameData) this._unsubGameData();
+  this._unsubGameData = null;
 }
 
 Page({
@@ -38,26 +185,14 @@ Page({
     safeStyle: '',
     pressed: '',
     uid: '',
+    ...classifyLatency({ unavailable: true }),
     ...locate({ x: 50, y: 50 }),
     heading: 0,
     dragging: false,
     knobX: 0,
     knobY: 0,
     unread: {},
-    shortcuts: [
-      { id: 'store', label: '商店' },
-      { id: 'events', label: '萬國行旅' },
-      { id: 'warp', label: '世界之門' },
-      { id: 'guide', label: '指南' },
-      { id: 'bag', label: '背包' },
-      { id: 'team', label: '編隊' },
-      { id: 'hero', label: '角色' }
-    ],
-    mapTools: [
-      { id: 'menu', label: '選單' },
-      { id: 'lesson', label: '教學目錄' },
-      { id: 'tasks', label: '任務' }
-    ],
+    ...buildHudLabels(),
     // 暫用隊員，動作圖示以角色 id 為索引，不依賴排列順序。
     members: [
       { id: 'slot1', name: '隊員 01' },
@@ -69,16 +204,31 @@ Page({
     actionIcons: {}
   },
 
-  onLoad: updateSafeArea,
+  applyGameData() {
+    this.setData(buildHudLabels());
+  },
+
+  onLoad() {
+    updateSafeArea.call(this);
+    this.applyGameData();
+  },
   onReady: updateSafeArea,
   onShow() {
     this._openingLesson = false;
     updateSafeArea.call(this);
+    this.applyGameData();
     const session = auth.getStoredSession();
     const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
     if (uid !== this.data.uid) this.setData({ uid });
     if (!this._unsubscribe) {
       this._unsubscribe = notices.subscribe(unread => this.setData({ unread }));
+    }
+    if (!this._unsubGameData) {
+      this._unsubGameData = gameData.subscribe(() => this.applyGameData());
+    }
+    if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
+      gameData.syncGameData();
+      startLatencyMonitor(this);
     }
   },
   onResize(event) {

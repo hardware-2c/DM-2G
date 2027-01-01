@@ -138,6 +138,12 @@ export function extractTermRefs(value) {
   return Array.from(found).sort();
 }
 
+export const CLIENT_UI_TERM_REFS = Object.freeze([
+  { id: 'game.mapTools.lesson', title: { zh: '遊戲主頁入口按鈕' }, text: '{{term:lesson_catalog}}' },
+  { id: 'lesson.sections.catalog', title: { zh: '教學頁標題與分頁' }, text: '{{term:lesson_catalog}}' },
+  { id: 'lesson.sections.training', title: { zh: '教學頁分頁與徽章' }, text: '{{term:tactical_training}}' }
+]);
+
 export function computeGlossaryUsage(glossaryRows = [], entities = {}) {
   const usage = {};
   for (const row of glossaryRows) {
@@ -158,6 +164,7 @@ export function computeGlossaryUsage(glossaryRows = [], entities = {}) {
   addRefs('drill', entities.drills, r => [r.title, r.summary, r.mechanic, r.guides]);
   addRefs('banner', entities.banners, r => [r.title, r.description, r.featured_items || r.featuredItems]);
   addRefs('event', entities.events, r => [r.title, r.description, r.rewards]);
+  addRefs('ui', entities.ui, r => [r.title, r.text]);
   return usage;
 }
 
