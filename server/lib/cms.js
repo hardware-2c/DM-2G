@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { HttpError } from './http.js';
 
 export const SUPPORTED_LANGS = Object.freeze(['zh', 'cn', 'en', 'pt']);
@@ -268,10 +269,45 @@ function validateRewards(raw, allowLabel = false) {
   });
 }
 
-export function validateGlossaryInput(body) {
+export function generateTermKey(labels = {}, existingKeys = new Set()) {
+  const taken = existingKeys instanceof Set
+    ? existingKeys
+    : new Set(Array.isArray(existingKeys) ? existingKeys : []);
+  const enRaw = labels && typeof labels.en === 'string' ? labels.en.trim().toLowerCase() : '';
+  if (enRaw) {
+    let slug = enRaw
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .replace(/_+/g, '_');
+    if (slug && /^[0-9]/.test(slug)) slug = `term_${slug}`;
+    slug = slug.slice(0, 48).replace(/_+$/g, '');
+    if (slug && TERM_KEY_PATTERN.test(slug)) {
+      if (!taken.has(slug)) return slug;
+      for (let i = 2; i <= 99; i++) {
+        const candidate = `${slug}_${i}`;
+        if (candidate.length <= 64 && TERM_KEY_PATTERN.test(candidate) && !taken.has(candidate)) {
+          return candidate;
+        }
+      }
+    }
+  }
+  for (let i = 0; i < 64; i++) {
+    const candidate = `term_${crypto.randomBytes(4).toString('hex')}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `term_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`.slice(0, 64);
+}
+
+export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
   if (!isPlainObject(body)) throw new HttpError(400, 'INVALID_PAYLOAD', '資料格式錯誤');
-  const key = typeof body.key === 'string' ? body.key.trim() : '';
-  if (!TERM_KEY_PATTERN.test(key)) {
+  const rawKey = typeof body.key === 'string' ? body.key.trim() : '';
+  if (rawKey) {
+    if (!TERM_KEY_PATTERN.test(rawKey)) {
+      throw new HttpError(400, 'INVALID_TERM_KEY', '名詞鍵值須為小寫英數字或底線，以小寫字母開頭（2–64 字元）');
+    }
+  } else if (!allowMissingKey) {
     throw new HttpError(400, 'INVALID_TERM_KEY', '名詞鍵值須為小寫英數字或底線，以小寫字母開頭（2–64 字元）');
   }
   const category = typeof body.category === 'string' ? body.category.trim() : 'general';
@@ -281,14 +317,13 @@ export function validateGlossaryInput(body) {
   const labelsSrc = isPlainObject(body.labels) ? body.labels : body;
   const labels = {};
   for (const code of SUPPORTED_LANGS) {
-    const val = cleanSingleLine(labelsSrc[code], 120);
-    if (!val) {
-      throw new HttpError(400, 'MISSING_TERM_LANG', `專有名詞四種語言皆須人手填寫（缺少 ${code}）`);
-    }
-    labels[code] = val;
+    labels[code] = cleanSingleLine(labelsSrc[code], 120);
+  }
+  if (!labels.zh) {
+    throw new HttpError(400, 'MISSING_TERM_ZH', '專有名詞的繁體中文（zh）為必填');
   }
   const note = cleanSingleLine(body.note, 300);
-  return { key, category, labels, note };
+  return { key: rawKey, category, labels, note };
 }
 
 export function validateLessonInput(body) {
@@ -548,7 +583,11 @@ export function formatPublicGameData({
   const glossary = {};
   const glossaryFull = {};
   for (const [key, entry] of Object.entries(glossaryMap)) {
-    glossary[key] = entry.labels[targetLang] || entry.labels.zh || key;
+    const picked = entry.labels[targetLang];
+    const fallback = entry.labels.zh;
+    glossary[key] = (typeof picked === 'string' && picked.trim())
+      ? picked
+      : ((typeof fallback === 'string' && fallback.trim()) ? fallback : key);
     glossaryFull[key] = entry.labels;
   }
 

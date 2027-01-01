@@ -58,6 +58,38 @@ const lessonTemplates = [
     pages: [
       { image: '/assets/lesson/news.jpg', text: { zh: '入口亮起紅點時，代表還有新內容。若同一入口有多項未讀，全部看完後紅點才會消失。', cn: '', en: '', pt: '' } }
     ]
+  },
+  {
+    id: 'T001', category: 'system', sortOrder: 8,
+    title: { zh: '{{term:term_sys_001}}', cn: '', en: '', pt: '' },
+    pages: [
+      { image: '', text: { zh: '使用後可以提升各項能力。當{{term:term_sys_001}}與使用者的［{{term:term_sys_002}}一致］時，會覺醒額外的力量⋯⋯', cn: '', en: '', pt: '' } }
+    ]
+  },
+  {
+    id: 'T002', category: 'system', sortOrder: 9,
+    title: { zh: '{{term:term_sys_003}}', cn: '', en: '', pt: '' },
+    pages: [
+      { image: '', text: { zh: '在探索的過程中，會遇到各式各樣的玩法。這些玩法會收錄在［{{term:term_sys_003}}］中，以供快速檢索和體驗。', cn: '', en: '', pt: '' } }
+    ]
+  },
+  {
+    id: 'T003', category: 'system', sortOrder: 10,
+    title: { zh: '{{term:term_sys_004}}', cn: '', en: '', pt: '' },
+    pages: [
+      { image: '', text: { zh: '探索中結交的夥伴，可以透過［{{term:term_sys_004}}］一同分享各種見聞和趣事。', cn: '', en: '', pt: '' } },
+      { image: '', text: { zh: '點選夥伴的名字即可查看{{term:term_sys_004}}。', cn: '', en: '', pt: '' } }
+    ]
+  },
+  {
+    id: 'T004', category: 'system', sortOrder: 11,
+    title: { zh: '{{term:term_sys_005}}', cn: '', en: '', pt: '' },
+    pages: [
+      { image: '', text: { zh: '隨着故事進行，你將有機會以其他角色視覺繼續推進故事。首次進入對應視覺時，隊伍首位將自動切換為對應視覺角色。', cn: '', en: '', pt: '' } },
+      { image: '', text: { zh: '在【{{term:term_sys_006}}】頁面下，你可以查看目前正在進行的任務或已完成的任務分別屬於哪一角色視角。', cn: '', en: '', pt: '' } },
+      { image: '', text: { zh: '若需要切換視角繼續推進故事，請點選此處以進入【{{term:term_sys_005}}】。', cn: '', en: '', pt: '' } },
+      { image: '', text: { zh: '在命', cn: '', en: '', pt: '' } }
+    ]
   }
 ];
 
@@ -67,11 +99,11 @@ const training = [
   { id: 'special', name: '特殊機制' }
 ];
 
-// 將【】框住的文字標記為橙色重點，其餘維持白色；未閉合的括號不誤染色。
+// 將［］框住的文字標記為橙色重點，其餘維持一般色；保留【】原文與未閉合括號。
 function parseRichText(text) {
   if (typeof text !== 'string' || !text) return [];
   const parts = [];
-  const pattern = /【([^【】]+)】/g;
+  const pattern = /［([^［］]+)］/g;
   let lastIndex = 0;
   let id = 0;
   let match;
@@ -88,73 +120,73 @@ function parseRichText(text) {
   return parts;
 }
 
-// 戰術訓練關卡模板：T001 保留 docs/DM-2G-教學填寫表.xlsx 原文並以 {{term:...}} 引用專有名詞。
+// 戰術訓練關卡模板：F001 已匯入最新內容並以 {{term:...}} 引用專有名詞。
 const drillTemplates = [
   {
-    id: 'T001', category: 'basic', sortOrder: 1,
+    id: 'F001', category: 'basic', sortOrder: 1,
     title: { zh: '{{term:combat_skill}}與{{term:skill_point}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/points.jpg',
-    summary: { zh: '【{{term:combat_skill}}】為【全隊共用】，施放【{{term:combat_skill}}】需要【消耗{{term:skill_point}}】，發動【{{term:basic_attack}}】則可以【恢復{{term:skill_point}}】。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '敵方只會受到【{{term:combat_skill}}】傷害傷害，使用【{{term:combat_skill}}】擊敗敵人', cn: '', en: '', pt: '' },
+    summary: { zh: '［{{term:skill_point}}］為［全隊共用］，施放［{{term:combat_skill}}］需要［消耗{{term:skill_point}}］，發動［{{term:basic_attack}}］則可以［恢復{{term:skill_point}}］。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '敵方只會受到［{{term:combat_skill}}］傷害傷害，使用［{{term:combat_skill}}］擊敗敵人', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '【{{term:skill_point}}】是【全隊共用】的戰鬥資源', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '【消耗{{term:skill_point}}】可以使用【{{term:combat_skill}}】', cn: '', en: '', pt: '' } },
-      { step: 3, text: { zh: '這裏是關卡的【目標提示】，點選可以了解【機制說明】', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '［{{term:skill_point}}］是［全隊共用］的戰鬥資源', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '［消耗{{term:skill_point}}］可以使用［{{term:combat_skill}}］', cn: '', en: '', pt: '' } },
+      { step: 3, text: { zh: '這裏是關卡的［目標提示］，點選可以了解［機制說明］', cn: '', en: '', pt: '' } }
     ]
   },
   {
     id: 'limit', category: 'basic', sortOrder: 2,
     title: { zh: '恢復{{term:skill_point}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/gain.jpg',
-    summary: { zh: '【普攻】通常恢復【1 點{{term:skill_point}}】，全隊最多累積【5 點】。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '本關卡開局為【0 點{{term:skill_point}}】，需透過【普攻】累積點數後再施放【{{term:combat_skill}}】擊破敵方。', cn: '', en: '', pt: '' },
+    summary: { zh: '［普攻］通常恢復［1 點{{term:skill_point}}］，全隊最多累積［5 點］。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '本關卡開局為［0 點{{term:skill_point}}］，需透過［普攻］累積點數後再施放［{{term:combat_skill}}］擊破敵方。', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '目前【{{term:skill_point}}】不足，先發動【{{term:basic_attack}}】', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '【{{term:skill_point}}】上限為【5 點】，滿點時先施放【{{term:combat_skill}}】', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '目前［{{term:skill_point}}］不足，先發動［{{term:basic_attack}}］', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '［{{term:skill_point}}］上限為［5 點］，滿點時先施放［{{term:combat_skill}}］', cn: '', en: '', pt: '' } }
     ]
   },
   {
     id: 'last', category: 'break', sortOrder: 3,
     title: { zh: '{{term:weakness_break}}・多條{{term:toughness}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/shield.jpg',
-    summary: { zh: '部分敵人在同一階段擁有多條{{term:toughness}}，耗盡【最後一條{{term:toughness}}】才會進入【{{term:weakness_break}}】狀態。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '敵方擁有【2 條{{term:toughness}}】，擊破第一條後會立即接上第二條。', cn: '', en: '', pt: '' },
+    summary: { zh: '部分敵人在同一階段擁有多條{{term:toughness}}，耗盡［最後一條{{term:toughness}}］才會進入［{{term:weakness_break}}］狀態。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '敵方擁有［2 條{{term:toughness}}］，擊破第一條後會立即接上第二條。', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '優先使用對應屬性攻擊削減【{{term:toughness}}條】', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '注意剩餘{{term:toughness}}層數，【最後一條】歸零才會觸發【{{term:weakness_break}}】', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '優先使用對應屬性攻擊削減［{{term:toughness}}條］', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '注意剩餘{{term:toughness}}層數，［最後一條］歸零才會觸發［{{term:weakness_break}}］', cn: '', en: '', pt: '' } }
     ]
   },
   {
     id: 'bonus', category: 'break', sortOrder: 4,
     title: { zh: '{{term:break_damage}}・{{term:break_effect}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/shield.jpg',
-    summary: { zh: '其他條件相同時，角色的【{{term:break_effect}}】越高，觸發【{{term:weakness_break}}】的傷害越高。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '敵方在【{{term:weakness_break}}】狀態下承受的【{{term:break_damage}}】大幅提升。', cn: '', en: '', pt: '' },
+    summary: { zh: '其他條件相同時，角色的［{{term:break_effect}}］越高，觸發［{{term:weakness_break}}］的傷害越高。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '敵方在［{{term:weakness_break}}］狀態下承受的［{{term:break_damage}}］大幅提升。', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '由【{{term:break_effect}}】較高的隊員完成【最後一擊破韌】', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '觀察【{{term:break_damage}}】數值與{{term:basic_attack}}的差異', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '由［{{term:break_effect}}］較高的隊員完成［最後一擊破韌］', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '觀察［{{term:break_damage}}］數值與{{term:basic_attack}}的差異', cn: '', en: '', pt: '' } }
     ]
   },
   {
     id: 'order', category: 'special', sortOrder: 5,
     title: { zh: '{{term:action_order}}變化', cn: '', en: '', pt: '' },
     image: '/assets/lesson/speed.jpg',
-    summary: { zh: '{{term:initial_delay}}相同時，【速度較快】的單位會先進入行動序列。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '敵方即將發動高傷害技能，須在【行動條】到達前完成對應操作。', cn: '', en: '', pt: '' },
+    summary: { zh: '{{term:initial_delay}}相同時，［速度較快］的單位會先進入行動序列。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '敵方即將發動高傷害技能，須在［行動條］到達前完成對應操作。', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '留意左上角的【{{term:action_order}}】，確認下一名行動單位', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '於敵方行動前調整輸出節奏或進行【{{term:weakness_break}}】', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '留意左上角的［{{term:action_order}}］，確認下一名行動單位', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '於敵方行動前調整輸出節奏或進行［{{term:weakness_break}}］', cn: '', en: '', pt: '' } }
     ]
   },
   {
     id: 'delay', category: 'special', sortOrder: 6,
     title: { zh: '{{term:initial_delay}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/alert.jpg',
-    summary: { zh: '速度相同時，【{{term:initial_delay}}較低】的敵人會擁有較小的初始【{{term:action_value}}】並較早出手。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '同場兩名速度相同的敵人擁有不同的【{{term:initial_delay}}】。', cn: '', en: '', pt: '' },
+    summary: { zh: '速度相同時，［{{term:initial_delay}}較低］的敵人會擁有較小的初始［{{term:action_value}}］並較早出手。', cn: '', en: '', pt: '' },
+    mechanic: { zh: '同場兩名速度相同的敵人擁有不同的［{{term:initial_delay}}］。', cn: '', en: '', pt: '' },
     guides: [
-      { step: 1, text: { zh: '先對【{{term:initial_delay}}較低】的敵人進行壓制', cn: '', en: '', pt: '' } },
-      { step: 2, text: { zh: '利用【{{term:action_value}}】差異安排全隊出手順序', cn: '', en: '', pt: '' } }
+      { step: 1, text: { zh: '先對［{{term:initial_delay}}較低］的敵人進行壓制', cn: '', en: '', pt: '' } },
+      { step: 2, text: { zh: '利用［{{term:action_value}}］差異安排全隊出手順序', cn: '', en: '', pt: '' } }
     ]
   }
 ];

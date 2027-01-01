@@ -38,18 +38,23 @@ function loadLessonPage(t, wxObj) {
 }
 
 test('預設模板以 {{term:...}} 引用專有名詞，且繁體解析結果與既有文案一致', () => {
-  const t001 = content.drills.find(d => d.id === 'T001');
-  assert.ok(t001);
-  assert.equal(t001.title, '戰技與戰技點');
-  assert.equal(t001.summary, '【戰技】為【全隊共用】，施放【戰技】需要【消耗戰技點】，發動【普通攻擊】則可以【恢復戰技點】。');
-  assert.equal(t001.mechanic, '敵方只會受到【戰技】傷害傷害，使用【戰技】擊敗敵人');
-  assert.equal(t001.guides[0].text, '【戰技點】是【全隊共用】的戰鬥資源');
+  const f001 = content.drills.find(d => d.id === 'F001');
+  assert.ok(f001);
+  assert.equal(f001.title, '戰技與戰技點');
+  assert.equal(f001.summary, '［戰技點］為［全隊共用］，施放［戰技］需要［消耗戰技點］，發動［普通攻擊］則可以［恢復戰技點］。');
+  assert.equal(f001.mechanic, '敵方只會受到［戰技］傷害傷害，使用［戰技］擊敗敵人');
+  assert.equal(f001.guides[0].text, '［戰技點］是［全隊共用］的戰鬥資源');
 
-  const ptT001 = content.resolveDrills(content.drillTemplates, glossary.DEFAULT_GLOSSARY, 'pt').find(d => d.id === 'T001');
-  assert.match(ptT001.title, /Perícia/);
-  assert.match(ptT001.summary, /Ponto de Perícia/);
-  assert.match(ptT001.summary, /ATQ Básico/);
-  assert.doesNotMatch(ptT001.summary, /\{\{term:/);
+  const ptF001 = content.resolveDrills(content.drillTemplates, glossary.DEFAULT_GLOSSARY, 'pt').find(d => d.id === 'F001');
+  assert.match(ptF001.title, /Perícia/);
+  assert.match(ptF001.summary, /Ponto de Perícia/);
+  assert.match(ptF001.summary, /ATQ Básico/);
+  assert.doesNotMatch(ptF001.summary, /\{\{term:/);
+
+  // 未補齊其他語系的系統名詞在各語言皆安全回退至繁體中文
+  const t001En = content.resolveLessons(content.lessonTemplates, glossary.DEFAULT_GLOSSARY, 'en').find(l => l.id === 'T001');
+  assert.equal(t001En.title, '智樞');
+  assert.match(t001En.pages[0].text, /［命途一致］/);
 });
 
 test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保留當前訓練與引導進度', (t) => {
@@ -61,7 +66,7 @@ test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保
   page.onShow();
 
   page.onSection({ currentTarget: { dataset: { key: 'training' } } });
-  assert.equal(page.data.current.id, 'T001');
+  assert.equal(page.data.current.id, 'F001');
   page.onChallenge();
   page.onGuideTurn({ currentTarget: { dataset: { key: 'guideNext' } } });
   assert.equal(page.data.inStage, true);
@@ -70,7 +75,8 @@ test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保
   const customGlossary = {
     ...glossary.DEFAULT_GLOSSARY,
     skill_point: { zh: '能量點', cn: '能量点', en: 'Energy Point', pt: 'Ponto de Energia' },
-    combat_skill: { zh: '主動技', cn: '主动技', en: 'Active Skill', pt: 'Habilidade Ativa' }
+    combat_skill: { zh: '主動技', cn: '主动技', en: 'Active Skill', pt: 'Habilidade Ativa' },
+    term_sys_001: { zh: '智樞', cn: '智枢', en: 'Core Axis', pt: 'Eixo Central' }
   };
   gameData.applyPayload({
     version: 2,
@@ -92,7 +98,7 @@ test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保
   // 狀態保留且名詞即時同步
   assert.equal(page.data.inStage, true);
   assert.equal(page.data.guideIndex, 1);
-  assert.equal(page.data.current.id, 'T001');
+  assert.equal(page.data.current.id, 'F001');
   assert.equal(page.data.current.title, '主動技與能量點');
   assert.ok(page.data.summary.some(p => p.highlight && p.text === '消耗能量點'));
   assert.ok(page.data.mechanic.some(p => p.highlight && p.text === '主動技'));
@@ -105,6 +111,7 @@ test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保
   assert.equal(page.data.current.title, 'Active Skill與Energy Point');
   gameData.setActiveLang('pt');
   assert.equal(page.data.current.title, 'Habilidade Ativa與Ponto de Energia');
+  assert.equal(gameData.getSnapshot().lessons.find(l => l.id === 'T001').title, 'Eixo Central');
 
   // 關閉／離頁解除訂閱後不再更新
   page.onHide();

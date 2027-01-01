@@ -9,6 +9,7 @@ import {
   formatEventRow,
   formatGlossaryRow,
   formatLessonRow,
+  generateTermKey,
   validateBannerInput,
   validateDrillInput,
   validateEntityId,
@@ -215,27 +216,54 @@ export default async function handler(req, res) {
 
     // upsert
     if (entity === 'glossary') {
-      const term = validateGlossaryInput(payload);
-      const rows = await query(
-        `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-         ON CONFLICT (term_key) DO UPDATE SET
-           category = EXCLUDED.category,
-           label_zh = EXCLUDED.label_zh,
-           label_cn = EXCLUDED.label_cn,
-           label_en = EXCLUDED.label_en,
-           label_pt = EXCLUDED.label_pt,
-           note = EXCLUDED.note,
-           updated_by = EXCLUDED.updated_by,
-           updated_at = NOW()
-         RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
-        [term.key, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
-      );
+      const term = validateGlossaryInput(payload, { allowMissingKey: true });
+      let savedRow = null;
+      let finalKey = term.key;
+      if (!finalKey) {
+        const existingRows = await query(`SELECT term_key FROM public.glossary_terms`);
+        const existingKeys = new Set(existingRows.map(r => r.term_key));
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const candidate = generateTermKey(term.labels, existingKeys);
+          existingKeys.add(candidate);
+          const inserted = await query(
+            `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+             ON CONFLICT (term_key) DO NOTHING
+             RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+            [candidate, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+          );
+          if (inserted.length) {
+            savedRow = inserted[0];
+            finalKey = candidate;
+            break;
+          }
+        }
+        if (!savedRow) {
+          throw new HttpError(500, 'KEY_GEN_FAILED', '系統暫時無法產生唯一名詞鍵值，請重試');
+        }
+      } else {
+        const rows = await query(
+          `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+           ON CONFLICT (term_key) DO UPDATE SET
+             category = EXCLUDED.category,
+             label_zh = EXCLUDED.label_zh,
+             label_cn = EXCLUDED.label_cn,
+             label_en = EXCLUDED.label_en,
+             label_pt = EXCLUDED.label_pt,
+             note = EXCLUDED.note,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = NOW()
+           RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+          [finalKey, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+        );
+        savedRow = rows[0];
+      }
       const meta = await bumpMetaAndAudit(
-        session, 'upsert', 'glossary', term.key,
-        `儲存專有名詞 ${term.key}（${term.labels.zh} / ${term.labels.cn} / ${term.labels.en} / ${term.labels.pt}）`
+        session, 'upsert', 'glossary', finalKey,
+        `儲存專有名詞 ${finalKey}（${term.labels.zh}｜cn:${term.labels.cn || '待補'} / en:${term.labels.en || '待補'} / pt:${term.labels.pt || '待補'}）`
       );
-      sendJson(res, 200, { ok: true, entity, action, id: term.key, item: formatGlossaryRow(rows[0]), meta });
+      sendJson(res, 200, { ok: true, entity, action, id: finalKey, item: formatGlossaryRow(savedRow), meta });
       return;
     }
 

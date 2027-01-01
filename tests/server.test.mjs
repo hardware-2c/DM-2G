@@ -36,6 +36,7 @@ import adminHandler from '../server/api/admin.js';
 import {
   buildGlossaryMap,
   computeGlossaryUsage,
+  generateTermKey,
   normalizeLang,
   resolveGlossaryText,
   validateBannerInput,
@@ -897,8 +898,12 @@ function createCmsFakeDb() {
     if (q.startsWith('SELECT term_key, category, label_zh')) {
       return Array.from(glossary.values());
     }
+    if (q.startsWith('SELECT term_key FROM public.glossary_terms')) {
+      return Array.from(glossary.keys()).map(term_key => ({ term_key }));
+    }
     if (q.startsWith('INSERT INTO public.glossary_terms')) {
       const [term_key, category, label_zh, label_cn, label_en, label_pt, note] = params;
+      if (q.includes('DO NOTHING') && glossary.has(term_key)) return [];
       const row = { term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
       glossary.set(term_key, row);
       return [row];
@@ -993,8 +998,9 @@ function createCmsFakeDb() {
   return { exec, seedUser, glossary, lessons, drills, banners, events, auditLogs };
 }
 
-test('db/004_admin_cms.sql 與 db/001_schema.sql 結構一致且包含 12 組四語名詞種子', () => {
+test('db/004_admin_cms.sql 與 db/005_cms_glossary_and_lessons.sql 與 db/001_schema.sql 結構一致且已移除填寫表', () => {
   const mig = readFileSync(path.join(repoRoot, 'db/004_admin_cms.sql'), 'utf8');
+  const mig5 = readFileSync(path.join(repoRoot, 'db/005_cms_glossary_and_lessons.sql'), 'utf8');
   const schema = readFileSync(path.join(repoRoot, 'db/001_schema.sql'), 'utf8');
   for (const tbl of ['cms_meta', 'glossary_terms', 'cms_lessons', 'cms_drills', 'cms_banners', 'cms_events', 'cms_audit_logs']) {
     assert.match(mig, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${tbl}`), `004 缺少 ${tbl}`);
@@ -1002,6 +1008,17 @@ test('db/004_admin_cms.sql 與 db/001_schema.sql 結構一致且包含 12 組四
   }
   assert.match(mig, /ADD COLUMN IF NOT EXISTS is_admin BOOLEAN/);
   assert.match(schema, /is_admin BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(schema, /label_zh TEXT NOT NULL CHECK \(btrim\(label_zh\) <> ''\)/);
+  assert.match(mig5, /chk_glossary_label_zh_nonempty/);
+  assert.match(mig5, /DELETE FROM public\.cms_drills WHERE id = 'T001'/);
+  assert.match(mig5, /'F001'/);
+  for (const id of ['T001', 'T002', 'T003', 'T004']) {
+    assert.match(mig5, new RegExp(`'${id}', 'system'`), `005 缺少教學 ${id}`);
+  }
+  for (const k of ['term_sys_001', 'term_sys_002', 'term_sys_003', 'term_sys_004', 'term_sys_005', 'term_sys_006']) {
+    assert.match(mig5, new RegExp(`'${k}'`), `005 缺少系統名詞 ${k}`);
+  }
+  assert.equal(existsSync(path.join(repoRoot, 'docs/DM-2G-教學填寫表.xlsx')), false, '填寫表匯入後應刪除');
   const keys = ['skill_point', 'combat_skill', 'basic_attack', 'weakness_break', 'toughness', 'break_effect', 'break_damage', 'action_order', 'action_value', 'initial_delay', 'tactical_training', 'lesson_catalog'];
   for (const k of keys) {
     assert.match(mig, new RegExp(`'${k}'`), `缺少種子名詞 ${k}`);
@@ -1010,7 +1027,7 @@ test('db/004_admin_cms.sql 與 db/001_schema.sql 結構一致且包含 12 組四
   assert.equal(apiFiles.length, 12, `預期剛好 12 個 API 檔案（Hobby 上限），實際 ${apiFiles.length}`);
 });
 
-test('cms.js 四語解析、回退、驗證與引用統計正常', () => {
+test('cms.js 四語解析、繁體必填、系統鍵值生成、驗證與引用統計正常', () => {
   assert.equal(normalizeLang('zh-TW'), 'zh');
   assert.equal(normalizeLang('zh_Hans'), 'cn');
   assert.equal(normalizeLang('en-US'), 'en');
@@ -1024,10 +1041,24 @@ test('cms.js 四語解析、回退、驗證與引用統計正常', () => {
   assert.equal(resolveGlossaryText('需要{{term:skill_point}}與{{term:unknown_key}}', g, 'pt'), '需要Ponto de Perícia與{{term:unknown_key}}');
   assert.equal(resolveGlossaryText('需要{{term:skill_point}}', g, 'cn'), '需要战技点');
 
+  // 僅繁體中文必填，其餘語系可留空日後補
+  const partialTerm = validateGlossaryInput({
+    category: 'system',
+    labels: { zh: '智樞', cn: '', en: '', pt: '' }
+  }, { allowMissingKey: true });
+  assert.equal(partialTerm.key, '');
+  assert.equal(partialTerm.labels.zh, '智樞');
+  assert.equal(partialTerm.labels.cn, '');
+
   assert.throws(() => validateGlossaryInput({
     key: 'bad_term', category: 'battle',
-    labels: { zh: '繁中', cn: '简中', en: 'English', pt: '' }
-  }), /缺少 pt/);
+    labels: { zh: '', cn: '简中', en: 'English', pt: 'Português' }
+  }), /繁體中文/);
+
+  // 系統鍵值生成：英文轉蛇形並自動避撞；無英文產生 term_<8hex>
+  assert.equal(generateTermKey({ zh: '戰技點', en: 'Skill Point' }, new Set()), 'skill_point');
+  assert.equal(generateTermKey({ zh: '戰技點', en: 'Skill Point' }, new Set(['skill_point'])), 'skill_point_2');
+  assert.match(generateTermKey({ zh: '智樞', en: '' }, new Set()), /^term_[0-9a-f]{8}$/);
 
   assert.throws(() => validateBannerInput({
     id: 'b1', poolType: 'character', title: { zh: '卡池' },
@@ -1038,7 +1069,7 @@ test('cms.js 四語解析、回退、驗證與引用統計正常', () => {
     [{ term_key: 'skill_point' }, { term_key: 'unused_key' }],
     {
       lessons: [{ id: 'points', title: { zh: '{{term:skill_point}}' }, pages: [] }],
-      drills: [{ id: 'T001', title: { zh: '訓練' }, summary: { zh: '【{{term:skill_point}}】' }, mechanic: { zh: '' }, guides: [] }],
+      drills: [{ id: 'F001', title: { zh: '訓練' }, summary: { zh: '［{{term:skill_point}}］' }, mechanic: { zh: '' }, guides: [] }],
       banners: [],
       events: []
     }
@@ -1047,7 +1078,7 @@ test('cms.js 四語解析、回退、驗證與引用統計正常', () => {
   assert.equal(usage.unused_key.length, 0);
 });
 
-test('/api/admin 權限驗證、X-Robots-Tag、引用刪除保護與 /api/game-data 即時同步', async (t) => {
+test('/api/admin 權限驗證、系統自動生成鍵值、引用刪除保護與 /api/game-data 即時同步', async (t) => {
   const db = createCmsFakeDb();
   db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
   db.seedUser({ id: 'u-user', username: 'PlayerOne', password: 'UserPass123!', isAdmin: false });
@@ -1091,12 +1122,27 @@ test('/api/admin 權限驗證、X-Robots-Tag、引用刪除保護與 /api/game-d
   assert.equal(okKey.statusCode, 200);
   delete process.env.ADMIN_ACCESS_KEY;
 
+  // 新增僅填繁體中文且不傳 key 的專有名詞 -> 系統自動生成鍵值並支援回退
+  const autoRes = makeRes();
+  await adminHandler({
+    method: 'POST', headers: adminAuth,
+    body: { entity: 'glossary', action: 'upsert', data: { category: 'system', labels: { zh: '命途', cn: '', en: '', pt: '' } } }
+  }, autoRes);
+  assert.equal(autoRes.statusCode, 200);
+  assert.match(autoRes.json.id, /^term_[0-9a-f]{8}$/);
+  assert.equal(autoRes.json.item.labels.zh, '命途');
+  assert.equal(autoRes.json.item.labels.en, '');
+
+  const autoGdEn = makeRes();
+  await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=en' }, autoGdEn);
+  assert.equal(autoGdEn.json.glossary[autoRes.json.id], '命途');
+
   // 新增四語專有名詞 + 教學 + 訓練 + 卡池 + 活動
   for (const body of [
     { entity: 'glossary', action: 'upsert', data: { key: 'skill_point', category: 'battle', labels: { zh: '戰技點', cn: '战技点', en: 'Skill Point', pt: 'Ponto de Perícia' } } },
     { entity: 'glossary', action: 'upsert', data: { key: 'temp_term', category: 'general', labels: { zh: '暫時詞', cn: '暂时词', en: 'Temp', pt: 'Temp' } } },
     { entity: 'lesson', action: 'upsert', data: { id: 'points', category: 'battle', sortOrder: 1, title: { zh: '{{term:skill_point}}' }, pages: [{ image: '/assets/lesson/points.jpg', text: { zh: '消耗{{term:skill_point}}' } }], enabled: true } },
-    { entity: 'drill', action: 'upsert', data: { id: 'T001', category: 'basic', sortOrder: 1, title: { zh: '{{term:skill_point}}訓練' }, image: '/assets/lesson/points.jpg', summary: { zh: '【{{term:skill_point}}】說明' }, mechanic: { zh: '使用【{{term:skill_point}}】' }, guides: [{ step: 1, text: { zh: '引導{{term:skill_point}}' } }], enabled: true } },
+    { entity: 'drill', action: 'upsert', data: { id: 'F001', category: 'basic', sortOrder: 1, title: { zh: '{{term:skill_point}}訓練' }, image: '/assets/lesson/points.jpg', summary: { zh: '［{{term:skill_point}}］說明' }, mechanic: { zh: '使用［{{term:skill_point}}］' }, guides: [{ step: 1, text: { zh: '引導{{term:skill_point}}' } }], enabled: true } },
     { entity: 'banner', action: 'upsert', data: { id: 'b01', poolType: 'character', title: { zh: '{{term:skill_point}}UP池' }, featuredItems: ['角色A'], enabled: true } },
     { entity: 'event', action: 'upsert', data: { id: 'e01', eventType: 'limited', title: { zh: '{{term:skill_point}}活動' }, rewards: [{ label: '{{term:skill_point}}禮包', count: 1 }], enabled: true } }
   ]) {
@@ -1129,7 +1175,7 @@ test('/api/admin 權限驗證、X-Robots-Tag、引用刪除保護與 /api/game-d
   await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, gdZh);
   assert.equal(gdZh.statusCode, 200);
   assert.equal(gdZh.json.lessons[0].title, '星魂點');
-  assert.equal(gdZh.json.drills[0].summary, '【星魂點】說明');
+  assert.equal(gdZh.json.drills[0].summary, '［星魂點］說明');
   assert.equal(gdZh.json.banners[0].title, '星魂點UP池');
   assert.equal(gdZh.json.events[0].rewards[0].label, '星魂點禮包');
   assert.equal(gdZh.json.templates.lessons[0].title.zh, '{{term:skill_point}}');
@@ -1140,7 +1186,7 @@ test('/api/admin 權限驗證、X-Robots-Tag、引用刪除保護與 /api/game-d
   assert.equal(gdPt.json.drills[0].title, 'Ponto de Alma訓練');
 });
 
-test('不公開後台具 noindex 且不暴露於帳號中心或小程序，無 innerHTML 與第三方品牌', () => {
+test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登入按鈕', () => {
   const adminForbidden = [/HoYoverse/i, /COGNOSPHERE/i, /miHoYo/i, /米哈遊|米哈游/, /innerHTML/, /outerHTML/, /https?:\/\/cdn\./i];
   for (const name of ['admin.html', 'admin.css', 'admin.js']) {
     const text = readFileSync(path.join(repoRoot, 'server/public', name), 'utf8');
@@ -1148,6 +1194,18 @@ test('不公開後台具 noindex 且不暴露於帳號中心或小程序，無 i
       assert.doesNotMatch(text, pat, `server/public/${name} 不應含 ${pat}`);
     }
   }
+  const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
+  assert.match(adminJs, /glossaryCategory/);
+  assert.match(adminJs, /待補/);
+  assert.match(adminJs, /儲存後由系統自動生成/);
+
+  const accountHtml = readFileSync(path.join(repoRoot, 'server/public/index.html'), 'utf8');
+  const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
+  assert.match(accountHtml, /id="topbarLoginBtn" hidden/);
+  assert.match(accountHtml, /id="quickMenuBtn"[^>]*hidden/);
+  assert.match(accountJs, /el\('topbarLoginBtn'\)\.hidden = !isLogin/);
+  assert.match(accountJs, /el\('quickLogoutBtn'\)\.hidden = !isPortal/);
+
   assert.match(readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8'), /noindex,\s*nofollow,\s*noarchive/);
   assert.match(readFileSync(path.join(repoRoot, 'server/public/robots.txt'), 'utf8'), /Disallow:\s*\/admin/);
 

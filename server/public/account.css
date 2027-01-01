@@ -103,7 +103,32 @@ button {
 .topbar-actions {
   display: inline-flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
+}
+
+.topbar-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d5dbe6;
+  background: #ffffff;
+  color: #1d1e22;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.topbar-auth-btn:hover {
+  background: #f5f7fb;
+  border-color: #c2cad8;
+}
+
+.topbar-auth-btn:active {
+  background: #e9edf5;
 }
 
 .icon-btn {

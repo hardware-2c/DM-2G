@@ -35,7 +35,9 @@ test('全部自動合併三類，沒有重複項目；每一頁都有圖文', t 
       assert.equal(data.index, 0);
       for (const slide of data.current.pages) {
         assert.ok(slide.text.trim());
-        assert.ok(existsSync(path.join(__dirname, '../miniprogram', slide.image)), slide.image);
+        if (slide.image) {
+          assert.ok(existsSync(path.join(__dirname, '../miniprogram', slide.image)), slide.image);
+        }
       }
     }
   }
@@ -67,13 +69,14 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   page.onTurn(tap('next'));
   assert.equal(data.current.id, data.rows[2].id);
   assert.equal(data.index, 0);
-  for (let i = 0; i < 12; i++) page.onTurn(tap('next'));
+  for (let i = 0; i < 24; i++) page.onTurn(tap('next'));
   const lastRow = data.rows[data.rows.length - 1];
   assert.equal(data.current.id, lastRow.id);
-  assert.equal(data.index, 0);
+  const lastPageCount = data.current.pages.length;
+  assert.equal(data.index, lastPageCount - 1);
   assert.equal(data.hasNext, false);
   page.onSelect(tap(lastRow.id));
-  assert.equal(data.hasNext, false);
+  assert.equal(data.hasNext, lastPageCount > 1);
   page.onSelect(tap(data.rows[1].id));
   assert.equal(data.index, 0);
   assert.equal(data.hasNext, true);
@@ -99,6 +102,8 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   assert.equal(data.current.id, onlyId);
   page.onSearch(input('黃橙'));
   assert.ok(data.current.pages.some(s => s.text.includes('黃橙')));
+  page.onSearch(input('命途一致'));
+  assert.equal(data.current.id, 'T001');
   page.onSearch(input('無此條目9999'));
   assert.equal(data.current, null);
   assert.equal(data.rows.length, 0);
@@ -108,22 +113,32 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   assert.equal(data.query, '');
   assert.equal(data.tabName, '系統');
   assert.ok(data.current);
+  page.onSelect(tap('T004'));
+  assert.equal(data.current.pages.length, 4);
+  page.onTurn(tap('next'));
+  assert.ok(data.slideParts.some(p => p.text.includes('【命路歧途】') && !p.highlight));
+  page.onSelect(tap('T001'));
+  assert.ok(data.slideParts.some(p => p.text === '命途一致' && p.highlight));
 });
 
-test('【】解析將重點標記為橙色段落，其餘為白色且不誤染未閉合括號', () => {
+test('［］解析將重點標記為橙色段落，保留【】原文與未閉合括號', () => {
   const { parseRichText } = require('../miniprogram/pages/lesson/content.js');
-  assert.deepEqual(parseRichText('【戰技點】是【全隊共用】的戰鬥資源'), [
+  assert.deepEqual(parseRichText('［戰技點］是［全隊共用］的戰鬥資源'), [
     { id: 0, text: '戰技點', highlight: true },
     { id: 1, text: '是', highlight: false },
     { id: 2, text: '全隊共用', highlight: true },
     { id: 3, text: '的戰鬥資源', highlight: false }
   ]);
-  assert.deepEqual(parseRichText('【甲】【乙】'), [
+  assert.deepEqual(parseRichText('在【命路歧途】內查看［重點］'), [
+    { id: 0, text: '在【命路歧途】內查看', highlight: false },
+    { id: 1, text: '重點', highlight: true }
+  ]);
+  assert.deepEqual(parseRichText('［甲］［乙］'), [
     { id: 0, text: '甲', highlight: true },
     { id: 1, text: '乙', highlight: true }
   ]);
-  assert.deepEqual(parseRichText('前段【未閉合文字'), [
-    { id: 0, text: '前段【未閉合文字', highlight: false }
+  assert.deepEqual(parseRichText('前段［未閉合文字'), [
+    { id: 0, text: '前段［未閉合文字', highlight: false }
   ]);
   assert.deepEqual(parseRichText(''), []);
   assert.deepEqual(parseRichText(null), []);
@@ -142,14 +157,14 @@ test('戰術訓練改為專屬機制與戰鬥引導，不保留選擇題且不�
   const data = page.data;
   assert.deepEqual(data.tabs.map(tab => tab.name), ['基礎機制', '弱點擊破與減益效果', '特殊機制']);
 
-  // T001（戰技與戰技點）已同步填寫表內容
-  const t001 = data.current;
-  assert.equal(t001.id, 'T001');
-  assert.equal(t001.title, '戰技與戰技點');
-  assert.match(t001.summary, /【全隊共用】/);
-  assert.match(t001.mechanic, /【戰技】/);
-  assert.equal(t001.guides.length, 3);
-  assert.match(t001.guides[2].text, /【目標提示】/);
+  // F001（戰技與戰技點）已同步最新填寫表內容
+  const f001 = data.current;
+  assert.equal(f001.id, 'F001');
+  assert.equal(f001.title, '戰技與戰技點');
+  assert.match(f001.summary, /［全隊共用］/);
+  assert.match(f001.mechanic, /［戰技］/);
+  assert.equal(f001.guides.length, 3);
+  assert.match(f001.guides[2].text, /［目標提示］/);
 
   for (const tab of data.tabs) {
     page.onTab(tap(tab.id));

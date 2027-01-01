@@ -40,9 +40,9 @@
     { id: 'notice', label: '公告活動' }
   ];
   var TAB_META = {
-    glossary: { title: '專有名詞', subtitle: '四種語言全數人手維護，遊戲內以 {{term:key}} 引用後會自動同步', addText: '+ 新增名詞' },
-    lessons: { title: '教學目錄', subtitle: '動態維護教學目錄內容，標題與內文可引用 {{term:key}}', addText: '+ 新增教學' },
-    drills: { title: '戰術訓練', subtitle: '支援【重點】橙白染色與戰鬥引導步驟，可引用 {{term:key}}', addText: '+ 新增訓練' },
+    glossary: { title: '專有名詞', subtitle: '繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步', addText: '+ 新增名詞' },
+    lessons: { title: '教學目錄', subtitle: '動態維護教學目錄內容，標題與內文支援 {{term:key}} 與［］橙色重點', addText: '+ 新增教學' },
+    drills: { title: '戰術訓練', subtitle: '支援［重點］橙色染色與戰鬥引導步驟，可引用 {{term:key}}', addText: '+ 新增訓練' },
     banners: { title: '卡池管理', subtitle: '動態設定限定與常駐卡池排程與 UP 項目', addText: '+ 新增卡池' },
     events: { title: '活動管理', subtitle: '動態維護遊戲活動、獎勵與上下架時間', addText: '+ 新增活動' },
     audit: { title: '異動紀錄', subtitle: '檢視最近 100 筆後台變更紀錄', addText: '' }
@@ -53,6 +53,7 @@
     token: readStorage(TOKEN_KEY),
     adminKey: readStorage(ADMIN_KEY_STORAGE),
     tab: 'glossary',
+    glossaryCategory: 'all',
     search: '',
     previewLang: 'zh',
     meta: { version: 1, updatedAt: '' },
@@ -181,7 +182,7 @@
 
   function appendHighlightedText(container, text) {
     if (!text) return;
-    var re = /【([^【】]+)】/g;
+    var re = /［([^［］]+)］/g;
     var last = 0;
     var m;
     while ((m = re.exec(text)) !== null) {
@@ -358,15 +359,79 @@
   }
 
   function renderGlossary(mount) {
-    var rows = state.glossary.filter(function (term) {
-      return matchesSearch([term.key, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note].join(' '));
+    var catCounts = { all: state.glossary.length };
+    GLOSSARY_CATS.forEach(function (c) { catCounts[c.id] = 0; });
+    state.glossary.forEach(function (term) {
+      catCounts[term.category] = (catCounts[term.category] || 0) + 1;
     });
+
+    var activeCat = state.glossaryCategory || 'all';
+    var pills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '專有名詞分類篩選' });
+    var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_CATS);
+    allCats.forEach(function (c) {
+      var isActive = activeCat === c.id;
+      pills.appendChild(h('button', {
+        type: 'button',
+        className: 'filter-pill' + (isActive ? ' active' : ''),
+        'data-cat': c.id,
+        'aria-pressed': isActive ? 'true' : 'false',
+        text: c.label + ' (' + (catCounts[c.id] || 0) + ')',
+        onClick: function () {
+          state.glossaryCategory = c.id;
+          renderActiveTab();
+        }
+      }));
+    });
+
+    var rows = state.glossary.filter(function (term) {
+      if (activeCat !== 'all' && term.category !== activeCat) return false;
+      return matchesSearch([
+        term.key,
+        term.category,
+        categoryLabel(GLOSSARY_CATS, term.category),
+        term.labels.zh,
+        term.labels.cn,
+        term.labels.en,
+        term.labels.pt,
+        term.note
+      ].join(' '));
+    });
+
+    var hasFilter = activeCat !== 'all' || state.search.trim() !== '';
+    var metaChildren = [
+      h('span', { text: '顯示 ' + rows.length + ' / ' + state.glossary.length + ' 筆' })
+    ];
+    if (hasFilter) {
+      metaChildren.push(h('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-xs',
+        text: '清除篩選',
+        onClick: function () {
+          state.glossaryCategory = 'all';
+          state.search = '';
+          el('searchInput').value = '';
+          renderActiveTab();
+        }
+      }));
+    }
+
+    mount.appendChild(h('div', { className: 'filter-bar' }, [
+      pills,
+      h('div', { className: 'filter-meta' }, metaChildren)
+    ]));
 
     if (!rows.length) {
       mount.appendChild(h('div', { className: 'empty-state' }, [
         h('div', { text: '找不到符合條件的專有名詞' })
       ]));
       return;
+    }
+
+    function renderOptionalLangCell(val) {
+      if (val && String(val).trim()) {
+        return h('td', { className: 'nowrap', text: val });
+      }
+      return h('td', { className: 'nowrap' }, [h('span', { className: 'cell-missing', text: '待補' })]);
     }
 
     var tbody = h('tbody');
@@ -376,9 +441,9 @@
         h('td', { className: 'mono sticky-col', text: term.key }),
         h('td', { className: 'nowrap' }, [h('span', { className: 'chip chip-muted', text: categoryLabel(GLOSSARY_CATS, term.category) })]),
         h('td', { className: 'nowrap', text: term.labels.zh }),
-        h('td', { className: 'nowrap', text: term.labels.cn }),
-        h('td', { className: 'nowrap', text: term.labels.en }),
-        h('td', { className: 'nowrap', text: term.labels.pt }),
+        renderOptionalLangCell(term.labels.cn),
+        renderOptionalLangCell(term.labels.en),
+        renderOptionalLangCell(term.labels.pt),
         h('td', { className: 'nowrap' }, [h('span', { className: refs.length ? 'chip' : 'chip chip-muted', text: refs.length + ' 處' })]),
         h('td', { className: 'col-actions' }, [
           h('div', { className: 'row-actions' }, [
@@ -657,7 +722,8 @@
     var isNew = !existing;
     var draft;
     if (entity === 'glossary') {
-      draft = existing ? clone(existing) : { key: '', category: 'battle', labels: emptyLoc(), note: '' };
+      var defaultCat = state.glossaryCategory && state.glossaryCategory !== 'all' ? state.glossaryCategory : 'battle';
+      draft = existing ? clone(existing) : { key: '', category: defaultCat, labels: emptyLoc(), note: '' };
     } else if (entity === 'lesson') {
       draft = existing ? clone(existing) : {
         id: '', category: 'battle', sortOrder: 100, enabled: true, title: emptyLoc(),
@@ -692,7 +758,7 @@
     var labels = { glossary: '專有名詞', lesson: '教學目錄', drill: '戰術訓練', banner: '卡池', event: '活動' };
     el('editorTitle').textContent = (isNew ? '新增' : '編輯') + labels[entity];
     el('editorHint').textContent = entity === 'glossary'
-      ? '四種語言（zh / cn / en / pt）皆須人手輸入'
+      ? '繁體中文為必填，其餘三語可稍後補齊；名詞鍵值由系統自動生成，建立後不可修改'
       : '使用 {{term:key}} 引用專有名詞，儲存後將遞增版本號並同步至遊戲';
 
     renderEditorFields();
@@ -731,7 +797,7 @@
       }));
     });
     box.appendChild(h('div', { className: 'preview-head' }, [
-      h('span', { className: 'preview-title', text: '即時解析預覽（含 {{term:...}} 與【】重點色）' }),
+      h('span', { className: 'preview-title', text: '即時解析預覽（含 {{term:...}} 與［］重點色）' }),
       tabs
     ]));
 
@@ -750,7 +816,7 @@
     addLine('標題', pickLoc(draft.title, lang), false);
     if (entity === 'lesson') {
       (draft.pages || []).forEach(function (p, i) {
-        addLine('第 ' + (i + 1) + ' 頁說明', pickLoc(p.text, lang), false);
+        addLine('第 ' + (i + 1) + ' 頁說明', pickLoc(p.text, lang), true);
       });
     } else if (entity === 'drill') {
       addLine('關卡外說明', pickLoc(draft.summary, lang), true);
@@ -776,16 +842,33 @@
 
     if (ed.entity === 'glossary') {
       var keyInput = h('input', {
-        className: 'input mono', type: 'text', placeholder: '例如 skill_point（小寫英數與底線）',
-        value: d.key, disabled: !ed.isNew
+        className: 'input mono',
+        type: 'text',
+        placeholder: ed.isNew ? '儲存後由系統自動生成' : '',
+        value: ed.isNew ? '' : (d.key || ''),
+        disabled: true,
+        readOnly: true
       });
-      keyInput.addEventListener('input', function () { d.key = keyInput.value; });
+
+      var keyChildren = [keyInput];
+      if (!ed.isNew && d.key) {
+        keyChildren.push(h('button', {
+          type: 'button',
+          className: 'btn btn-ghost btn-sm',
+          text: '複製引用',
+          onClick: function () { copyTermToken(d.key); }
+        }));
+      }
 
       var noteInput = h('input', { className: 'input', type: 'text', value: d.note || '', placeholder: '術語用途備註' });
       noteInput.addEventListener('input', function () { d.note = noteInput.value; });
 
       mount.appendChild(h('div', { className: 'grid-2' }, [
-        h('label', { className: 'field' }, [h('span', { className: 'field-label', text: '名詞鍵值 key *' }), keyInput]),
+        h('label', { className: 'field' }, [
+          h('span', { className: 'field-label', text: '名詞鍵值 key（系統生成）' }),
+          h('div', { className: 'key-row' }, keyChildren),
+          ed.isNew ? h('span', { className: 'field-hint', text: '建立後將自動產生唯一鍵值並可複製 {{term:key}}' }) : null
+        ]),
         h('label', { className: 'field' }, [
           h('span', { className: 'field-label', text: '分類 *' }),
           makeSelect(GLOSSARY_CATS, d.category, function (v) { d.category = v; })
@@ -793,14 +876,21 @@
       ]));
 
       var langWrap = h('div', { className: 'sub-card' }, [
-        h('h4', { className: 'sub-card-title', text: '四種語言譯名（全部必填，人手輸入）' })
+        h('h4', { className: 'sub-card-title', text: '四種語言譯名（繁體中文必填，其他語系可稍後補齊）' })
       ]);
       var grid = h('div', { className: 'lang-grid' });
       LANGS.forEach(function (l) {
-        var inp = h('input', { className: 'input', type: 'text', value: d.labels[l.code] || '', required: true });
+        var isZh = l.code === 'zh';
+        var inp = h('input', {
+          className: 'input',
+          type: 'text',
+          value: d.labels[l.code] || '',
+          required: isZh,
+          placeholder: isZh ? '必填' : '選填，可稍後補齊（留空暫顯示繁體中文）'
+        });
         inp.addEventListener('input', function () { d.labels[l.code] = inp.value; });
         grid.appendChild(h('label', { className: 'field' }, [
-          h('span', { className: 'field-label', text: l.label + ' *' }),
+          h('span', { className: 'field-label', text: isZh ? (l.label + ' *') : l.label }),
           inp
         ]));
       });
@@ -893,8 +983,8 @@
         h('label', { className: 'field' }, [h('span', { className: 'field-label', text: '示意圖路徑' }), drillImg]),
         h('label', { className: 'field' }, [h('span', { className: 'field-label', text: '備註' }), drillNote])
       ]));
-      mount.appendChild(makeLocGrid('關卡外說明（可用【】標註橙色重點）', d.summary, true, renderEditorPreview));
-      mount.appendChild(makeLocGrid('關卡專屬機制（可用【】標註橙色重點）', d.mechanic, true, renderEditorPreview));
+      mount.appendChild(makeLocGrid('關卡外說明（可用［］標註橙色重點）', d.summary, true, renderEditorPreview));
+      mount.appendChild(makeLocGrid('關卡專屬機制（可用［］標註橙色重點）', d.mechanic, true, renderEditorPreview));
 
       var guidesWrap = h('div', { className: 'stack-md' });
       (d.guides || []).forEach(function (g, idx) {
@@ -1019,6 +1109,15 @@
     if (!state.editor) return;
     var ed = state.editor;
     var d = clone(ed.draft);
+    if (ed.entity === 'glossary') {
+      if (!d.labels || !String(d.labels.zh || '').trim()) {
+        showEditorError('專有名詞的繁體中文（zh）為必填');
+        return;
+      }
+      if (ed.isNew) {
+        delete d.key;
+      }
+    }
     if (ed.entity === 'drill') {
       d.guides = (d.guides || []).map(function (g, i) {
         return { step: i + 1, text: g.text, trigger: g.trigger || '' };
@@ -1032,10 +1131,14 @@
     apiFetch('/api/admin', {
       method: 'POST',
       body: { entity: ed.entity, action: 'upsert', data: d }
-    }).then(function () {
+    }).then(function (res) {
       saveBtn.disabled = false;
       closeEditor();
-      showToast('已儲存並更新版本');
+      if (ed.entity === 'glossary' && ed.isNew && res && res.id) {
+        showToast('已新增名詞並生成引用 {{term:' + res.id + '}}');
+      } else {
+        showToast('已儲存並更新版本');
+      }
       return loadSnapshot();
     }).catch(function (err) {
       saveBtn.disabled = false;

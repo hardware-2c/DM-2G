@@ -21,19 +21,19 @@
 
 ## 帳號管理網頁與 API（`server/public/`、`db/003_account_center.sql`）
 
-- 靜態網頁位於 `server/public/`（`index.html`、`account.css`、`account.js`），無外部 CDN、無第三方品牌字樣、無「已綁定帳號」區塊；`server/vercel.json` 已將 `/account` 與 `/account/*` 重寫至 `/index.html`。
+- 靜態網頁位於 `server/public/`（`index.html`、`account.css`、`account.js`），無外部 CDN、無第三方品牌字樣、無「已綁定帳號」區塊；`server/vercel.json` 已將 `/account` 與 `/account/*` 重寫至 `/index.html`。未登入時右上角顯示「登入」按鈕並隱藏帳號選單／登出；登入後才顯示右上選單與「登出」。
 - 四個分頁：`我的帳號`、`帳號資訊`（信箱綁定／更換、手機綁定／解除、普通帳號註銷申請）、`密碼及安全`（更新密碼、信任的裝置清單與撤銷）、`個人化推薦`（行銷訂閱管理與定向廣告開關）；另附 `中文(繁體)` / `简体中文` / `English` 語言切換與 DM-2G 使用條款／隱私政策／聯絡我們彈窗。
 - 遷移檔 `db/003_account_center.sql` 已套用並驗證於 Neon `sweet-hat-10963335`：新增 `account_id_seq`、`users.account_id`/`email`/`phone`/`password_updated_at`/`marketing_subscribed`/`targeted_ads`、`sessions` 裝置欄位與 `portal_tickets` 表；既有帳號 `Rimuru`（`account_id: 100000001`, `uid: 800000001`）與 `失眠一只喵`（`account_id: 100000002`, `uid: 800000002`）完整保留。
 - 新增端點（`server/api/*.js` 共 10 個 ≤ Vercel Hobby 12 上限）：
   - `GET` / `PATCH` / `POST /api/account`：查詢與更新信箱、手機、密碼、偏好設定、撤銷單一裝置、普通帳號註銷（開發帳號回 `403 TEST_ACCOUNT_PROTECTED`）。
   - `POST /api/portal-ticket`：小程序以 Bearer token 簽發 60 秒單次票券；網頁以票券原子交換 session token（重放回 `401 INVALID_TICKET`）。
 
-## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`）
+## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*` 與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
-- **遷移檔 `db/004_admin_cms.sql`** 已套用並驗證於 Neon `sweet-hat-10963335`：新增 `users.is_admin`、`cms_meta`（`content_version = 1`）、`glossary_terms`（種子 12 組四語名詞）、`cms_lessons`（7 筆模板）、`cms_drills`（6 筆模板，保留 `T001` 原文）、`cms_banners`（空）、`cms_events`（空）、`cms_audit_logs`。
-- **專有名詞引用機制**：所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用四語專有名詞（`zh`、`cn`、`en`、`pt` 全部人手輸入必填）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。若嘗試刪除仍被其他內容引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
+- **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`** 已套用並驗證於 Neon `sweet-hat-10963335`：新增 `users.is_admin`、`cms_meta`（`content_version = 2`）、`glossary_terms`（18 組名詞：原有 12 組四語齊全＋來自教學目錄 `T001`–`T004` 的 6 組系統名詞待補三語）、`cms_lessons`（11 筆：原有 7 筆＋`T001`–`T004`）、`cms_drills`（6 筆：舊 `T001` 已替換為 `F001`，全數統一使用 `［］` 橙色重點語法）、`cms_banners`（空）、`cms_events`（空）、`cms_audit_logs`。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
+- **專有名詞引用與規則**：新增專有名詞時**僅繁體中文（`zh`）必填**，`cn`、`en`、`pt` 皆為選填（留空在列表顯示「待補」且遊戲端自動回退顯示繁體中文）；**名詞鍵值 `key` 由系統自動生成**（有英文譯名轉小寫蛇形並自動避撞，無英文則產生 `term_<8hex>`），建立後唯讀不可修改。專有名詞頁面支援**按分類篩選**（全部／戰鬥／冒險／系統／道具／劇情／一般，顯示筆數並可搭配搜尋與清除篩選）。所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用名詞，並統一以全形 `［］` 標記橙色重點（保留原文 `【】`）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。若嘗試刪除仍被其他內容引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
 - **API 總數剛好 12/12（Vercel Hobby 上限）**：新增公開唯讀 `GET /api/game-data` 與受保護管理端點 `GET` / `POST` / `PATCH /api/admin`。
 - **小程序語言設定**：`miniprogram/pages/main/main.js` 的遊戲語言已擴充至 4 語（`繁體中文`、`简体中文`、`English`、`Português`），切換時同步更新 `game-data.js` 並即時重解析 `pages/lesson/lesson.js`。
 

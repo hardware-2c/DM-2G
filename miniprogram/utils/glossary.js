@@ -13,7 +13,13 @@ const DEFAULT_GLOSSARY = {
   action_value: { zh: '行動值', cn: '行动值', en: 'Action Value', pt: 'Valor de Ação' },
   initial_delay: { zh: '初始延遲率', cn: '初始延迟率', en: 'Initial Delay Rate', pt: 'Taxa de Atraso Inicial' },
   tactical_training: { zh: '戰術訓練', cn: '战术训练', en: 'Tactical Training', pt: 'Treinamento Tático' },
-  lesson_catalog: { zh: '教學目錄', cn: '教学目录', en: 'Tutorials', pt: 'Tutoriais' }
+  lesson_catalog: { zh: '教學目錄', cn: '教学目录', en: 'Tutorials', pt: 'Tutoriais' },
+  term_sys_001: { zh: '智樞', cn: '', en: '', pt: '' },
+  term_sys_002: { zh: '命途', cn: '', en: '', pt: '' },
+  term_sys_003: { zh: '常時傳略', cn: '', en: '', pt: '' },
+  term_sys_004: { zh: '訊息', cn: '', en: '', pt: '' },
+  term_sys_005: { zh: '命路群像', cn: '', en: '', pt: '' },
+  term_sys_006: { zh: '命路歧途', cn: '', en: '', pt: '' }
 };
 
 function normalizeLang(raw) {

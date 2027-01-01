@@ -37,10 +37,15 @@
 
     <view wx:if="{{!current}}" class="empty detail">{{query ? '找不到相關教學' : '此分類暫無內容'}}</view>
     <view wx:elif="{{section === 'catalog'}}" class="paper detail">
-      <view class="illustration"><image class="art" src="{{slide.image}}" mode="aspectFit" /></view>
+      <view class="illustration">
+        <image wx:if="{{slide.image}}" class="art" src="{{slide.image}}" mode="aspectFit" />
+        <view wx:else class="art art-empty"><text>暫無配圖</text></view>
+      </view>
       <text class="title">{{current.title}}</text>
       <scroll-view class="copy" scroll-y scroll-into-view="{{'body-' + current.id + '-' + index}}">
-        <text id="body-{{current.id}}-{{index}}">{{slide.text}}</text>
+        <view id="body-{{current.id}}-{{index}}" class="copy-rich">
+          <text wx:for="{{slideParts}}" wx:key="id" class="{{item.highlight ? 'paper-emphasis' : ''}}">{{item.text}}</text>
+        </view>
       </scroll-view>
       <view class="dots">
         <view wx:for="{{dots}}" wx:for-index="n" wx:key="*this" class="dot {{index === n ? 'filled' : ''}}"></view>

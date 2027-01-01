@@ -27,6 +27,7 @@ function selection(current, index = 0, rows = [], preserveStage = null) {
   const slide = current && current.pages ? current.pages[index] : null;
   const safeIndex = slide ? index : 0;
   const activeSlide = current && current.pages ? current.pages[safeIndex] : null;
+  const slideParts = activeSlide && activeSlide.text ? parseRichText(activeSlide.text) : [];
   const summary = current && current.summary ? parseRichText(current.summary) : [];
   const mechanic = current && current.mechanic ? parseRichText(current.mechanic) : [];
   const guides = current && Array.isArray(current.guides)
@@ -40,7 +41,7 @@ function selection(current, index = 0, rows = [], preserveStage = null) {
     ? Math.max(0, Math.min(guides.length - 1, Number(preserveStage.guideIndex) || 0))
     : 0;
   return {
-    current, index: safeIndex, slide: activeSlide, dots, summary, mechanic, guides,
+    current, index: safeIndex, slide: activeSlide, slideParts, dots, summary, mechanic, guides,
     guideIndex, guideItem: guides[guideIndex] || null, hasNext, inStage
   };
 }
@@ -52,7 +53,10 @@ function listFor(tab, query = '', sources = null, preferId = '', preferIndex = 0
     ? (sources && Array.isArray(sources.drills) ? sources.drills : drills)
     : (sources && Array.isArray(sources.lessons) ? sources.lessons : lessons);
   const matches = source.filter(item => (tab.id === 'all' || item.category === tab.id) &&
-    (!term || item.title.toLowerCase().includes(term) || (item.pages && item.pages.some(p => p.text.toLowerCase().includes(term)))));
+    (!term || item.title.toLowerCase().includes(term) || (item.pages && item.pages.some(p => {
+      const raw = String(p.text || '').toLowerCase();
+      return raw.includes(term) || raw.replace(/[［］]/g, '').includes(term);
+    }))));
   const rows = matches.map(({ id, title }) => ({ id, title }));
   const picked = (preferId && matches.find(item => item.id === preferId)) || matches[0] || null;
   const keptIndex = picked && picked.id === preferId ? preferIndex : 0;

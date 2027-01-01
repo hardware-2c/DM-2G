@@ -16,6 +16,7 @@
         privacy: '個人化推薦'
       },
       quickHome: '帳號總覽',
+      quickLogin: '登入',
       quickLogout: '登出',
       idPrefix: 'ID: ',
       copied: '已複製帳號 ID',
@@ -94,6 +95,7 @@
         privacy: '个性化推荐'
       },
       quickHome: '账号总览',
+      quickLogin: '登录',
       quickLogout: '退出登录',
       idPrefix: 'ID: ',
       copied: '已复制账号 ID',
@@ -172,6 +174,7 @@
         privacy: 'Recommendations'
       },
       quickHome: 'Overview',
+      quickLogin: 'Sign In',
       quickLogout: 'Sign Out',
       idPrefix: 'ID: ',
       copied: 'Account ID copied',
@@ -424,11 +427,17 @@
   }
 
   function setViewMode(mode) {
+    var isPortal = mode === 'portal';
+    var isLogin = mode === 'login';
     el('loadingView').hidden = mode !== 'loading';
-    el('loginView').hidden = mode !== 'login';
-    el('portalView').hidden = mode !== 'portal';
-    el('subbarWrap').hidden = mode !== 'portal';
-    if (mode !== 'portal') {
+    el('loginView').hidden = !isLogin;
+    el('portalView').hidden = !isPortal;
+    el('subbarWrap').hidden = !isPortal;
+    el('topbarLoginBtn').hidden = !isLogin;
+    el('quickMenuBtn').hidden = !isPortal;
+    el('quickHomeBtn').hidden = !isPortal;
+    el('quickLogoutBtn').hidden = !isPortal;
+    if (!isPortal) {
       closeMenus();
     }
   }
@@ -447,6 +456,7 @@
     document.title = d.title;
     document.documentElement.lang = state.lang;
     setText('loadingText', d.loading);
+    setText('topbarLoginBtn', d.quickLogin);
     setText('quickHomeBtn', d.quickHome);
     setText('quickLogoutBtn', d.quickLogout);
     setText('idPrefixLabel', d.idPrefix);
@@ -744,6 +754,17 @@
     el('brandLink').addEventListener('click', function (e) {
       e.preventDefault();
       if (state.account) switchTab('overview', true);
+    });
+
+    el('topbarLoginBtn').addEventListener('click', function () {
+      closeMenus();
+      closeModal();
+      setViewMode('login');
+      var input = el('loginAccountInput');
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        input.focus();
+      }
     });
 
     el('navToggleBtn').addEventListener('click', function () {
