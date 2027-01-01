@@ -1,7 +1,7 @@
 const auth = require('../../utils/auth.js');
 const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const gameData = require('../../utils/game-data.js');
-const { updateSafeArea } = require('../../utils/safe.js');
+const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 
 const TAB_LABELS = {
@@ -168,6 +168,9 @@ Page({
   },
 
   onUnload() {
+    this._pageActive = false;
+    unwatchSafeArea(this);
+    gameData.stopLiveSync(this);
     cleanupGameDataSub(this);
     clearBannerTimers(this);
     if (this._syncTimer) {
@@ -177,15 +180,19 @@ Page({
   },
 
   onShow() {
+    this._pageActive = true;
     this._openingAccount = false;
-    updateSafeArea.call(this);
+    watchSafeArea(this);
     const session = this.checkLogin();
     this.applyGameData();
     if (!this._unsubGameData) {
       this._unsubGameData = gameData.subscribe(() => this.applyGameData());
     }
-    if (session && typeof wx !== 'undefined' && typeof wx.request === 'function' && !this._syncingSession) {
-      this.syncSession();
+    if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
+      gameData.startLiveSync(this);
+      if (session && !this._syncingSession) {
+        this.syncSession();
+      }
     }
   },
 
@@ -194,6 +201,9 @@ Page({
   onPreviewTap,
 
   onHide() {
+    this._pageActive = false;
+    unwatchSafeArea(this);
+    gameData.stopLiveSync(this);
     cleanupGameDataSub(this);
     this.onRelease();
     if (this.data.entryPressed) this.setData({ entryPressed: false });

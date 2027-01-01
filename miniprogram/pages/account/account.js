@@ -1,5 +1,5 @@
 const auth = require('../../utils/auth.js');
-const { updateSafeArea } = require('../../utils/safe.js');
+const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 
 function showToast(title) {
   if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
@@ -17,7 +17,15 @@ Page({
   },
 
   onReady: updateSafeArea,
-  onShow: updateSafeArea,
+  onShow() {
+    watchSafeArea(this);
+  },
+  onHide() {
+    unwatchSafeArea(this);
+  },
+  onUnload() {
+    unwatchSafeArea(this);
+  },
   onResize: updateSafeArea,
 
   onLoad() {

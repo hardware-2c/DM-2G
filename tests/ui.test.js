@@ -471,5 +471,25 @@ test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘�
   assert.ok(nodes.some(n => /\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字底影層');
   assert.ok(nodes.some(n => /\bstick-arrows\b/.test(n.class || '') && !/\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字前景層');
   const knob = nodes.find(n => /\bstick-knob\b/.test(n.class || ''));
-  assert.ok(knob && /transform:translate3d\(3vh,-4vh,0\)/.test(knob.style || ''), `搖桿頭應使用 translate3d：${knob && knob.style}`);
+  assert.ok(knob && /transform:translate3d\(3vmin,-4vmin,0\)/.test(knob.style || ''), `搖桿頭應使用 translate3d：${knob && knob.style}`);
+});
+
+test('異常直屏強制 90° 橫屏旋轉時，搖桿拖動座標正確轉換', needsWcc, (t) => {
+  const page = pageFor('game', t);
+  global.wx = { getWindowInfo: () => ({ windowWidth: 400, windowHeight: 880 }) };
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'] });
+  t.after(() => page.onUnload());
+  const stick = render('game', page.data).find(n => n['data-key'] === 'stick');
+  const start = page.data.position;
+  // 頁面順時針旋轉 90° 後，畫面「向右」對應原始螢幕向下（+clientY），「向上」對應原始螢幕向右（+clientX）。
+  page[stick.catchtouchstart]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 200 }] });
+  page[stick.catchtouchmove]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 260 }] });
+  assert.equal(page.data.knobX, 6);
+  assert.equal(page.data.knobY, 0);
+  assert.equal(page.data.heading, 90);
+  t.mock.timers.tick(80);
+  assert.ok(page.data.position.x > start.x);
+  assert.equal(page.data.position.y, start.y);
+  page[stick.catchtouchend]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 260 }] });
+  assert.equal(page.data.dragging, false);
 });

@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "DM-2G",
+  "pageOrientation": "landscape",
   "backgroundColor": "#ffff00",
   "disableScroll": true
 }

@@ -3,6 +3,7 @@
 
   var TOKEN_KEY = 'dm2g_admin_token';
   var ADMIN_KEY_STORAGE = 'dm2g_admin_access_key';
+  var ADMIN_APP_VERSION = 'v1.0';
   var LANGS = [
     { code: 'zh', label: '繁體中文 (zh)' },
     { code: 'cn', label: '简体中文 (cn)' },
@@ -285,7 +286,7 @@
     el('countBanners').textContent = String(state.banners.length);
     el('countEvents').textContent = String(state.events.length);
     el('countAudit').textContent = String(state.auditLogs.length);
-    el('sidebarVersion').textContent = '版本 v' + (state.meta.version || 1);
+    el('sidebarVersion').textContent = ADMIN_APP_VERSION;
     if (state.admin) {
       el('adminUsername').textContent = state.admin.username || '管理員';
       el('adminMetaSub').textContent = state.admin.uid ? ('UID ' + state.admin.uid) : ('ID ' + (state.admin.accountId || '—'));

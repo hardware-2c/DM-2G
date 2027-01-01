@@ -397,3 +397,185 @@ test('game 頁即時延遲 ms 探測：依 RTT 切換訊號格、斷網立即回
   await flushMicro();
   assert.equal(game.data.latencyText, '— ms');
 });
+
+test('syncGameData 帶 _t 防快取，嚴格採用伺服器資料（空陣列、空獎勵與已刪除名詞不回滲）', async (t) => {
+  const store = new Map();
+  const urls = [];
+  const serverPayload = {
+    version: 37,
+    updatedAt: '2027-01-01T13:47:07.967Z',
+    lang: 'zh',
+    glossaryFull: {
+      combat_skill: { zh: '戰技', cn: '战技', en: '', pt: '' },
+      skill_point: { zh: '戰技點', cn: '战技点', en: '', pt: '' },
+      basic_attack: { zh: '普通攻擊', cn: '普通攻击', en: '', pt: '' }
+    },
+    lessons: [],
+    drills: [
+      {
+        id: 'F001',
+        category: 'basic',
+        sortOrder: 1,
+        title: '戰技與戰技點',
+        image: '/assets/lesson/points.jpg',
+        summary: '［戰技點］說明',
+        mechanic: '敵方只會受到［戰技］傷害',
+        guides: [{ step: 1, text: '引導 1' }],
+        rewards: []
+      }
+    ],
+    banners: [],
+    events: [],
+    templates: {
+      lessons: [],
+      drills: [
+        {
+          id: 'F001',
+          category: 'basic',
+          sortOrder: 1,
+          title: { zh: '{{term:combat_skill}}與{{term:skill_point}}', cn: '', en: '', pt: '' },
+          image: '/assets/lesson/points.jpg',
+          summary: { zh: '［{{term:skill_point}}］說明', cn: '', en: '', pt: '' },
+          mechanic: { zh: '敵方只會受到［{{term:combat_skill}}］傷害', cn: '', en: '', pt: '' },
+          guides: [{ step: 1, text: { zh: '引導 1', cn: '', en: '', pt: '' } }],
+          rewards: []
+        }
+      ],
+      banners: [],
+      events: []
+    }
+  };
+  const wxObj = {
+    ...makeWx(store),
+    request(opts) {
+      urls.push(opts.url);
+      opts.success({ statusCode: 200, data: serverPayload });
+    }
+  };
+  gameData.__resetForTests();
+  const page = loadLessonPage(t, wxObj);
+  page.onLoad();
+  await gameData.syncGameData('zh');
+  page.applyGameData();
+
+  assert.match(urls[0], /\/api\/game-data\?lang=zh&_t=\d+$/);
+  assert.equal(gameData.getGlossaryMap().break_effect, undefined, '已刪除名詞不得從 DEFAULT_GLOSSARY 回滲');
+  assert.equal(page.data.rows.length, 0, '伺服器回傳空陣列不可退回離線預設教學');
+  assert.equal(page.data.current, null);
+
+  page.onSection({ currentTarget: { dataset: { key: 'training' } } });
+  assert.equal(page.data.current.id, 'F001');
+  assert.deepEqual(page.data.rewards, [], '伺服器空 rewards 不可被寫死獎勵覆蓋');
+  page.onUnload();
+});
+
+test('startLiveSync 駐留期間定期輪詢、相同內容不重複通知，離頁徹底停止', async (t) => {
+  const flushMicro = () => new Promise(r => setImmediate(r));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const store = new Map();
+  let version = 30;
+  let notifyCount = 0;
+  const reqUrls = [];
+  const makePayload = (v, titleZh) => ({
+    version: v,
+    updatedAt: `2027-01-01T14:00:0${v}.000Z`,
+    lang: 'zh',
+    glossaryFull: {
+      term_sys_001: { zh: titleZh, cn: '', en: '', pt: '' }
+    },
+    lessons: [{ id: 'T001', category: 'system', sortOrder: 1, title: titleZh, pages: [] }],
+    drills: [],
+    banners: [],
+    events: [],
+    templates: {
+      lessons: [{ id: 'T001', category: 'system', sortOrder: 1, title: { zh: '{{term:term_sys_001}}', cn: '', en: '', pt: '' }, pages: [] }],
+      drills: [],
+      banners: [],
+      events: []
+    }
+  });
+  let currentPayload = makePayload(version, '智樞');
+  const wxObj = {
+    ...makeWx(store),
+    request(opts) {
+      reqUrls.push(opts.url);
+      opts.success({ statusCode: 200, data: currentPayload });
+    }
+  };
+  gameData.__resetForTests();
+  const unsub = gameData.subscribe(() => { notifyCount += 1; });
+  t.after(() => unsub());
+
+  const page = loadLessonPage(t, wxObj);
+  page.onLoad();
+  page.onShow();
+  await flushMicro();
+  assert.equal(reqUrls.length, 1);
+  assert.equal(notifyCount, 1);
+  assert.equal(page.data.current.title, '智樞');
+
+  // 相同內容再次輪詢 -> 不重複通知
+  t.mock.timers.tick(gameData.LIVE_SYNC_INTERVAL_MS);
+  await flushMicro();
+  assert.equal(reqUrls.length, 2);
+  assert.equal(notifyCount, 1);
+
+  // 伺服器內容更新 -> 下一輪自動同步至畫面
+  version = 31;
+  currentPayload = makePayload(version, '星核樞紐');
+  t.mock.timers.tick(gameData.LIVE_SYNC_INTERVAL_MS);
+  await flushMicro();
+  assert.equal(reqUrls.length, 3);
+  assert.equal(notifyCount, 2);
+  assert.equal(page.data.current.title, '星核樞紐');
+
+  // 離頁後不再發送輪詢請求
+  page.onHide();
+  t.mock.timers.tick(gameData.LIVE_SYNC_INTERVAL_MS * 3);
+  await flushMicro();
+  assert.equal(reqUrls.length, 3);
+});
+
+test('lesson.js onShow 透過 /api/me 同步最新 UID 與伺服器 trainingDone 進度', async (t) => {
+  const flushMicro = () => new Promise(r => setImmediate(r));
+  const store = new Map();
+  store.set('dm2g_session', {
+    token: 'tok_sync',
+    user: { uid: '800000001', username: 'Rimuru', accountType: 'normal', server: 'Asia', serverLocked: true, userData: { trainingDone: {} } }
+  });
+  const seenPaths = [];
+  const wxObj = {
+    ...makeWx(store),
+    request(opts) {
+      const u = new URL(opts.url);
+      seenPaths.push(u.pathname);
+      if (u.pathname === '/api/me') {
+        assert.ok(u.searchParams.get('_t'), '/api/me 應帶 _t 防快取');
+        opts.success({
+          statusCode: 200,
+          data: {
+            user: {
+              uid: '800000001',
+              username: 'Rimuru',
+              accountType: 'normal',
+              server: 'Asia',
+              serverLocked: true,
+              userData: { trainingDone: { F001: true } }
+            }
+          }
+        });
+        return;
+      }
+      opts.fail();
+    }
+  };
+  gameData.__resetForTests();
+  const page = loadLessonPage(t, wxObj);
+  page.onLoad();
+  page.onShow();
+  await flushMicro();
+  assert.ok(seenPaths.includes('/api/me'));
+  assert.equal(page.data.uid, '800000001');
+  assert.equal(page.data.done.F001, true);
+  page.onHide();
+});

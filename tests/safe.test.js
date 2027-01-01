@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
-const { computeSafe, updateSafeArea } = require('../miniprogram/utils/safe');
+const { computeSafe, updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../miniprogram/utils/safe');
 
 // 參考真機截圖為 2622×1206（3x），右邊的靈動島從 x=2470 起。
 const screen = { windowWidth: 874, windowHeight: 402 };
@@ -112,5 +114,90 @@ test('遊戲頁可貼頂但須左讓膠囊，異常或直屏殘留的膠囊資�
     assert.equal(safe.hudTop, 7);
     assert.equal(safe.top, 55);
     assert.equal(safe.capsuleRight, safe.right + 104);
+  }
+});
+
+test('異常直屏視窗（寬小於高）正規化為橫屏安全邊距，避免元素移位', () => {
+  const portraitWin = { windowWidth: 402, windowHeight: 874, safeArea: { left: 0, right: 402, top: 59, bottom: 840 } };
+  const portraitRect = { left: 292, right: 379, top: 64, bottom: 96, height: 32 };
+  const safe = measure(portraitWin, portraitRect);
+  assert.equal(safe.isPortrait, true);
+  assert.equal(safe.left, 59);
+  assert.equal(safe.right, 59);
+  assert.equal(safe.top, 55);
+  assert.equal(safe.bottom, 0);
+  assert.equal(safe.hudTop, 7);
+  assert.equal(safe.capsuleRight, 163);
+});
+
+test('watchSafeArea 監聽 wx.onWindowResize、直屏異常排程有限重量度，轉回橫屏或離頁即清除', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let win = { windowWidth: 402, windowHeight: 874, safeArea: { left: 0, right: 402, top: 59, bottom: 840 } };
+  let rect = { left: 292, right: 379, top: 64, bottom: 96, height: 32 };
+  let resizeCb = null;
+  let offCalls = 0;
+  let onResizeHookCalls = 0;
+  global.wx = {
+    getWindowInfo: () => win,
+    getMenuButtonBoundingClientRect: () => rect,
+    onWindowResize(cb) { resizeCb = cb; },
+    offWindowResize(cb) {
+      offCalls += 1;
+      if (cb === resizeCb) resizeCb = null;
+    }
+  };
+  t.after(() => { delete global.wx; });
+
+  const page = { data: { safeStyle: '' }, setData(patch) { Object.assign(this.data, patch); } };
+  watchSafeArea(page, () => { onResizeHookCalls += 1; });
+  assert.equal(typeof resizeCb, 'function');
+  assert.match(page.data.safeStyle, /--pad-left:59px;--pad-right:59px;--pad-top:55px/);
+  assert.equal(page._safeTimers.length, 3);
+
+  // 模擬微信於 120ms 後恢復正常橫屏，重量度應更新安全區並清空剩餘計時器
+  win = { windowWidth: 874, windowHeight: 402, safeArea: { left: 59, right: 815, top: 0, bottom: 381 } };
+  rect = capsule;
+  t.mock.timers.tick(120);
+  assert.match(page.data.safeStyle, /--pad-top:49px;--pad-bottom:0px|--pad-bottom:21px/);
+  assert.match(page.data.safeStyle, /--pad-capsule-right:121px/);
+  assert.equal(page._safeTimers.length, 0);
+
+  // 視窗變更回呼會先執行頁面 callback，再更新安全區
+  resizeCb({ size: { windowWidth: 932, windowHeight: 430 } });
+  assert.equal(onResizeHookCalls, 1);
+
+  unwatchSafeArea(page);
+  assert.equal(offCalls, 1);
+  assert.equal(resizeCb, null);
+  assert.equal(page._safeTimers.length, 0);
+});
+
+test('app.json 與所有頁面設定皆鎖定強制橫屏與 homePage 重啟策略', () => {
+  const appJson = require('../miniprogram/app.json');
+  assert.equal(appJson.resizable, false);
+  assert.equal(appJson.window.pageOrientation, 'landscape');
+  assert.equal(appJson.window.restartStrategy, 'homePage');
+  for (const route of appJson.pages) {
+    const pageJson = require(`../miniprogram/${route}.json`);
+    assert.equal(pageJson.pageOrientation, 'landscape', route);
+  }
+});
+
+test('app.wxss 含直屏 90° 旋轉防護，所有遊戲頁面 WXSS 不再殘留原始 vh/vw', () => {
+  const root = path.join(__dirname, '../miniprogram');
+  const appWxss = readFileSync(path.join(root, 'app.wxss'), 'utf8');
+  assert.match(appWxss, /@media\s*\(orientation:\s*portrait\)/);
+  assert.match(appWxss, /rotate\(90deg\)/);
+  for (const rel of [
+    'app.wxss',
+    'pages/login/login.wxss',
+    'pages/main/main.wxss',
+    'pages/main/settings.wxss',
+    'pages/game/game.wxss',
+    'pages/lesson/lesson.wxss'
+  ]) {
+    const css = readFileSync(path.join(root, rel), 'utf8');
+    const stripped = rel === 'app.wxss' ? css.replace(/left:\s*100vw\s*!important;/, '') : css;
+    assert.doesNotMatch(stripped, /\d+(?:\.\d+)?v[hw]\b/, `${rel} 不應殘留原始 vh/vw`);
   }
 });

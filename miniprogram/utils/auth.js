@@ -213,7 +213,7 @@ async function fetchSession() {
   const current = getStoredSession();
   if (!current) return null;
   try {
-    const payload = await request('/api/me', {
+    const payload = await request(`/api/me?_t=${Date.now()}`, {
       method: 'GET',
       token: current.token
     });

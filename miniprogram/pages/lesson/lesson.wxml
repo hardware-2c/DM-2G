@@ -94,13 +94,15 @@
           <text class="stage-note">戰鬥關卡尚未接入，此處預覽專屬機制與戰鬥引導</text>
         </view>
       </view>
-      <view class="reward-title">獎勵預覽</view>
-      <view class="rewards">
-        <view wx:for="{{rewards}}" wx:key="icon" class="reward reward-{{index}}">
-          <image class="prize" src="/assets/lesson/{{item.icon}}.png" mode="aspectFit" />
-          <text>{{item.count}}</text><view wx:if="{{done[current.id]}}" class="tick"></view>
+      <block wx:if="{{rewards.length}}">
+        <view class="reward-title">獎勵預覽</view>
+        <view class="rewards">
+          <view wx:for="{{rewards}}" wx:key="icon" class="reward reward-{{index}}">
+            <image class="prize" src="/assets/lesson/{{item.icon}}.png" mode="aspectFit" />
+            <text>{{item.count}}</text><view wx:if="{{done[current.id]}}" class="tick"></view>
+          </view>
         </view>
-      </view>
+      </block>
       <view class="challenge pill {{pressed === 'challenge' ? 'is-pressed' : ''}}" aria-role="button"
         data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{inStage ? uiLabels.backPreview : uiLabels.challenge}}</view>
     </view>

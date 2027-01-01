@@ -6,9 +6,11 @@
     "pages/lesson/lesson",
     "pages/account/account"
   ],
+  "resizable": false,
   "window": {
     "navigationStyle": "custom",
     "pageOrientation": "landscape",
+    "restartStrategy": "homePage",
     "backgroundColor": "#131313",
     "backgroundTextStyle": "light",
     "navigationBarTextStyle": "white"

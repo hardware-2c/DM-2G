@@ -31,6 +31,7 @@
 ## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
+  - **側欄版本顯示**：固定顯示為 `v1.0`（內部 `cms_meta.content_version` 仍持續遞增，供同步與審計使用）。
   - **穩定分支 Preview 網址**：`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新 `develop` 部署，避免停留在舊版固定 deployment URL。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
 - **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（取自 Preview 後台 `content_version = 28`：12 組專有名詞、5 篇教學、1 個戰術訓練 `F001`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改），已套用並透過 MD5 驗證於 Neon `main` 分支（`br-frosty-sea-brfdj2ba`），與 Preview 分支（`br-late-cake-brcexaij`）及小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。

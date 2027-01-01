@@ -61,7 +61,7 @@
       catchtouchstart="onStickStart" catchtouchmove="onStickMove" catchtouchend="onStickEnd" catchtouchcancel="onStickEnd">
       <view class="stick-arrows stick-arrows-shadow"></view>
       <view class="stick-arrows"></view>
-      <view class="stick-knob" style="transform:translate3d({{knobX}}vh,{{knobY}}vh,0)"></view>
+      <view class="stick-knob" style="transform:translate3d({{knobX}}vmin,{{knobY}}vmin,0)"></view>
     </view>
 
     <view class="actions">

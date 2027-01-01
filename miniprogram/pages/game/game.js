@@ -1,12 +1,12 @@
-const { updateSafeArea } = require('../../utils/safe.js');
+const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 const { locate } = require('./field.js');
 const notices = require('../../utils/notices.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
-const { resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
+const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 
-const stickRadius = 6; // vh，16vh 底座扣除搖桿頭的半徑
+const stickRadius = 6; // vmin，16vmin 底座扣除搖桿頭的半徑
 const walkSpeed = 28; // 訓練場每秒移動單位
 const PING_INTERVAL_MS = 5000;
 
@@ -143,6 +143,7 @@ function startLatencyMonitor(page) {
         page.setData(classifyLatency({ ok: false, latencyMs: null }));
         return;
       }
+      gameData.syncGameData();
       probe();
     };
     wx.onNetworkStatusChange(page._netListener);
@@ -171,6 +172,9 @@ function stopStick(page) {
 }
 
 function leaveGame() {
+  this._pageActive = false;
+  unwatchSafeArea(this);
+  gameData.stopLiveSync(this);
   stopStick(this);
   stopLatencyMonitor(this);
   onRelease.call(this);
@@ -208,14 +212,39 @@ Page({
     this.setData(buildHudLabels());
   },
 
+  syncUserSession() {
+    if (this._syncingUser) return Promise.resolve(null);
+    if (!auth.getStoredSession()) return Promise.resolve(null);
+    if (typeof wx === 'undefined' || typeof wx.request !== 'function') return Promise.resolve(null);
+    this._syncingUser = true;
+    return auth.fetchSession()
+      .then((session) => {
+        this._syncingUser = false;
+        if (!this._pageActive || !session || !session.user) return null;
+        const user = session.user;
+        const uid = user.uid ? String(user.uid) : '';
+        if (uid !== this.data.uid) this.setData({ uid });
+        const settings = user.userData && user.userData.settings;
+        if (settings && Number.isInteger(settings.gameLangIndex) && settings.gameLangIndex >= 0 && settings.gameLangIndex < 4) {
+          gameData.setActiveLang(langFromIndex(settings.gameLangIndex));
+        }
+        return session;
+      })
+      .catch(() => {
+        this._syncingUser = false;
+        return null;
+      });
+  },
+
   onLoad() {
     updateSafeArea.call(this);
     this.applyGameData();
   },
   onReady: updateSafeArea,
   onShow() {
+    this._pageActive = true;
     this._openingLesson = false;
-    updateSafeArea.call(this);
+    watchSafeArea(this, () => stopStick(this));
     this.applyGameData();
     const session = auth.getStoredSession();
     const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
@@ -227,8 +256,11 @@ Page({
       this._unsubGameData = gameData.subscribe(() => this.applyGameData());
     }
     if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
-      gameData.syncGameData();
+      gameData.startLiveSync(this);
       startLatencyMonitor(this);
+      if (session) {
+        this.syncUserSession();
+      }
     }
   },
   onResize(event) {
@@ -272,9 +304,11 @@ Page({
       return; // 旋轉中取不到尺寸時，不以錯誤的半徑開始拖動。
     }
     if (!touch || !win || !(win.windowHeight > 0)) return;
+    const rotated = win.windowWidth > 0 && win.windowWidth < win.windowHeight;
+    const shortSide = rotated ? win.windowWidth : win.windowHeight;
     this._stick = {
       id: touch.identifier, x: touch.clientX, y: touch.clientY,
-      radius: win.windowHeight * stickRadius / 100, timer: null
+      rotated, radius: shortSide * stickRadius / 100, timer: null
     };
     this.setData({ dragging: true });
   },
@@ -284,8 +318,10 @@ Page({
     if (!stick) return;
     const touch = event.changedTouches.find(point => point.identifier === stick.id);
     if (!touch) return;
-    const dx = touch.clientX - stick.x;
-    const dy = touch.clientY - stick.y;
+    const rawDx = touch.clientX - stick.x;
+    const rawDy = touch.clientY - stick.y;
+    const dx = stick.rotated ? rawDy : rawDx;
+    const dy = stick.rotated ? (rawDx === 0 ? 0 : -rawDx) : rawDy;
     const distance = Math.hypot(dx, dy);
     // 先結算上一方向的時間，快速轉向或回中也不會漏掉短滑。
     advanceStick(this);

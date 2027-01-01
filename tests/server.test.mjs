@@ -1321,3 +1321,45 @@ test('/api/admin 的 glossaryUsage 與刪除保護納入遊戲介面（ui）引�
   assert.equal(delRes.json.code, 'TERM_IN_USE');
   assert.ok(delRes.json.references.some(r => r.type === 'ui'));
 });
+
+test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞增', async (t) => {
+  const adminHtml = readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8');
+  const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
+  assert.match(adminHtml, /id="sidebarVersion"[^>]*>v1\.0<\/span>/);
+  assert.doesNotMatch(adminHtml, /id="sidebarVersion"[^>]*>版本 v/);
+  assert.match(adminJs, /var ADMIN_APP_VERSION = 'v1\.0';/);
+  assert.match(adminJs, /el\('sidebarVersion'\)\.textContent = ADMIN_APP_VERSION;/);
+  assert.doesNotMatch(adminJs, /'版本 v'\s*\+/);
+
+  const db = createCmsFakeDb();
+  db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
+  __setQueryExecutor(db.exec);
+  const prevKey = process.env.ADMIN_ACCESS_KEY;
+  delete process.env.ADMIN_ACCESS_KEY;
+  t.after(() => {
+    __setQueryExecutor(null);
+    if (prevKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+    else process.env.ADMIN_ACCESS_KEY = prevKey;
+  });
+
+  const loginRes = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass123!' } }, loginRes);
+  const adminAuth = { authorization: `Bearer ${loginRes.json.token}` };
+
+  const beforeRes = makeRes();
+  await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, beforeRes);
+  assert.equal(beforeRes.statusCode, 200);
+  const v0 = beforeRes.json.version;
+
+  const upRes = makeRes();
+  await adminHandler({
+    method: 'POST', headers: adminAuth,
+    body: { entity: 'glossary', action: 'upsert', data: { key: 'version_check', category: 'general', labels: { zh: '測試詞' } } }
+  }, upRes);
+  assert.equal(upRes.statusCode, 200);
+
+  const afterRes = makeRes();
+  await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, afterRes);
+  assert.equal(afterRes.statusCode, 200);
+  assert.equal(afterRes.json.version, v0 + 1);
+});

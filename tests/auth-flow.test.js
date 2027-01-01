@@ -329,10 +329,9 @@ test('微信小程序所有伺服器連線預設皆指向 develop (Preview)', as
   await auth.login('Rimuru', 'password123');
   await gameData.syncGameData('zh');
 
-  assert.deepEqual(requestedUrls, [
-    `${expectedBase}/api/login`,
-    `${expectedBase}/api/game-data?lang=zh`
-  ]);
+  assert.equal(requestedUrls.length, 2);
+  assert.equal(requestedUrls[0], `${expectedBase}/api/login`);
+  assert.match(requestedUrls[1], /^https:\/\/dm-2g-git-develop-rimuru0417tempest-9362\.vercel\.app\/api\/game-data\?lang=zh&_t=\d+$/);
   for (const url of requestedUrls) {
     assert.ok(url.startsWith(`${expectedBase}/`), url);
   }

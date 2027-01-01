@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "教學目錄",
+  "pageOrientation": "landscape",
   "backgroundColor": "#141416",
   "disableScroll": true
 }

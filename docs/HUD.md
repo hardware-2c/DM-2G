@@ -52,3 +52,9 @@
 在專案根目錄執行 `node --test`。WXML 測試預設使用 macOS 微信開發者工具一般版的 `wcc`，其他安裝位置可用 `WCC` 指定執行檔，未安裝時相關項目會標為跳過。
 
 最後以手機左右兩個橫屏方向為準：確認公告、設定、意見回饋及登出共用同一中線；設定頁的叉維持在微信膠囊下方。遊戲頁的地名、小地圖與右上七枚捷徑移至頂部安全線，其中右上七枚捷徑會向左避開微信膠囊，訊號、狀態效果與隊員列則保持在微信膠囊下方；兩側文字、圖示及觸控區都避開靈動島。背景可鋪滿，前景邊距由 `miniprogram/utils/safe.js` 統一計算。
+
+## 強制橫屏與全頁實時同步
+
+- `miniprogram/app.json` 設定 `"resizable": false`、`window.pageOrientation: "landscape"` 與 `window.restartStrategy: "homePage"`，五個分頁（含 `pages/account/account`）的 `.json` 皆顯式指定 `"pageOrientation": "landscape"`。
+- 遊戲樣式統一改用 `vmin` / `vmax`（橫屏時與 `vh` / `vw` 等值），並於 `miniprogram/app.wxss` 加入 `@media (orientation: portrait)` 90° 旋轉鎖定；`safe.js` 在收到微信重置瞬間的異常直屏尺寸時會折算為橫屏邏輯邊距，透過 `watchSafeArea` 監聽 `wx.onWindowResize` 並於 `[120, 350, 700]` ms 有限重量度，搖桿拖動亦自動對應旋轉座標。
+- `app.js` 啟動／切回前景、`main`／`game`／`lesson` 駐留前景期間皆會透過 `gameData.startLiveSync()` 每 5 秒以 `_t` 防快取同步 `/api/game-data`（內容相同不重複重繪，伺服器空陣列／空獎勵與已刪除名詞如實反映，不退回寫死備援），並同步呼叫 `/api/me`（帶 `_t`）更新帳號 UID、語系與訓練進度；離頁時自動停止輪詢與監聽。

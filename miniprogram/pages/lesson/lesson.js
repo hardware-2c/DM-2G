@@ -1,4 +1,4 @@
-const { updateSafeArea } = require('../../utils/safe.js');
+const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease } = require('../../utils/press.js');
 const {
   catalog,
@@ -13,8 +13,14 @@ const {
 } = require('./content.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
-const { resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
+const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const progressKey = 'dm2g_training_local';
+
+const DEFAULT_REWARDS = [
+  { icon: 'special', count: 30 },
+  { icon: 'catalog', count: 5 },
+  { icon: 'adventure', count: 1500 }
+];
 
 const SECTION_TEMPLATES = [
   { id: 'catalog', name: '{{term:lesson_catalog}}' },
@@ -76,6 +82,9 @@ function selection(current, index = 0, rows = [], preserveStage = null) {
   const guides = current && Array.isArray(current.guides)
     ? current.guides.map(item => ({ step: item.step, parts: parseRichText(item.text) }))
     : [];
+  const rewards = !current
+    ? []
+    : (Array.isArray(current.rewards) ? current.rewards : DEFAULT_REWARDS);
   const dots = activeSlide ? current.pages.map((_, i) => i) : [];
   const rowIndex = current ? rows.findIndex(row => row.id === current.id) : -1;
   const hasNext = Boolean(activeSlide && (safeIndex + 1 < current.pages.length || (rowIndex >= 0 && rowIndex + 1 < rows.length)));
@@ -85,7 +94,7 @@ function selection(current, index = 0, rows = [], preserveStage = null) {
     : 0;
   return {
     current, index: safeIndex, slide: activeSlide, slideParts, dots, summary, mechanic, guides,
-    guideIndex, guideItem: guides[guideIndex] || null, hasNext, inStage
+    rewards, guideIndex, guideItem: guides[guideIndex] || null, hasNext, inStage
   };
 }
 
@@ -116,8 +125,8 @@ function computeResolvedSources() {
   const snapshot = gameData.getSnapshot();
   if (snapshot && Array.isArray(snapshot.lessons) && Array.isArray(snapshot.drills)) {
     return {
-      lessons: snapshot.lessons.length ? snapshot.lessons : lessons,
-      drills: snapshot.drills.length ? snapshot.drills : drills
+      lessons: snapshot.lessons,
+      drills: snapshot.drills
     };
   }
   const glossaryMap = gameData.getGlossaryMap();
@@ -146,7 +155,6 @@ Page({
     tabs: initialUi.tabs,
     uiLabels: initialUi.uiLabels,
     done: {},
-    rewards: [{ icon: 'special', count: 30 }, { icon: 'catalog', count: 5 }, { icon: 'adventure', count: 1500 }],
     ...listFor(initialUi.catalogTabs[0])
   },
   applyGameData() {
@@ -171,6 +179,40 @@ Page({
       ...listFor(tab, this.data.query || '', resolved, currentId, this.data.index || 0, preserveStage)
     });
   },
+  syncUserSession() {
+    if (this._syncingUser) return Promise.resolve(null);
+    if (!auth.getStoredSession()) return Promise.resolve(null);
+    if (typeof wx === 'undefined' || typeof wx.request !== 'function') return Promise.resolve(null);
+    this._syncingUser = true;
+    return auth.fetchSession()
+      .then((session) => {
+        this._syncingUser = false;
+        if (!this._pageActive || !session || !session.user) return null;
+        const user = session.user;
+        const patch = {};
+        const uid = user.uid ? String(user.uid) : '';
+        if (uid !== this.data.uid) patch.uid = uid;
+        const cloudDone = user.userData && user.userData.trainingDone;
+        if (cloudDone && typeof cloudDone === 'object') {
+          let localDone = {};
+          try {
+            const saved = wx.getStorageSync ? wx.getStorageSync(progressKey) : null;
+            if (saved && typeof saved === 'object') localDone = saved;
+          } catch (e) { /* ignore storage errors */ }
+          patch.done = { ...cloudDone, ...localDone };
+        }
+        if (Object.keys(patch).length) this.setData(patch);
+        const settings = user.userData && user.userData.settings;
+        if (settings && Number.isInteger(settings.gameLangIndex) && settings.gameLangIndex >= 0 && settings.gameLangIndex < 4) {
+          gameData.setActiveLang(langFromIndex(settings.gameLangIndex));
+        }
+        return session;
+      })
+      .catch(() => {
+        this._syncingUser = false;
+        return null;
+      });
+  },
   onLoad() {
     updateSafeArea.call(this);
     const session = auth.getStoredSession();
@@ -187,25 +229,43 @@ Page({
     }
   },
   onShow() {
-    updateSafeArea.call(this);
+    this._pageActive = true;
+    watchSafeArea(this);
     const session = auth.getStoredSession();
     const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
     if (uid !== this.data.uid) this.setData({ uid });
+    const cloudDone = session && session.user && session.user.userData && session.user.userData.trainingDone;
+    if (cloudDone && typeof cloudDone === 'object') {
+      let localDone = {};
+      try {
+        const saved = wx.getStorageSync ? wx.getStorageSync(progressKey) : null;
+        if (saved && typeof saved === 'object') localDone = saved;
+      } catch (e) { /* ignore storage errors */ }
+      const merged = { ...cloudDone, ...localDone };
+      if (Object.keys(merged).length) this.setData({ done: merged });
+    }
     this.applyGameData();
     if (!this._unsubGameData) {
       this._unsubGameData = gameData.subscribe(() => this.applyGameData());
     }
     if (typeof wx !== 'undefined' && typeof wx.request === 'function') {
-      gameData.syncGameData();
+      gameData.startLiveSync(this);
+      this.syncUserSession();
     }
   },
   onReady: updateSafeArea,
   onResize: updateSafeArea,
   onHide() {
+    this._pageActive = false;
+    unwatchSafeArea(this);
+    gameData.stopLiveSync(this);
     cleanupSubscription(this);
     onRelease.call(this);
   },
   onUnload() {
+    this._pageActive = false;
+    unwatchSafeArea(this);
+    gameData.stopLiveSync(this);
     cleanupSubscription(this);
   },
   onPress,
