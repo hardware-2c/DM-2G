@@ -995,6 +995,20 @@ select.input {
   text-align: center;
 }
 
+/* Category semantic colors */
+.chip.cat-battle { background: #fdecec; color: #b42318; border: 1px solid #f5c2c0; }
+.chip.cat-adventure { background: #e6f7ee; color: #146c43; border: 1px solid #b7e4cc; }
+.chip.cat-system { background: #e8f0ff; color: #1d4ed8; border: 1px solid #bfd4ff; }
+.chip.cat-item { background: #fef3dc; color: #9a5306; border: 1px solid #f3d497; }
+.chip.cat-story { background: #f2ebff; color: #6938c7; border: 1px solid #d8c5fc; }
+.chip.cat-general { background: #eef1f6; color: #475467; border: 1px solid #d2dae4; }
+
+.category-filter-select {
+  width: 140px;
+  height: 36px;
+  font-size: 13px;
+}
+
 /* Filter bar & glossary helpers */
 .filter-bar {
   background: #ffffff;
@@ -1041,6 +1055,76 @@ select.input {
   background: #2958d1;
   border-color: #2958d1;
   color: #ffffff;
+}
+
+.filter-pill.cat-battle { background: #fdecec; color: #b42318; border-color: #f5c2c0; }
+.filter-pill.cat-battle:hover { background: #fbdada; border-color: #eaa4a1; }
+.filter-pill.cat-battle.active { background: #c83228; border-color: #c83228; color: #ffffff; }
+
+.filter-pill.cat-adventure { background: #e6f7ee; color: #146c43; border-color: #b7e4cc; }
+.filter-pill.cat-adventure:hover { background: #d4f0e1; border-color: #93d4b2; }
+.filter-pill.cat-adventure.active { background: #197a4b; border-color: #197a4b; color: #ffffff; }
+
+.filter-pill.cat-system { background: #e8f0ff; color: #1d4ed8; border-color: #bfd4ff; }
+.filter-pill.cat-system:hover { background: #d8e5ff; border-color: #9ab9fa; }
+.filter-pill.cat-system.active { background: #2558d4; border-color: #2558d4; color: #ffffff; }
+
+.filter-pill.cat-item { background: #fef3dc; color: #9a5306; border-color: #f3d497; }
+.filter-pill.cat-item:hover { background: #fde8be; border-color: #e9be69; }
+.filter-pill.cat-item.active { background: #b86407; border-color: #b86407; color: #ffffff; }
+
+.filter-pill.cat-story { background: #f2ebff; color: #6938c7; border-color: #d8c5fc; }
+.filter-pill.cat-story:hover { background: #e7dcff; border-color: #bfa3f7; }
+.filter-pill.cat-story.active { background: #6d3cc9; border-color: #6d3cc9; color: #ffffff; }
+
+.filter-pill.cat-general { background: #eef1f6; color: #475467; border-color: #d2dae4; }
+.filter-pill.cat-general:hover { background: #e1e6ef; border-color: #bcc6d6; }
+.filter-pill.cat-general.active { background: #4b5565; border-color: #4b5565; color: #ffffff; }
+
+.rules-panel {
+  background: #ffffff;
+  border: 1px solid #d5dbe6;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.rules-panel summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #363d49;
+  user-select: none;
+  list-style-position: inside;
+}
+
+.rules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0f5;
+}
+
+.rule-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4b5260;
+  min-width: 0;
+}
+
+.cat-rule-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #4b5260;
+  line-height: 1.4;
+  flex-wrap: wrap;
 }
 
 .filter-meta {
@@ -1103,10 +1187,15 @@ select.input {
     width: 100%;
   }
 
+  .category-filter-select,
   .search-input {
     flex: 1 1 100%;
     width: 100%;
     height: 40px;
+  }
+
+  .rules-grid {
+    grid-template-columns: 1fr;
   }
 
   .topbar-right .btn-sm {

@@ -10,12 +10,12 @@
     { code: 'pt', label: 'Português (pt)' }
   ];
   var GLOSSARY_CATS = [
-    { id: 'battle', label: '戰鬥' },
-    { id: 'adventure', label: '冒險' },
-    { id: 'system', label: '系統' },
-    { id: 'item', label: '道具' },
-    { id: 'story', label: '劇情' },
-    { id: 'general', label: '一般' }
+    { id: 'system', label: '系統', rule: '各種按鈕點擊的名稱' },
+    { id: 'item', label: '道具', rule: '可以放進背包的算道具' },
+    { id: 'battle', label: '戰鬥', rule: '與戰鬥系統計算相關的算戰鬥' },
+    { id: 'story', label: '劇情', rule: '只在劇情中使用的算劇情' },
+    { id: 'adventure', label: '冒險', rule: '會在平時遊玩的時候（非戰鬥）使用的算冒險' },
+    { id: 'general', label: '一般', rule: '其他分類到一般' }
   ];
   var LESSON_CATS = [
     { id: 'battle', label: '戰鬥' },
@@ -204,6 +204,31 @@
     return id || '—';
   }
 
+  function categoryRule(id) {
+    for (var i = 0; i < GLOSSARY_CATS.length; i++) {
+      if (GLOSSARY_CATS[i].id === id) return GLOSSARY_CATS[i].rule || '';
+    }
+    return '';
+  }
+
+  function syncCategorySelect() {
+    var sel = el('categoryFilterSelect');
+    if (!sel) return;
+    var counts = { all: state.glossary.length };
+    GLOSSARY_CATS.forEach(function (c) { counts[c.id] = 0; });
+    state.glossary.forEach(function (term) {
+      counts[term.category] = (counts[term.category] || 0) + 1;
+    });
+    clearNode(sel);
+    var options = [{ id: 'all', label: '全部分類' }].concat(GLOSSARY_CATS);
+    options.forEach(function (c) {
+      var opt = h('option', { value: c.id, text: c.label + ' (' + (counts[c.id] || 0) + ')' });
+      if ((state.glossaryCategory || 'all') === c.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.value = state.glossaryCategory || 'all';
+  }
+
   function emptyLoc() {
     return { zh: '', cn: '', en: '', pt: '' };
   }
@@ -324,6 +349,11 @@
     var meta = TAB_META[state.tab];
     el('pageTitle').textContent = meta.title;
     el('pageSubtitle').textContent = meta.subtitle;
+    var catSel = el('categoryFilterSelect');
+    if (catSel) {
+      catSel.hidden = state.tab !== 'glossary';
+      if (state.tab === 'glossary') syncCategorySelect();
+    }
     var createBtn = el('createBtn');
     if (meta.addText) {
       createBtn.hidden = false;
@@ -370,9 +400,10 @@
     var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_CATS);
     allCats.forEach(function (c) {
       var isActive = activeCat === c.id;
+      var cls = 'filter-pill' + (c.id !== 'all' ? ' cat-' + c.id : '') + (isActive ? ' active' : '');
       pills.appendChild(h('button', {
         type: 'button',
-        className: 'filter-pill' + (isActive ? ' active' : ''),
+        className: cls,
         'data-cat': c.id,
         'aria-pressed': isActive ? 'true' : 'false',
         text: c.label + ' (' + (catCounts[c.id] || 0) + ')',
@@ -420,6 +451,18 @@
       h('div', { className: 'filter-meta' }, metaChildren)
     ]));
 
+    var rulesGrid = h('div', { className: 'rules-grid' });
+    GLOSSARY_CATS.forEach(function (c) {
+      rulesGrid.appendChild(h('div', { className: 'rule-item' }, [
+        h('span', { className: 'chip cat-' + c.id, text: c.label }),
+        h('span', { text: c.rule })
+      ]));
+    });
+    mount.appendChild(h('details', { className: 'rules-panel', open: 'open' }, [
+      h('summary', { text: '分類規則' }),
+      rulesGrid
+    ]));
+
     if (!rows.length) {
       mount.appendChild(h('div', { className: 'empty-state' }, [
         h('div', { text: '找不到符合條件的專有名詞' })
@@ -439,7 +482,7 @@
       var refs = state.glossaryUsage[term.key] || [];
       tbody.appendChild(h('tr', null, [
         h('td', { className: 'mono sticky-col', text: term.key }),
-        h('td', { className: 'nowrap' }, [h('span', { className: 'chip chip-muted', text: categoryLabel(GLOSSARY_CATS, term.category) })]),
+        h('td', { className: 'nowrap' }, [h('span', { className: 'chip cat-' + term.category, text: categoryLabel(GLOSSARY_CATS, term.category) })]),
         h('td', { className: 'nowrap', text: term.labels.zh }),
         renderOptionalLangCell(term.labels.cn),
         renderOptionalLangCell(term.labels.en),
@@ -501,7 +544,7 @@
         ]),
         h('div', { className: 'row-actions' }, [
           h('span', { className: 'mono', text: lesson.id }),
-          h('span', { className: 'chip chip-muted', text: categoryLabel(LESSON_CATS, lesson.category) }),
+          h('span', { className: 'chip cat-' + lesson.category, text: categoryLabel(LESSON_CATS, lesson.category) }),
           h('span', { className: 'chip chip-muted', text: (lesson.pages ? lesson.pages.length : 0) + ' 頁' })
         ]),
         h('p', { className: 'item-card-body', text: preview }),
@@ -863,6 +906,10 @@
       var noteInput = h('input', { className: 'input', type: 'text', value: d.note || '', placeholder: '術語用途備註' });
       noteInput.addEventListener('input', function () { d.note = noteInput.value; });
 
+      var catBadge = h('span', { className: 'chip cat-' + d.category, text: categoryLabel(GLOSSARY_CATS, d.category) });
+      var catRuleText = h('span', { text: categoryRule(d.category) });
+      var catRuleHint = h('div', { className: 'cat-rule-hint' }, [catBadge, catRuleText]);
+
       mount.appendChild(h('div', { className: 'grid-2' }, [
         h('label', { className: 'field' }, [
           h('span', { className: 'field-label', text: '名詞鍵值 key（系統生成）' }),
@@ -871,7 +918,13 @@
         ]),
         h('label', { className: 'field' }, [
           h('span', { className: 'field-label', text: '分類 *' }),
-          makeSelect(GLOSSARY_CATS, d.category, function (v) { d.category = v; })
+          makeSelect(GLOSSARY_CATS, d.category, function (v) {
+            d.category = v;
+            catBadge.className = 'chip cat-' + v;
+            catBadge.textContent = categoryLabel(GLOSSARY_CATS, v);
+            catRuleText.textContent = categoryRule(v);
+          }),
+          catRuleHint
         ])
       ]));
 
@@ -1233,6 +1286,14 @@
     el('menuToggleBtn').addEventListener('click', function () { setDrawerOpen(true); });
     el('sidebarCloseBtn').addEventListener('click', function () { setDrawerOpen(false); });
     el('drawerBackdrop').addEventListener('click', function () { setDrawerOpen(false); });
+
+    var catSel = el('categoryFilterSelect');
+    if (catSel) {
+      catSel.addEventListener('change', function () {
+        state.glossaryCategory = catSel.value || 'all';
+        renderActiveTab();
+      });
+    }
 
     el('searchInput').addEventListener('input', function () {
       state.search = el('searchInput').value || '';

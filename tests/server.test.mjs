@@ -37,6 +37,7 @@ import {
   buildGlossaryMap,
   computeGlossaryUsage,
   generateTermKey,
+  GLOSSARY_CATEGORY_RULES,
   normalizeLang,
   resolveGlossaryText,
   validateBannerInput,
@@ -1194,10 +1195,27 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
       assert.doesNotMatch(text, pat, `server/public/${name} 不應含 ${pat}`);
     }
   }
+  const adminHtml = readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8');
+  const adminCss = readFileSync(path.join(repoRoot, 'server/public/admin.css'), 'utf8');
   const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
+  assert.match(adminHtml, /id="categoryFilterSelect"/);
   assert.match(adminJs, /glossaryCategory/);
   assert.match(adminJs, /待補/);
   assert.match(adminJs, /儲存後由系統自動生成/);
+  assert.deepEqual(GLOSSARY_CATEGORY_RULES, {
+    system: '各種按鈕點擊的名稱',
+    item: '可以放進背包的算道具',
+    battle: '與戰鬥系統計算相關的算戰鬥',
+    story: '只在劇情中使用的算劇情',
+    adventure: '會在平時遊玩的時候（非戰鬥）使用的算冒險',
+    general: '其他分類到一般'
+  });
+  for (const [cat, rule] of Object.entries(GLOSSARY_CATEGORY_RULES)) {
+    assert.match(adminCss, new RegExp(`\\.chip\\.cat-${cat}\\b`), `admin.css 缺少 .chip.cat-${cat}`);
+    assert.match(adminCss, new RegExp(`\\.filter-pill\\.cat-${cat}\\b`), `admin.css 缺少 .filter-pill.cat-${cat}`);
+    assert.ok(adminJs.includes(rule), `admin.js 缺少分類規則：${rule}`);
+  }
+  assert.match(adminJs, /cat-/);
 
   const accountHtml = readFileSync(path.join(repoRoot, 'server/public/index.html'), 'utf8');
   const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
@@ -1206,12 +1224,16 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
   assert.match(accountJs, /el\('topbarLoginBtn'\)\.hidden = !isLogin/);
   assert.match(accountJs, /el\('quickLogoutBtn'\)\.hidden = !isPortal/);
 
-  assert.match(readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8'), /noindex,\s*nofollow,\s*noarchive/);
+  assert.match(adminHtml, /noindex,\s*nofollow,\s*noarchive/);
   assert.match(readFileSync(path.join(repoRoot, 'server/public/robots.txt'), 'utf8'), /Disallow:\s*\/admin/);
 
   const vercelJson = JSON.parse(readFileSync(path.join(repoRoot, 'server/vercel.json'), 'utf8'));
   assert.ok(vercelJson.rewrites.some(r => r.source === '/admin' && r.destination === '/admin.html'));
   assert.ok(vercelJson.headers.some(h => h.source === '/api/admin'));
+  for (const src of ['/admin.js', '/admin.css', '/account.js', '/account.css']) {
+    const entry = vercelJson.headers.find(h => h.source === src);
+    assert.ok(entry && entry.headers.some(kv => kv.key === 'Cache-Control' && kv.value === 'no-store'), `${src} 應設定 Cache-Control: no-store`);
+  }
 
   for (const name of ['index.html', 'account.js', 'account.css']) {
     const text = readFileSync(path.join(repoRoot, 'server/public', name), 'utf8');

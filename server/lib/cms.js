@@ -3,6 +3,14 @@ import { HttpError } from './http.js';
 
 export const SUPPORTED_LANGS = Object.freeze(['zh', 'cn', 'en', 'pt']);
 export const GLOSSARY_CATEGORIES = Object.freeze(['battle', 'adventure', 'system', 'item', 'story', 'general']);
+export const GLOSSARY_CATEGORY_RULES = Object.freeze({
+  system: '各種按鈕點擊的名稱',
+  item: '可以放進背包的算道具',
+  battle: '與戰鬥系統計算相關的算戰鬥',
+  story: '只在劇情中使用的算劇情',
+  adventure: '會在平時遊玩的時候（非戰鬥）使用的算冒險',
+  general: '其他分類到一般'
+});
 export const LESSON_CATEGORIES = Object.freeze(['battle', 'adventure', 'system']);
 export const DRILL_CATEGORIES = Object.freeze(['basic', 'break', 'special']);
 export const BANNER_TYPES = Object.freeze(['character', 'weapon', 'standard', 'special']);
