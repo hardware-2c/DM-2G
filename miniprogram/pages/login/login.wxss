@@ -1,0 +1,101 @@
+.login {
+  position: relative;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  background-color: #131313;
+  overflow: hidden;
+}
+
+/* 兩個階段的共用層：以 opacity 漸入／漸出 */
+.layer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  right: var(--right);
+  box-sizing: border-box;
+  padding: var(--top) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.layer.is-in {
+  opacity: 1;
+}
+
+.layer.is-out {
+  opacity: 0;
+}
+
+/* ---------- LOGO 階段 ---------- */
+.logo-text {
+  font-size: 12vh;
+  font-weight: 700;
+  letter-spacing: 2vh;
+  color: #ffffff;
+}
+
+/* ---------- 警告階段（橫屏） ---------- */
+.warning-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 84vw;
+  margin: 0 auto;
+}
+
+.warning-title {
+  text-align: center;
+  font-size: 5.2vh;
+  font-weight: 700;
+  letter-spacing: 0.2vh;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.warning-divider {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 3.4vh;
+  margin-bottom: 3.8vh;
+}
+
+.divider-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4vh;
+  height: 2.4vh;
+  flex-shrink: 0;
+}
+
+.divider-diamond {
+  width: 1.2vh;
+  height: 1.2vh;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  transform: rotate(45deg);
+  box-sizing: border-box;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.divider-line {
+  flex: 1;
+  height: 1px;
+  margin: 0 0.6vh;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.10));
+}
+
+.warning-body {
+  text-align: center;
+  font-size: 3.2vh;
+  line-height: 1.75;
+  letter-spacing: 0.04em;
+  color: #f2f2f2;
+}

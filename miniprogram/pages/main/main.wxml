@@ -1,0 +1,312 @@
+<view class="main-bg ui-screen {{showEntry ? 'is-entry' : ''}}" style="{{safeStyle}}"
+  bindtouchend="onRelease" bindtouchcancel="onRelease">
+  <text wx:if="{{!loggedIn && !showLogin}}" class="main-title">背景</text>
+
+  <block wx:if="{{loggedIn}}">
+    <view wx:if="{{!showEntry}}" class="start-surface safe-frame {{pressed === 'start' ? 'is-pressed' : ''}}" aria-role="button" aria-label="開始遊戲"
+      data-key="start" bindtouchstart="onPress" catchtap="onBlankTap">
+      <text class="start-title">開始遊戲</text>
+    </view>
+    <view wx:else class="entry-surface safe-frame {{entryPressed ? 'is-pressed' : ''}}"
+      aria-role="button" aria-label="點選進入" data-key="entry"
+      bindtouchstart="onEntryTouch" bindtouchend="onEntryTouch" bindtouchcancel="onEntryTouch"
+      catchtap="onEntryTap">
+      <view class="entry-bar">
+        <text class="entry-text">點選進入</text>
+      </view>
+    </view>
+    <view wx:if="{{!showEntry}}" class="server-bar">
+      <view class="server-pill {{pressed === 'serverPill' ? 'is-pressed' : ''}}" aria-role="button"
+        aria-label="伺服器 {{server || '請選擇伺服器'}}" data-key="serverPill"
+        bindtouchstart="onPress" catchtap="onServerPillTap">
+        <view class="server-pill-badge"></view>
+        <text class="server-pill-text">{{server || '請選擇伺服器'}}</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 同一列覆蓋所有登入階段，工具按鍵不會觸發整頁點按。 -->
+  <view wx:if="{{!showLogin}}" class="corner-nav" catchtap="noop">
+    <view class="nav-item {{pressed === 'notice' ? 'is-pressed' : ''}}" aria-role="button" aria-label="公告"
+      data-key="notice" data-label="公告" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <image class="nav-icon ink-icon" src="/assets/icons/notice.png" mode="aspectFit" />
+      <text class="nav-label">公告</text>
+    </view>
+    <view wx:if="{{!loggedIn}}" class="nav-item {{pressed === 'login' ? 'is-pressed' : ''}}" aria-role="button" aria-label="登入"
+      data-key="login" bindtouchstart="onPress" catchtap="onLoginTap">
+      <image class="nav-icon ink-icon" src="/assets/icons/login.png" mode="aspectFit" />
+      <text class="nav-label">登入</text>
+    </view>
+    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'settings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="設定"
+      data-key="settings" bindtouchstart="onPress" catchtap="onSettingsTap">
+      <image class="nav-icon ink-icon" src="/assets/icons/settings.png" mode="aspectFit" />
+      <text class="nav-label">設定</text>
+    </view>
+    <view wx:if="{{loggedIn && showEntry}}" class="nav-item {{pressed === 'feedback' ? 'is-pressed' : ''}}" aria-role="button" aria-label="意見回饋"
+      data-key="feedback" data-label="意見回饋" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <image class="nav-icon ink-icon" src="/assets/icons/feedback.png" mode="aspectFit" />
+      <text class="nav-label">意見回饋</text>
+    </view>
+    <view wx:if="{{loggedIn}}" class="nav-item {{pressed === 'logout' ? 'is-pressed' : ''}}" aria-role="button" aria-label="登出"
+      data-key="logout" bindtouchstart="onPress" catchtap="onLogoutTap">
+      <image class="nav-icon ink-icon" src="/assets/icons/logout.png" mode="aspectFit" />
+      <text class="nav-label">登出</text>
+    </view>
+  </view>
+
+  <!-- 已登入進入背景頁：頂部歡迎提示（由屏幕頂部滑下、2 秒後返回） -->
+  <view wx:if="{{showWelcomeBanner}}" class="welcome-frame" catchtap="noop">
+    <view class="welcome-banner {{bannerIn ? 'is-in' : 'is-out'}}">
+      <view class="banner-icon"></view>
+      <text class="banner-text">{{accountLabel ? accountLabel + '，' : ''}}歡迎進入遊戲</text>
+    </view>
+  </view>
+
+  <!-- 設定（直接覆蓋顯示，不從右邊滑入；半透明磨砂） -->
+  <view wx:if="{{showSettings}}" class="settings safe-padding" catchtap="noop">
+    <view class="settings-bg"></view>
+
+    <view class="side">
+      <view class="side-top">
+        <image class="mini-gear" src="/assets/icons/settings.png" mode="aspectFit" />
+        <view class="side-titles">
+          <text class="side-title">設定</text>
+          <text class="side-current">{{tabLabel}}</text>
+        </view>
+      </view>
+
+      <view class="side-icons">
+        <view wx:for="{{tabs}}" wx:key="id" class="side-icon {{tab === item.id ? 'active' : ''}} {{pressed === item.id ? 'is-pressed' : ''}}"
+          aria-role="button" aria-label="{{item.label}}" data-key="{{item.id}}" bindtouchstart="onPress" catchtap="onTabTap">
+          <image class="side-icon-img ink-icon" src="/assets/icons/tab_{{item.id}}.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
+    <view class="content">
+      <block wx:if="{{tab === 'sound'}}">
+        <view class="section-head">
+          <text class="section-title">聲音設定</text>
+          <view class="section-rule"></view>
+        </view>
+        <view class="rows">
+          <view class="row">
+            <view class="row-label">整體音量</view>
+            <view class="row-value">
+              <view class="volume-control">
+                <view class="speaker-mini"></view>
+                <slider class="vol-slider {{pressed === 'volAll' ? 'is-pressed' : ''}}" min="0" max="10" step="1" value="{{volAll}}"
+                  activeColor="{{pressed === 'volAll' ? '#d8c597' : '#f0a13c'}}" backgroundColor="#d9d9db" block-size="16" block-color="{{pressed === 'volAll' ? '#d8c597' : '#ffffff'}}"
+                  bindtouchstart="onPress" bindchange="onVolumeChange" data-key="volAll" />
+                <text class="vol-num">{{volAll}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view class="section-head section-gap">
+          <text class="section-title">音量平衡</text>
+          <view class="section-rule"></view>
+        </view>
+        <view class="rows">
+          <view class="row">
+            <view class="row-label">音樂音量</view>
+            <view class="row-value">
+              <view class="volume-control">
+                <view class="speaker-mini"></view>
+                <slider class="vol-slider {{pressed === 'volMusic' ? 'is-pressed' : ''}}" min="0" max="10" step="1" value="{{volMusic}}"
+                  activeColor="{{pressed === 'volMusic' ? '#d8c597' : '#f0a13c'}}" backgroundColor="#d9d9db" block-size="16" block-color="{{pressed === 'volMusic' ? '#d8c597' : '#ffffff'}}"
+                  bindtouchstart="onPress" bindchange="onVolumeChange" data-key="volMusic" />
+                <text class="vol-num">{{volMusic}}</text>
+              </view>
+            </view>
+          </view>
+          <view class="row">
+            <view class="row-label">語音音量</view>
+            <view class="row-value">
+              <view class="volume-control">
+                <view class="speaker-mini"></view>
+                <slider class="vol-slider {{pressed === 'volVoice' ? 'is-pressed' : ''}}" min="0" max="10" step="1" value="{{volVoice}}"
+                  activeColor="{{pressed === 'volVoice' ? '#d8c597' : '#f0a13c'}}" backgroundColor="#d9d9db" block-size="16" block-color="{{pressed === 'volVoice' ? '#d8c597' : '#ffffff'}}"
+                  bindtouchstart="onPress" bindchange="onVolumeChange" data-key="volVoice" />
+                <text class="vol-num">{{volVoice}}</text>
+              </view>
+            </view>
+          </view>
+          <view class="row">
+            <view class="row-label">音效音量</view>
+            <view class="row-value">
+              <view class="volume-control">
+                <view class="speaker-mini"></view>
+                <slider class="vol-slider {{pressed === 'volSfx' ? 'is-pressed' : ''}}" min="0" max="10" step="1" value="{{volSfx}}"
+                  activeColor="{{pressed === 'volSfx' ? '#d8c597' : '#f0a13c'}}" backgroundColor="#d9d9db" block-size="16" block-color="{{pressed === 'volSfx' ? '#d8c597' : '#ffffff'}}"
+                  bindtouchstart="onPress" bindchange="onVolumeChange" data-key="volSfx" />
+                <text class="vol-num">{{volSfx}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <block wx:elif="{{tab === 'lang'}}">
+        <view class="section-head">
+          <text class="section-title">語言設定</text>
+          <view class="section-rule"></view>
+        </view>
+        <view class="rows">
+          <picker class="picker-wrap {{pressed === 'gameLang' ? 'is-pressed' : ''}}" data-key="gameLang"
+            bindtouchstart="onPress" bindcancel="onRelease" mode="selector" range="{{gameLangs}}" value="{{gameLangIndex}}" bindchange="onGameLangChange">
+            <view class="row">
+              <view class="row-label">遊戲語言</view>
+              <view class="row-value">
+                <text class="picker-text">{{gameLangs[gameLangIndex]}}</text>
+                <view class="caret"></view>
+              </view>
+            </view>
+          </picker>
+          <picker class="picker-wrap {{pressed === 'voiceLang' ? 'is-pressed' : ''}}" data-key="voiceLang"
+            bindtouchstart="onPress" bindcancel="onRelease" mode="selector" range="{{voiceLangs}}" value="{{voiceLangIndex}}" bindchange="onVoiceLangChange">
+            <view class="row">
+              <view class="row-label">語音語言</view>
+              <view class="row-value">
+                <text class="picker-text">{{voiceLangs[voiceLangIndex]}}</text>
+                <view class="caret"></view>
+              </view>
+            </view>
+          </picker>
+        </view>
+      </block>
+
+      <block wx:elif="{{tab === 'account'}}">
+        <view class="section-head">
+          <text class="section-title">帳號設定</text>
+          <view class="section-rule"></view>
+        </view>
+        <view class="rows">
+          <view class="row row--readonly">
+            <view class="row-label">帳號資訊</view>
+            <view class="row-value"><text class="picker-text">{{accountLabel ? accountLabel + accountTypeLabel : '—'}}</text></view>
+          </view>
+          <view class="row row--readonly">
+            <view class="row-label">伺服器 / UID</view>
+            <view class="row-value"><text class="picker-text">{{server || '未選擇'}} / {{uid || '—'}}</text></view>
+          </view>
+          <view class="row {{pressed === 'userCenter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="使用者中心"
+            data-key="userCenter" data-label="使用者中心" bindtouchstart="onPress" catchtap="onUserCenterTap">
+            <view class="row-label">使用者中心</view>
+            <view class="row-value">
+              <text class="picker-text">點選前往</text>
+              <view class="chevron"></view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view class="close-x {{pressed === 'closeSettings' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉設定"
+      data-key="closeSettings" bindtouchstart="onPress" catchtap="onSettingsCloseTap">
+      <image class="close-glyph ink-icon" src="/assets/icons/close.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- 登出確認：確定切換帳號？ -->
+  <view wx:if="{{showLogoutConfirm}}" class="logout-mask safe-padding" catchtap="noop">
+    <view class="logout-dialog" catchtap="noop">
+      <text class="logout-title">確定切換帳號？</text>
+      <view class="logout-actions">
+        <view class="logout-btn logout-btn--cancel {{pressed === 'cancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="取消"
+          data-key="cancel" bindtouchstart="onPress" catchtap="onLogoutCancelTap">
+          <text class="logout-btn-text logout-btn-text--cancel">取消</text>
+        </view>
+        <view class="logout-btn logout-btn--confirm {{pressed === 'confirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="確定"
+          data-key="confirm" bindtouchstart="onPress" catchtap="onLogoutConfirmTap">
+          <text class="logout-btn-text logout-btn-text--confirm">確定</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 首次登入：伺服器清單（選定後不可更改） -->
+  <view wx:if="{{showServerModal}}" class="server-mask safe-padding" catchtap="noop">
+    <view class="server-frame" catchtap="noop">
+      <view class="server-dialog">
+        <view class="server-body">
+          <text class="server-title">伺服器清單</text>
+          <view class="server-divider">
+            <view class="server-rule-line"></view>
+            <view class="server-dot-tiny"></view>
+            <view class="server-dot-mid"></view>
+            <view class="server-dot-ring"></view>
+            <view class="server-dot-mid"></view>
+            <view class="server-dot-tiny"></view>
+            <view class="server-rule-line"></view>
+          </view>
+          <view class="server-grid">
+            <view wx:for="{{serverOptions}}" wx:key="id"
+              class="server-option {{pendingServer === item.id ? 'selected' : ''}} {{pressed === item.key ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="{{item.id}}"
+              data-key="{{item.key}}" data-server="{{item.id}}"
+              bindtouchstart="onPress" catchtap="onServerOptionTap">
+              <view class="server-radio"></view>
+              <text class="server-option-label">{{item.id}}</text>
+            </view>
+          </view>
+          <text class="server-hint">首次登入須選擇伺服器，選定後無法更改</text>
+        </view>
+        <view class="server-footer">
+          <view class="server-watermark"></view>
+          <view class="server-btn {{pressed === 'serverCancel' ? 'is-pressed' : ''}}" aria-role="button" aria-label="取消"
+            data-key="serverCancel" bindtouchstart="onPress" catchtap="onServerCancelTap">
+            <view class="server-btn-badge server-btn-badge--cancel"></view>
+            <text class="server-btn-text">取消</text>
+          </view>
+          <view class="server-btn server-btn--right {{pressed === 'serverConfirm' ? 'is-pressed' : ''}}" aria-role="button" aria-label="確認"
+            data-key="serverConfirm" bindtouchstart="onPress" catchtap="onServerConfirmTap">
+            <view class="server-btn-badge server-btn-badge--confirm"></view>
+            <text class="server-btn-text">{{serverSubmitting ? '鎖定中…' : '確認'}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 未登入：登入面板（進入背景頁時自動檢查） -->
+  <view wx:if="{{showLogin}}" class="login-mask safe-padding" catchtap="noop">
+    <view class="login-panel" catchtap="noop">
+      <view class="panel-header">
+        <view class="panel-key {{pressed === 'back' ? 'is-pressed' : ''}}" aria-role="button" aria-label="返回"
+          data-key="back" bindtouchstart="onPress" catchtap="onLoginCloseTap">
+          <image class="panel-glyph ink-icon" src="/assets/icons/back.png" mode="aspectFit" />
+        </view>
+        <view class="panel-key {{pressed === 'closeLogin' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉登入"
+          data-key="closeLogin" bindtouchstart="onPress" catchtap="onLoginCloseTap">
+          <image class="panel-glyph ink-icon" src="/assets/icons/close-panel.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="panel-inputs">
+        <input class="login-input" placeholder="輸入使用者名稱（3-64字元）" placeholder-class="login-placeholder" value="{{account}}" bindinput="onAccountInput" />
+        <input class="login-input login-input--gap" password="{{true}}" placeholder="輸入密碼" placeholder-class="login-placeholder" value="{{password}}" bindinput="onPasswordInput" />
+        <input wx:if="{{authMode === 'register'}}" class="login-input login-input--gap" password="{{true}}" placeholder="再次輸入密碼" placeholder-class="login-placeholder" value="{{confirmPassword}}" bindinput="onConfirmPasswordInput" />
+      </view>
+
+      <text wx:if="{{authError}}" class="login-error">{{authError}}</text>
+
+      <view class="panel-links">
+        <block wx:if="{{authMode === 'login'}}">
+          <view class="link-orange {{pressed === 'register' ? 'is-pressed' : ''}}" aria-role="button" aria-label="立即註冊"
+            data-key="register" bindtouchstart="onPress" catchtap="onSwitchAuthMode">立即註冊</view>
+          <view class="link-orange {{pressed === 'forgot' ? 'is-pressed' : ''}}" aria-role="button" aria-label="忘記密碼"
+            data-key="forgot" data-label="忘記密碼" bindtouchstart="onPress" catchtap="onPreviewTap">忘記密碼</view>
+        </block>
+        <view wx:else class="link-orange {{pressed === 'switchLogin' ? 'is-pressed' : ''}}" aria-role="button" aria-label="返回登入"
+          data-key="switchLogin" bindtouchstart="onPress" catchtap="onSwitchAuthMode">已有帳號？返回登入</view>
+      </view>
+
+      <view class="btn-enter {{pressed === 'enter' ? 'is-pressed' : ''}}" aria-role="button" aria-label="進入遊戲"
+        data-key="enter" bindtouchstart="onPress" catchtap="onEnterGameTap">
+        <text class="btn-enter-text">{{submitting ? '處理中…' : (authMode === 'register' ? '註冊並登入' : '進入遊戲')}}</text>
+      </view>
+    </view>
+  </view>
+</view>

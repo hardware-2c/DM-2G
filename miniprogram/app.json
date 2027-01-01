@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/main/main",
+    "pages/game/game",
+    "pages/lesson/lesson",
+    "pages/account/account"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "pageOrientation": "landscape",
+    "backgroundColor": "#131313",
+    "backgroundTextStyle": "light",
+    "navigationBarTextStyle": "white"
+  },
+  "sitemapLocation": "sitemap.json"
+}
