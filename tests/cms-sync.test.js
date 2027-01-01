@@ -45,7 +45,13 @@ test('預設模板以 {{term:...}} 引用專有名詞，且繁體解析結果與
   assert.equal(f001.mechanic, '敵方只會受到［戰技］傷害傷害，使用［戰技］擊敗敵人');
   assert.equal(f001.guides[0].text, '［戰技點］是［全隊共用］的戰鬥資源');
 
-  const ptF001 = content.resolveDrills(content.drillTemplates, glossary.DEFAULT_GLOSSARY, 'pt').find(d => d.id === 'F001');
+  const ptGlossary = {
+    ...glossary.DEFAULT_GLOSSARY,
+    combat_skill: { zh: '戰技', pt: 'Perícia' },
+    skill_point: { zh: '戰技點', pt: 'Ponto de Perícia' },
+    basic_attack: { zh: '普通攻擊', pt: 'ATQ Básico' }
+  };
+  const ptF001 = content.resolveDrills(content.drillTemplates, ptGlossary, 'pt').find(d => d.id === 'F001');
   assert.match(ptF001.title, /Perícia/);
   assert.match(ptF001.summary, /Ponto de Perícia/);
   assert.match(ptF001.summary, /ATQ Básico/);
@@ -55,6 +61,24 @@ test('預設模板以 {{term:...}} 引用專有名詞，且繁體解析結果與
   const t001En = content.resolveLessons(content.lessonTemplates, glossary.DEFAULT_GLOSSARY, 'en').find(l => l.id === 'T001');
   assert.equal(t001En.title, '智樞');
   assert.match(t001En.pages[0].text, /［命途一致］/);
+});
+
+test('小程序離線備援與 db/006 最終精簡版逐欄一致，且所有引用都有對應名詞', () => {
+  const sql = readFileSync(require.resolve('../db/006_cms_final_content.sql'), 'utf8');
+  const raw = sql.match(/\$cms\$([\s\S]*?)\$cms\$/)[1];
+  const final = JSON.parse(raw);
+  assert.deepEqual([final.glossary.length, final.lessons.length, final.drills.length], [12, 5, 1]);
+
+  const labels = Object.fromEntries(final.glossary.map(t =>
+    [t.term_key, { zh: t.label_zh, cn: t.label_cn, en: t.label_en, pt: t.label_pt }]));
+  assert.deepEqual(glossary.DEFAULT_GLOSSARY, labels);
+  assert.deepEqual(content.lessonTemplates, final.lessons.map(l => (
+    { id: l.id, category: l.category, sortOrder: l.sort_order, title: l.title, pages: l.pages })));
+  assert.deepEqual(content.drillTemplates, final.drills.map(d => ({
+    id: d.id, category: d.category, sortOrder: d.sort_order, title: d.title, image: d.image,
+    summary: d.summary, mechanic: d.mechanic, guides: d.guides.map(({ step, text }) => ({ step, text }))
+  })));
+  for (const [, key] of raw.matchAll(/\{\{term:([a-z0-9_]+)\}\}/g)) assert.ok(labels[key], `缺少名詞 ${key}`);
 });
 
 test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保留當前訓練與引導進度', (t) => {

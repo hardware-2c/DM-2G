@@ -1,19 +1,14 @@
 const SUPPORTED_LANGS = ['zh', 'cn', 'en', 'pt'];
 const TERM_REF_PATTERN = /\{\{term:([a-z][a-z0-9_]{1,63})\}\}/g;
 
+// 離線備援，與 db/006_cms_final_content.sql 一致。
 const DEFAULT_GLOSSARY = {
-  skill_point: { zh: '戰技點', cn: '战技点', en: 'Skill Point', pt: 'Ponto de Perícia' },
-  combat_skill: { zh: '戰技', cn: '战技', en: 'Skill', pt: 'Perícia' },
-  basic_attack: { zh: '普通攻擊', cn: '普通攻击', en: 'Basic ATK', pt: 'ATQ Básico' },
-  weakness_break: { zh: '弱點擊破', cn: '弱点击破', en: 'Weakness Break', pt: 'Quebra de Fraqueza' },
-  toughness: { zh: '韌性', cn: '韧性', en: 'Toughness', pt: 'Tenacidade' },
-  break_effect: { zh: '擊破特攻', cn: '击破特攻', en: 'Break Effect', pt: 'Efeito de Quebra' },
-  break_damage: { zh: '擊破傷害', cn: '击破伤害', en: 'Break DMG', pt: 'Dano de Quebra' },
-  action_order: { zh: '行動順序', cn: '行动顺序', en: 'Action Order', pt: 'Ordem de Ação' },
-  action_value: { zh: '行動值', cn: '行动值', en: 'Action Value', pt: 'Valor de Ação' },
-  initial_delay: { zh: '初始延遲率', cn: '初始延迟率', en: 'Initial Delay Rate', pt: 'Taxa de Atraso Inicial' },
-  tactical_training: { zh: '戰術訓練', cn: '战术训练', en: 'Tactical Training', pt: 'Treinamento Tático' },
-  lesson_catalog: { zh: '教學目錄', cn: '教学目录', en: 'Tutorials', pt: 'Tutoriais' },
+  skill_point: { zh: '戰技點', cn: '战技点', en: '', pt: '' },
+  combat_skill: { zh: '戰技', cn: '战技', en: '', pt: '' },
+  basic_attack: { zh: '普通攻擊', cn: '普通攻击', en: '', pt: '' },
+  break_effect: { zh: '擊破特攻', cn: '击破特攻', en: '', pt: '' },
+  tactical_training: { zh: '戰術訓練', cn: '战术训练', en: '', pt: '' },
+  lesson_catalog: { zh: '教學目錄', cn: '教学目录', en: '', pt: '' },
   term_sys_001: { zh: '智樞', cn: '', en: '', pt: '' },
   term_sys_002: { zh: '命途', cn: '', en: '', pt: '' },
   term_sys_003: { zh: '常時傳略', cn: '', en: '', pt: '' },

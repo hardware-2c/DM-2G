@@ -1011,19 +1011,12 @@ test('db/004_admin_cms.sql 與 db/005_cms_glossary_and_lessons.sql 與 db/001_sc
   assert.match(schema, /is_admin BOOLEAN NOT NULL DEFAULT FALSE/);
   assert.match(schema, /label_zh TEXT NOT NULL CHECK \(btrim\(label_zh\) <> ''\)/);
   assert.match(mig5, /chk_glossary_label_zh_nonempty/);
-  assert.match(mig5, /DELETE FROM public\.cms_drills WHERE id = 'T001'/);
-  assert.match(mig5, /'F001'/);
-  for (const id of ['T001', 'T002', 'T003', 'T004']) {
-    assert.match(mig5, new RegExp(`'${id}', 'system'`), `005 缺少教學 ${id}`);
+  for (const sql of [mig, mig5]) {
+    assert.doesNotMatch(sql, /INSERT INTO public\.(glossary_terms|cms_lessons|cms_drills)/, '內容只可由 006 寫入，避免重跑復活已刪除項目');
   }
-  for (const k of ['term_sys_001', 'term_sys_002', 'term_sys_003', 'term_sys_004', 'term_sys_005', 'term_sys_006']) {
-    assert.match(mig5, new RegExp(`'${k}'`), `005 缺少系統名詞 ${k}`);
-  }
+  const mig6 = readFileSync(path.join(repoRoot, 'db/006_cms_final_content.sql'), 'utf8');
+  assert.match(mig6, /IF EXISTS \(SELECT 1 FROM public\.cms_audit_logs\) THEN[\s\S]*?RETURN;/, '006 不可覆寫人手編修');
   assert.equal(existsSync(path.join(repoRoot, 'docs/DM-2G-教學填寫表.xlsx')), false, '填寫表匯入後應刪除');
-  const keys = ['skill_point', 'combat_skill', 'basic_attack', 'weakness_break', 'toughness', 'break_effect', 'break_damage', 'action_order', 'action_value', 'initial_delay', 'tactical_training', 'lesson_catalog'];
-  for (const k of keys) {
-    assert.match(mig, new RegExp(`'${k}'`), `缺少種子名詞 ${k}`);
-  }
   const apiFiles = readdirSync(path.join(repoRoot, 'server/api')).filter(f => f.endsWith('.js'));
   assert.equal(apiFiles.length, 12, `預期剛好 12 個 API 檔案（Hobby 上限），實際 ${apiFiles.length}`);
 });

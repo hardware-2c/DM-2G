@@ -27,7 +27,7 @@ test('全部自動合併三類，沒有重複項目；每一頁都有圖文', t 
   const ids = [];
   for (const tab of data.tabs.slice(1)) {
     page.onTab(tap(tab.id));
-    assert.ok(data.rows.length);
+    if (!data.rows.length) assert.equal(data.current, null);
     for (const row of data.rows) {
       ids.push(row.id);
       page.onSelect(tap(row.id));
@@ -85,23 +85,25 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   page.onTab(tap('battle'));
   assert.equal(data.current.id, 'points');
   page.onTurn(tap('next'));
-  page.onTurn(tap('next'));
-  assert.equal(data.current.id, 'shield');
-  page.onTurn(tap('next'));
-  assert.equal(data.current.id, 'speed');
+  assert.equal(data.index, 1);
   assert.equal(data.hasNext, false);
   page.onTurn(tap('next'));
-  assert.equal(data.current.id, 'speed');
+  assert.equal(data.current.id, 'points');
+  assert.equal(data.index, 1);
+  page.onTab(tap('adventure'));
+  assert.deepEqual(data.rows, []);
+  assert.equal(data.current, null);
+  assert.equal(data.hasNext, false);
 
   page.onTab(tap('all'));
-  page.onSearch(input('  搖桿  '));
-  assert.ok(data.rows.some(r => r.title.includes('搖桿')));
+  page.onSearch(input('  快速檢索  '));
+  assert.deepEqual(data.rows.map(r => r.id), ['T002']);
   assert.equal(data.hasNext, false);
   const onlyId = data.current.id;
   page.onTurn(tap('next'));
   assert.equal(data.current.id, onlyId);
-  page.onSearch(input('黃橙'));
-  assert.ok(data.current.pages.some(s => s.text.includes('黃橙')));
+  page.onSearch(input('一般情況下'));
+  assert.ok(data.current.pages.some(s => s.text.includes('一般情況下')));
   page.onSearch(input('命途一致'));
   assert.equal(data.current.id, 'T001');
   page.onSearch(input('無此條目9999'));
@@ -168,7 +170,11 @@ test('戰術訓練改為專屬機制與戰鬥引導，不保留選擇題且不�
 
   for (const tab of data.tabs) {
     page.onTab(tap(tab.id));
-    assert.ok(data.rows.length > 0);
+    if (!data.rows.length) {
+      assert.equal(data.current, null);
+      page.onChallenge();
+      assert.equal(data.inStage, false);
+    }
     for (const row of data.rows) {
       page.onSelect(tap(row.id));
       const item = data.current;
@@ -209,7 +215,7 @@ test('戰術訓練改為專屬機制與戰鬥引導，不保留選擇題且不�
   page.onGuideTurn(tap('guideNext'));
   assert.equal(data.inStage, true);
   assert.equal(data.guideIndex, 1);
-  page.onSelect(tap(data.rows[1].id));
+  page.onSelect(tap(data.rows[0].id));
   assert.equal(data.inStage, false);
   assert.equal(data.guideIndex, 0);
   page.onChallenge();

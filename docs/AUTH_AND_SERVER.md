@@ -28,12 +28,12 @@
   - `GET` / `PATCH` / `POST /api/account`：查詢與更新信箱、手機、密碼、偏好設定、撤銷單一裝置、普通帳號註銷（開發帳號回 `403 TEST_ACCOUNT_PROTECTED`）。
   - `POST /api/portal-ticket`：小程序以 Bearer token 簽發 60 秒單次票券；網頁以票券原子交換 session token（重放回 `401 INVALID_TICKET`）。
 
-## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`）
+## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
   - **穩定分支 Preview 網址**：`https://dm-2g-git-feat-miniprogram-login-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新部署，避免停留在舊版固定 deployment URL。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
-- **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`** 已套用並驗證於 Neon `sweet-hat-10963335`（`main` 分支 `content_version = 2`；Preview 分支 `br-late-cake-brcexaij` 由 Vercel 連線並供線上編修）：新增 `users.is_admin`、`cms_meta`、`glossary_terms`、`cms_lessons`、`cms_drills`（舊 `T001` 已替換為 `F001`，全數統一使用 `［］` 橙色重點語法）、`cms_banners`（空）、`cms_events`（空）、`cms_audit_logs`。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
+- **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（取自 Preview 後台 `content_version = 28`：12 組專有名詞、5 篇教學、1 個戰術訓練 `F001`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改），已套用並透過 MD5 驗證於 Neon `main` 分支（`br-frosty-sea-brfdj2ba`），與 Preview 分支（`br-late-cake-brcexaij`）及小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
 - **專有名詞引用與規則**：新增專有名詞時**僅繁體中文（`zh`）必填**，`cn`、`en`、`pt` 皆為選填（留空在列表顯示「待補」且遊戲端自動回退顯示繁體中文）；**名詞鍵值 `key` 由系統自動生成**（有英文譯名轉小寫蛇形並自動避撞，無英文則產生 `term_<8hex>`），建立後唯讀不可修改。專有名詞頁面提供**頂部「分類篩選選單」＋彩色膠囊列雙重同步篩選**（顯示筆數、可搭配搜尋與清除篩選），並附可收合的 **6 條分類規則說明**與**分類專屬顏色**：
   - `system`（系統・藍）：各種按鈕點擊的名稱
   - `item`（道具・金橙）：可以放進背包的算道具

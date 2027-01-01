@@ -393,7 +393,7 @@ test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖�
   const pageTwoKeys = keys();
   assert.ok(pageTwoKeys.includes('prev') && pageTwoKeys.includes('next'));
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
-  assert.equal(page.data.current.id, 'shield');
+  assert.equal(page.data.current.id, 'T001');
   assert.equal(page.data.index, 0);
   page.onSelect({ currentTarget: { dataset: { key: 'T004' } } });
   for (let i = 0; i < 3; i++) page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
