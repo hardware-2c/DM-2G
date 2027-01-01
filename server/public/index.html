@@ -75,7 +75,43 @@
               <span class="field-label" id="loginPasswordLabel"></span>
               <input id="loginPasswordInput" class="text-input" type="password" autocomplete="current-password" />
             </label>
+            <div class="auth-meta-row">
+              <button type="button" class="link-btn" id="forgotPasswordBtn"></button>
+            </div>
             <button type="submit" class="primary-btn" id="loginSubmitBtn"></button>
+          </form>
+        </section>
+
+        <section id="forgotView" class="card auth-card" hidden>
+          <div class="card-head">
+            <h1 class="card-title" id="forgotTitle"></h1>
+          </div>
+          <div class="card-divider"></div>
+          <form id="forgotForm" class="card-body form-stack" novalidate>
+            <p class="helper-copy" id="forgotSubtitle"></p>
+            <p class="inline-info" id="forgotInfo" role="status" hidden></p>
+            <p class="inline-error" id="forgotError" role="alert" hidden></p>
+            <label class="field-group">
+              <span class="field-label" id="forgotAccountLabel"></span>
+              <input id="forgotAccountInput" class="text-input" type="text" autocomplete="username" />
+            </label>
+            <label class="field-group">
+              <span class="field-label" id="forgotCodeLabel"></span>
+              <div class="code-input-row">
+                <input id="forgotCodeInput" class="text-input" type="text" autocomplete="one-time-code" />
+                <button type="button" class="ghost-btn code-send-btn" id="sendResetCodeBtn"></button>
+              </div>
+            </label>
+            <label class="field-group">
+              <span class="field-label" id="forgotNewPwLabel"></span>
+              <input id="forgotNewPwInput" class="text-input" type="password" autocomplete="new-password" />
+            </label>
+            <label class="field-group">
+              <span class="field-label" id="forgotConfirmPwLabel"></span>
+              <input id="forgotConfirmPwInput" class="text-input" type="password" autocomplete="new-password" />
+            </label>
+            <button type="submit" class="primary-btn" id="forgotSubmitBtn"></button>
+            <button type="button" class="ghost-btn" id="forgotBackBtn"></button>
           </form>
         </section>
 

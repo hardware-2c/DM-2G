@@ -335,7 +335,7 @@ export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
     labels[code] = cleanSingleLine(labelsSrc[code], 120);
   }
   if (!labels.zh) {
-    throw new HttpError(400, 'MISSING_TERM_ZH', '專有名詞的繁體中文（zh）為必填');
+    throw new HttpError(400, 'MISSING_TERM_ZH', '引用名詞的繁體中文（zh）為必填');
   }
   const note = cleanSingleLine(body.note, 300);
   return { key: rawKey, category, labels, note };

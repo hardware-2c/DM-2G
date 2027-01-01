@@ -134,6 +134,7 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   const active = { loggedIn: true, server: 'Asia', serverLocked: true };
   const all = new Set();
   for (const state of [{}, { showLogin: true }, { showLogin: true, authMode: 'register' },
+    { showLogin: true, authMode: 'forgot' },
     active, { ...active, showEntry: true },
     { loggedIn: true, server: '', serverLocked: false, showServerModal: true },
     { ...active, showLogoutConfirm: true },
@@ -143,7 +144,7 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   for (const key of ['notice', 'login', 'settings', 'feedback', 'logout', 'start', 'entry',
     'serverPill', 'server_Asia', 'server_Europe', 'server_America', 'server_TW_HK_MO',
     'serverCancel', 'serverConfirm', 'userCenter',
-    'register', 'switchLogin', 'forgot', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
+    'register', 'switchLogin', 'forgot', 'sendResetCode', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
     assert.ok(all.has(key), key);
   }
   for (const stage of ['logo', 'warning']) {
@@ -390,12 +391,15 @@ test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖�
     assert.ok(initial.includes(key), key);
   }
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
+  assert.equal(page.data.current.id, 'T002');
+  assert.equal(page.data.index, 0);
+  page.onSelect({ currentTarget: { dataset: { key: 'T003' } } });
+  page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
   const pageTwoKeys = keys();
   assert.ok(pageTwoKeys.includes('prev') && pageTwoKeys.includes('next'));
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
-  assert.equal(page.data.current.id, 'T001');
+  assert.equal(page.data.current.id, 'T004');
   assert.equal(page.data.index, 0);
-  page.onSelect({ currentTarget: { dataset: { key: 'T004' } } });
   for (let i = 0; i < 3; i++) page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
   assert.equal(page.data.index, 3);
   assert.ok(!keys().includes('next'));

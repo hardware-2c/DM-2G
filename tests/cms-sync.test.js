@@ -37,12 +37,13 @@ function loadLessonPage(t, wxObj) {
   return page;
 }
 
-test('預設模板以 {{term:...}} 引用專有名詞，且繁體解析結果與既有文案一致', () => {
+test('預設模板以 {{term:...}} 使用引用名詞，且繁體解析結果與既有文案一致', () => {
   const f001 = content.drills.find(d => d.id === 'F001');
   assert.ok(f001);
   assert.equal(f001.title, '戰技與戰技點');
   assert.equal(f001.summary, '［戰技點］為［全隊共用］，施放［戰技］需要［消耗戰技點］，發動［普通攻擊］則可以［恢復戰技點］。');
-  assert.equal(f001.mechanic, '敵方只會受到［戰技］傷害傷害，使用［戰技］擊敗敵人');
+  assert.equal(f001.mechanic, '敵方只會受到［戰技］傷害，使用［戰技］擊敗敵人');
+  assert.deepEqual(f001.rewards, []);
   assert.equal(f001.guides[0].text, '［戰技點］是［全隊共用］的戰鬥資源');
 
   const ptGlossary = {
@@ -67,21 +68,24 @@ test('小程序離線備援與 db/006 最終精簡版逐欄一致，且所有引
   const sql = readFileSync(require.resolve('../db/006_cms_final_content.sql'), 'utf8');
   const raw = sql.match(/\$cms\$([\s\S]*?)\$cms\$/)[1];
   const final = JSON.parse(raw);
-  assert.deepEqual([final.glossary.length, final.lessons.length, final.drills.length], [12, 5, 1]);
+  assert.deepEqual([final.glossary.length, final.lessons.length, final.drills.length], [12, 4, 1]);
 
   const labels = Object.fromEntries(final.glossary.map(t =>
     [t.term_key, { zh: t.label_zh, cn: t.label_cn, en: t.label_en, pt: t.label_pt }]));
   assert.deepEqual(glossary.DEFAULT_GLOSSARY, labels);
+  assert.equal(labels.term_sys_001.cn, '智枢');
+  assert.equal(labels.term_sys_004.cn, '讯息');
   assert.deepEqual(content.lessonTemplates, final.lessons.map(l => (
     { id: l.id, category: l.category, sortOrder: l.sort_order, title: l.title, pages: l.pages })));
   assert.deepEqual(content.drillTemplates, final.drills.map(d => ({
     id: d.id, category: d.category, sortOrder: d.sort_order, title: d.title, image: d.image,
-    summary: d.summary, mechanic: d.mechanic, guides: d.guides.map(({ step, text }) => ({ step, text }))
+    summary: d.summary, mechanic: d.mechanic, guides: d.guides.map(({ step, text }) => ({ step, text })),
+    rewards: d.rewards
   })));
   for (const [, key] of raw.matchAll(/\{\{term:([a-z0-9_]+)\}\}/g)) assert.ok(labels[key], `缺少名詞 ${key}`);
 });
 
-test('game-data 修改單一專有名詞時，lesson 頁即時同步更新且保留當前訓練與引導進度', (t) => {
+test('game-data 修改單一引用名詞時，lesson 頁即時同步更新且保留當前訓練與引導進度', (t) => {
   const store = new Map();
   const wxObj = makeWx(store);
   gameData.__resetForTests();
@@ -209,7 +213,7 @@ test('resolveUiLabel 支援顯式 {{term:...}} 引用、人手名詞完全比對
   );
 });
 
-test('game / lesson / main 三頁按鈕皆即時同步人手專有名詞，離頁解除訂閱後不再更新', (t) => {
+test('game / lesson / main 三頁按鈕皆即時同步人手引用名詞，離頁解除訂閱後不再更新', (t) => {
   const store = new Map();
   const wxObj = makeWx(store);
   gameData.__resetForTests();

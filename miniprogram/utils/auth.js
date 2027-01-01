@@ -99,11 +99,12 @@ function saveSession(token, user) {
   return { token, user };
 }
 
-function makeError(message, { status = 0, code = 'NETWORK_ERROR', server = '' } = {}) {
+function makeError(message, { status = 0, code = 'NETWORK_ERROR', server = '', retryAfter = 0 } = {}) {
   const err = new Error(message);
   err.status = status;
   err.code = code;
   if (server) err.server = server;
+  if (retryAfter) err.retryAfter = retryAfter;
   return err;
 }
 
@@ -131,7 +132,8 @@ function request(path, { method = 'GET', data, token } = {}) {
         reject(makeError(payload.error || '伺服器暫時無法處理請求', {
           status,
           code: payload.code || 'HTTP_ERROR',
-          server: typeof payload.server === 'string' ? payload.server : ''
+          server: typeof payload.server === 'string' ? payload.server : '',
+          retryAfter: Number(payload.retryAfter) || 0
         }));
       },
       fail() {
@@ -348,6 +350,20 @@ function logout() {
   }
 }
 
+async function requestPasswordReset(account) {
+  return request('/api/account', {
+    method: 'POST',
+    data: { action: 'requestPasswordReset', account }
+  });
+}
+
+async function resetPassword(account, code, newPassword) {
+  return request('/api/account', {
+    method: 'POST',
+    data: { action: 'resetPassword', account, code, newPassword }
+  });
+}
+
 module.exports = {
   PROD_API_BASE,
   DEVELOP_PREVIEW_API_BASE,
@@ -362,6 +378,8 @@ module.exports = {
   clearSession,
   register,
   login,
+  requestPasswordReset,
+  resetPassword,
   createPortalTicket,
   fetchSession,
   selectServer,

@@ -33,6 +33,7 @@ import accountHandler from '../server/api/account.js';
 import portalTicketHandler from '../server/api/portal-ticket.js';
 import gameDataHandler from '../server/api/game-data.js';
 import adminHandler from '../server/api/admin.js';
+import { __setMailSender } from '../server/lib/mail.js';
 import {
   buildGlossaryMap,
   computeGlossaryUsage,
@@ -64,6 +65,8 @@ function createFakeDb() {
   const users = new Map();
   const sessions = new Map();
   const portalTickets = new Map();
+  const resetCodes = [];
+  let resetSeq = 1;
   const seqs = {
     Develop: 0,
     CN_Official: 0,
@@ -149,6 +152,14 @@ function createFakeDb() {
       return [];
     }
 
+    if (q.startsWith('DELETE FROM public.sessions WHERE user_id = $1')) {
+      const userId = params[0];
+      for (const [k, s] of sessions.entries()) {
+        if (s.user_id === userId) sessions.delete(k);
+      }
+      return [];
+    }
+
     if (q.startsWith('DELETE FROM public.sessions WHERE id = $1 AND user_id = $2')) {
       const [devId, userId] = params;
       for (const [k, s] of sessions.entries()) {
@@ -169,9 +180,10 @@ function createFakeDb() {
     }
 
     if (q.startsWith('DELETE FROM public.portal_tickets WHERE user_id = $1')) {
+      const onlyExpired = q.includes('expires_at <= NOW()');
       const nowMs = Date.now();
       for (const [k, tk] of portalTickets.entries()) {
-        if (tk.user_id === params[0] && new Date(tk.expires_at).getTime() <= nowMs) {
+        if (tk.user_id === params[0] && (!onlyExpired || new Date(tk.expires_at).getTime() <= nowMs)) {
           portalTickets.delete(k);
         }
       }
@@ -191,8 +203,85 @@ function createFakeDb() {
       return [{ user_id: tk.user_id }];
     }
 
+    if (q.includes('FROM public.password_reset_codes') && q.includes("channel = 'email'")) {
+      const matches = resetCodes
+        .filter(r => r.user_id === params[0] && r.channel === 'email')
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return matches.slice(0, 1).map(r => ({ created_at: r.created_at }));
+    }
+
+    if (q.includes('FROM public.password_reset_codes') && q.includes('consumed_at IS NULL AND expires_at > NOW()')) {
+      const nowMs = Date.now();
+      const matches = resetCodes
+        .filter(r => r.user_id === params[0] && !r.consumed_at && new Date(r.expires_at).getTime() > nowMs)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return matches.slice(0, 1).map(r => ({ ...r }));
+    }
+
+    if (q.startsWith('UPDATE public.password_reset_codes SET consumed_at = NOW() WHERE user_id = $1')) {
+      const now = new Date().toISOString();
+      resetCodes.forEach(r => {
+        if (r.user_id === params[0] && !r.consumed_at) r.consumed_at = now;
+      });
+      return [];
+    }
+
+    if (q.startsWith('INSERT INTO public.password_reset_codes')) {
+      const [userId, codeHash, targetHint, maxAttempts, expiresAt] = params;
+      const row = {
+        id: `rst-${resetSeq++}`,
+        user_id: userId,
+        code_hash: codeHash,
+        channel: q.includes("'admin'") ? 'admin' : 'email',
+        target_hint: targetHint,
+        attempts: 0,
+        max_attempts: maxAttempts,
+        created_at: new Date().toISOString(),
+        expires_at: expiresAt,
+        consumed_at: null
+      };
+      resetCodes.push(row);
+      return [{ id: row.id, expires_at: row.expires_at }];
+    }
+
+    if (q.startsWith('UPDATE public.password_reset_codes SET consumed_at = NOW() WHERE id = $1 AND consumed_at IS NULL')) {
+      const row = resetCodes.find(r => r.id === params[0]);
+      if (!row || row.consumed_at || new Date(row.expires_at).getTime() <= Date.now() || row.attempts >= row.max_attempts) {
+        return [];
+      }
+      row.consumed_at = new Date().toISOString();
+      return [{ id: row.id }];
+    }
+
+    if (q.startsWith('UPDATE public.password_reset_codes SET consumed_at = NOW() WHERE id = $1')) {
+      const row = resetCodes.find(r => r.id === params[0]);
+      if (row) row.consumed_at = new Date().toISOString();
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.password_reset_codes SET attempts = $1, consumed_at = NOW() WHERE id = $2')) {
+      const row = resetCodes.find(r => r.id === params[1]);
+      if (row) {
+        row.attempts = params[0];
+        row.consumed_at = new Date().toISOString();
+      }
+      return [];
+    }
+
+    if (q.startsWith('UPDATE public.password_reset_codes SET attempts = $1 WHERE id = $2')) {
+      const row = resetCodes.find(r => r.id === params[1]);
+      if (row) row.attempts = params[0];
+      return [];
+    }
+
     if (q.includes('FROM public.users WHERE username_lower = $1')) {
       const row = users.get(params[0]);
+      return row ? [{ ...row }] : [];
+    }
+
+    if (q.includes('FROM public.users WHERE LOWER(email) = $1')) {
+      const target = String(params[0] || '').toLowerCase();
+      const row = Array.from(users.values()).find(u => u.email && u.email.toLowerCase() === target);
       return row ? [{ ...row }] : [];
     }
 
@@ -821,11 +910,14 @@ test('帳號中心靜態頁面不含第三方品牌與綁定帳號區塊，且 A
   }
 });
 
-// ================= CMS / 不公開管理員後台與四語專有名詞同步測試 =================
+// ================= CMS / 不公開管理員後台與四語引用名詞同步測試 =================
 
 function createCmsFakeDb() {
   const users = new Map();
   const sessions = new Map();
+  const portalTickets = new Map();
+  const resetCodes = [];
+  let resetSeq = 1;
   const glossary = new Map();
   const lessons = new Map();
   const drills = new Map();
@@ -835,7 +927,7 @@ function createCmsFakeDb() {
   let meta = { content_version: 1, updated_at: new Date().toISOString() };
   let auditSeq = 1;
 
-  function seedUser({ id, username, password, isAdmin = false }) {
+  function seedUser({ id, username, password, isAdmin = false, accountType = 'normal', server = 'Asia', email = null }) {
     const lower = username.toLowerCase();
     const row = {
       id,
@@ -845,13 +937,13 @@ function createCmsFakeDb() {
       username_lower: lower,
       password_hash: hashPassword(password),
       password_updated_at: new Date().toISOString(),
-      email: null,
+      email,
       phone: null,
       marketing_subscribed: false,
       targeted_ads: false,
-      account_type: 'normal',
+      account_type: accountType,
       is_admin: isAdmin,
-      server_region: 'Asia',
+      server_region: server,
       server_locked_at: new Date().toISOString(),
       character_created_at: new Date().toISOString(),
       user_data: {}
@@ -863,9 +955,22 @@ function createCmsFakeDb() {
   async function exec(sql, params = []) {
     const q = sql.replace(/\s+/g, ' ').trim();
 
-    if (q.startsWith('SELECT id, account_id, uid, username, password_hash, account_type, is_admin')) {
+    if (q.includes('FROM public.users WHERE username_lower = $1')) {
       const row = users.get(params[0]);
       return row ? [{ ...row }] : [];
+    }
+    if (q.includes('FROM public.users WHERE LOWER(email) = $1')) {
+      const target = String(params[0] || '').toLowerCase();
+      const row = Array.from(users.values()).find(u => u.email && u.email.toLowerCase() === target);
+      return row ? [{ ...row }] : [];
+    }
+    if (q.startsWith('UPDATE public.users SET password_hash = $1')) {
+      const user = Array.from(users.values()).find(u => u.id === params[1]);
+      if (user) {
+        user.password_hash = params[0];
+        user.password_updated_at = new Date().toISOString();
+      }
+      return [];
     }
     if (q.startsWith('INSERT INTO public.sessions')) {
       const [tokenHash, userId, deviceName, deviceModel, deviceType, expiresAt] = params;
@@ -873,11 +978,90 @@ function createCmsFakeDb() {
       sessions.set(tokenHash, { id, token_hash: tokenHash, user_id: userId, device_name: deviceName, device_model: deviceModel, device_type: deviceType, expires_at: expiresAt });
       return [{ id }];
     }
+    if (q.startsWith('DELETE FROM public.sessions WHERE user_id = $1')) {
+      for (const [k, s] of sessions.entries()) {
+        if (s.user_id === params[0]) sessions.delete(k);
+      }
+      return [];
+    }
+    if (q.startsWith('DELETE FROM public.portal_tickets WHERE user_id = $1')) {
+      for (const [k, tk] of portalTickets.entries()) {
+        if (tk.user_id === params[0]) portalTickets.delete(k);
+      }
+      return [];
+    }
     if (q.startsWith('SELECT s.id AS session_id, u.id')) {
       const sess = sessions.get(params[0]);
       if (!sess) return [];
       const user = Array.from(users.values()).find(u => u.id === sess.user_id);
       return user ? [{ session_id: sess.id, ...user }] : [];
+    }
+    if (q.includes('FROM public.password_reset_codes') && q.includes('consumed_at IS NULL AND expires_at > NOW()')) {
+      const nowMs = Date.now();
+      const matches = resetCodes
+        .filter(r => r.user_id === params[0] && !r.consumed_at && new Date(r.expires_at).getTime() > nowMs)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      return matches.slice(0, 1).map(r => ({ ...r }));
+    }
+    if (q.startsWith('UPDATE public.password_reset_codes SET consumed_at = NOW() WHERE user_id = $1')) {
+      const now = new Date().toISOString();
+      resetCodes.forEach(r => {
+        if (r.user_id === params[0] && !r.consumed_at) r.consumed_at = now;
+      });
+      return [];
+    }
+    if (q.startsWith('INSERT INTO public.password_reset_codes')) {
+      const isAdmin = q.includes("'admin'");
+      const row = isAdmin
+        ? {
+            id: `rst-${resetSeq++}`,
+            user_id: params[0],
+            code_hash: params[1],
+            channel: 'admin',
+            target_hint: params[2],
+            attempts: 0,
+            max_attempts: params[3],
+            issued_by: params[4],
+            created_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + Number(params[5]) * 1000).toISOString(),
+            consumed_at: null
+          }
+        : {
+            id: `rst-${resetSeq++}`,
+            user_id: params[0],
+            code_hash: params[1],
+            channel: 'email',
+            target_hint: params[2],
+            attempts: 0,
+            max_attempts: params[3],
+            issued_by: null,
+            created_at: new Date().toISOString(),
+            expires_at: params[4],
+            consumed_at: null
+          };
+      resetCodes.push(row);
+      return [{ id: row.id, expires_at: row.expires_at }];
+    }
+    if (q.startsWith('UPDATE public.password_reset_codes SET consumed_at = NOW() WHERE id = $1 AND consumed_at IS NULL')) {
+      const row = resetCodes.find(r => r.id === params[0]);
+      if (!row || row.consumed_at || new Date(row.expires_at).getTime() <= Date.now() || row.attempts >= row.max_attempts) {
+        return [];
+      }
+      row.consumed_at = new Date().toISOString();
+      return [{ id: row.id }];
+    }
+    if (q.startsWith('UPDATE public.password_reset_codes SET attempts = $1, consumed_at = NOW() WHERE id = $2')) {
+      const row = resetCodes.find(r => r.id === params[1]);
+      if (row) {
+        row.attempts = params[0];
+        row.consumed_at = new Date().toISOString();
+      }
+      return [];
+    }
+    if (q.startsWith('UPDATE public.password_reset_codes SET attempts = $1 WHERE id = $2')) {
+      const row = resetCodes.find(r => r.id === params[1]);
+      if (row) row.attempts = params[0];
+      return [];
     }
     if (q.startsWith('SELECT content_version, updated_at FROM public.cms_meta')) {
       return [{ ...meta }];
@@ -887,8 +1071,14 @@ function createCmsFakeDb() {
       return [{ ...meta }];
     }
     if (q.startsWith('INSERT INTO public.cms_audit_logs')) {
-      const [, actor_username, action, entity_type, entity_id, summary] = params;
-      auditLogs.unshift({ id: auditSeq++, actor_username, action, entity_type, entity_id, summary, created_at: new Date().toISOString() });
+      const hasStaticAction = q.includes("'reset_code'");
+      if (hasStaticAction) {
+        const [, actor_username, entity_id, summary] = params;
+        auditLogs.unshift({ id: auditSeq++, actor_username, action: 'reset_code', entity_type: 'user', entity_id, summary, created_at: new Date().toISOString() });
+      } else {
+        const [, actor_username, action, entity_type, entity_id, summary] = params;
+        auditLogs.unshift({ id: auditSeq++, actor_username, action, entity_type, entity_id, summary, created_at: new Date().toISOString() });
+      }
       return [];
     }
     if (q.startsWith('SELECT id, actor_username, action, entity_type, entity_id, summary, created_at FROM public.cms_audit_logs')) {
@@ -1116,7 +1306,7 @@ test('/api/admin 權限驗證、系統自動生成鍵值、引用刪除保護與
   assert.equal(okKey.statusCode, 200);
   delete process.env.ADMIN_ACCESS_KEY;
 
-  // 新增僅填繁體中文且不傳 key 的專有名詞 -> 系統自動生成鍵值並支援回退
+  // 新增僅填繁體中文且不傳 key 的引用名詞 -> 系統自動生成鍵值並支援回退
   const autoRes = makeRes();
   await adminHandler({
     method: 'POST', headers: adminAuth,
@@ -1131,7 +1321,7 @@ test('/api/admin 權限驗證、系統自動生成鍵值、引用刪除保護與
   await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=en' }, autoGdEn);
   assert.equal(autoGdEn.json.glossary[autoRes.json.id], '命途');
 
-  // 新增四語專有名詞 + 教學 + 訓練 + 卡池 + 活動
+  // 新增四語引用名詞 + 教學 + 訓練 + 卡池 + 活動
   for (const body of [
     { entity: 'glossary', action: 'upsert', data: { key: 'skill_point', category: 'battle', labels: { zh: '戰技點', cn: '战技点', en: 'Skill Point', pt: 'Ponto de Perícia' } } },
     { entity: 'glossary', action: 'upsert', data: { key: 'temp_term', category: 'general', labels: { zh: '暫時詞', cn: '暂时词', en: 'Temp', pt: 'Temp' } } },
@@ -1145,19 +1335,19 @@ test('/api/admin 權限驗證、系統自動生成鍵值、引用刪除保護與
     assert.equal(r.statusCode, 200, JSON.stringify(r.json));
   }
 
-  // 刪除引用中的專有名詞 -> 409 TERM_IN_USE
+  // 刪除引用中的引用名詞 -> 409 TERM_IN_USE
   const delInUse = makeRes();
   await adminHandler({ method: 'POST', headers: adminAuth, body: { entity: 'glossary', action: 'delete', id: 'skill_point' } }, delInUse);
   assert.equal(delInUse.statusCode, 409);
   assert.equal(delInUse.json.code, 'TERM_IN_USE');
   assert.equal(delInUse.json.references.length, 4);
 
-  // 刪除未引用的專有名詞 -> 200
+  // 刪除未引用的引用名詞 -> 200
   const delUnused = makeRes();
   await adminHandler({ method: 'POST', headers: adminAuth, body: { entity: 'glossary', action: 'delete', id: 'temp_term' } }, delUnused);
   assert.equal(delUnused.statusCode, 200);
 
-  // 修改專有名詞 -> /api/game-data 所有引用全部自動同步
+  // 修改引用名詞 -> /api/game-data 所有引用全部自動同步
   const updTerm = makeRes();
   await adminHandler({
     method: 'POST', headers: adminAuth,
@@ -1215,7 +1405,7 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
   const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
   assert.match(accountHtml, /id="topbarLoginBtn" hidden/);
   assert.match(accountHtml, /id="quickMenuBtn"[^>]*hidden/);
-  assert.match(accountJs, /el\('topbarLoginBtn'\)\.hidden = !isLogin/);
+  assert.match(accountJs, /el\('topbarLoginBtn'\)\.hidden = !\(isLogin \|\| isForgot\)/);
   assert.match(accountJs, /el\('quickLogoutBtn'\)\.hidden = !isPortal/);
 
   assert.match(adminHtml, /noindex,\s*nofollow,\s*noarchive/);
@@ -1362,4 +1552,279 @@ test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞�
   await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, afterRes);
   assert.equal(afterRes.statusCode, 200);
   assert.equal(afterRes.json.version, v0 + 1);
+});
+
+test('專有名詞已全面改名為引用名詞，且忘記密碼資料表與靜態頁就緒', () => {
+  for (const rel of ['server/public/admin.html', 'server/public/admin.js', 'server/api/admin.js', 'server/lib/cms.js']) {
+    const text = readFileSync(path.join(repoRoot, rel), 'utf8');
+    assert.match(text, /引用名詞/, `${rel} 應使用「引用名詞」`);
+    assert.doesNotMatch(text, /專有名詞|专有名词/, `${rel} 不應殘留「專有名詞」`);
+  }
+  const mig7 = readFileSync(path.join(repoRoot, 'db/007_password_reset.sql'), 'utf8');
+  const schema = readFileSync(path.join(repoRoot, 'db/001_schema.sql'), 'utf8');
+  assert.match(mig7, /CREATE TABLE IF NOT EXISTS public\.password_reset_codes/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.password_reset_codes/);
+
+  const accountHtml = readFileSync(path.join(repoRoot, 'server/public/index.html'), 'utf8');
+  const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
+  for (const id of ['forgotPasswordBtn', 'forgotView', 'sendResetCodeBtn', 'forgotForm']) {
+    assert.ok(accountHtml.includes(id), `index.html 缺少 ${id}`);
+    assert.ok(accountJs.includes(id), `account.js 缺少 ${id}`);
+  }
+  assert.doesNotMatch(accountJs, /innerHTML|outerHTML/);
+});
+
+test('忘記密碼（電子郵件軌）：503 未設定郵件、冷卻 429、防枚舉統一 200、短密碼不消費、成功後撤銷舊工作階段與票券且可用信箱登入、錯滿 5 次鎖定', async (t) => {
+  const db = createFakeDb();
+  __setQueryExecutor(db.exec);
+  const oldApiKey = process.env.RESEND_API_KEY;
+  const oldMailFrom = process.env.MAIL_FROM;
+  const oldResendFrom = process.env.RESEND_FROM;
+  delete process.env.RESEND_API_KEY;
+  delete process.env.MAIL_FROM;
+  delete process.env.RESEND_FROM;
+  __setMailSender(null);
+
+  t.after(() => {
+    __setQueryExecutor(null);
+    __setMailSender(null);
+    if (oldApiKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = oldApiKey;
+    if (oldMailFrom === undefined) delete process.env.MAIL_FROM;
+    else process.env.MAIL_FROM = oldMailFrom;
+    if (oldResendFrom === undefined) delete process.env.RESEND_FROM;
+    else process.env.RESEND_FROM = oldResendFrom;
+  });
+
+  // 註冊 Alice（綁定信箱）與 Bob（未綁定信箱）
+  const regAlice = makeRes();
+  await registerHandler({ method: 'POST', body: { account: 'Alice', password: 'OldPassword1!' } }, regAlice);
+  assert.equal(regAlice.statusCode, 201);
+  const aliceToken = regAlice.json.token;
+
+  const bindRes = makeRes();
+  await accountHandler({
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${aliceToken}` },
+    body: { action: 'updateEmail', email: 'alice@example.com' }
+  }, bindRes);
+  assert.equal(bindRes.statusCode, 200);
+
+  const ticketRes = makeRes();
+  await portalTicketHandler({ method: 'POST', headers: { authorization: `Bearer ${aliceToken}` } }, ticketRes);
+  assert.equal(ticketRes.statusCode, 201);
+  const oldTicket = ticketRes.json.ticket;
+
+  const regBob = makeRes();
+  await registerHandler({ method: 'POST', body: { account: 'Bob', password: 'BobPassword1!' } }, regBob);
+  assert.equal(regBob.statusCode, 201);
+
+  // 未設定郵件服務 -> 誠實回 503
+  const noMailRes = makeRes();
+  await accountHandler({ method: 'POST', body: { action: 'requestPasswordReset', account: 'alice@example.com' } }, noMailRes);
+  assert.equal(noMailRes.statusCode, 503);
+  assert.equal(noMailRes.json.code, 'MAIL_NOT_CONFIGURED');
+
+  // 設定模擬寄信器
+  const sentEmails = [];
+  __setMailSender(async (msg) => { sentEmails.push(msg); });
+
+  const reqUnknown = makeRes();
+  await accountHandler({ method: 'POST', body: { action: 'requestPasswordReset', account: 'nobody_here' } }, reqUnknown);
+  assert.equal(reqUnknown.statusCode, 200);
+  const reqUnbound = makeRes();
+  await accountHandler({ method: 'POST', body: { action: 'requestPasswordReset', account: 'Bob' } }, reqUnbound);
+  assert.equal(reqUnbound.statusCode, 200);
+  assert.equal(reqUnknown.json.message, reqUnbound.json.message);
+  assert.equal(sentEmails.length, 0);
+
+  const reqAlice = makeRes();
+  await accountHandler({ method: 'POST', body: { action: 'requestPasswordReset', account: 'alice@example.com' } }, reqAlice);
+  assert.equal(reqAlice.statusCode, 200);
+  assert.equal(reqAlice.json.code, undefined, 'API 回應不可洩漏驗證碼');
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].to, 'alice@example.com');
+  const firstCode = sentEmails[0].code;
+  assert.match(firstCode, /^\d{6}$/);
+
+  // 60 秒內重複發送 -> 429 RESET_COOLDOWN
+  const cooldownRes = makeRes();
+  await accountHandler({ method: 'POST', body: { action: 'requestPasswordReset', account: 'Alice' } }, cooldownRes);
+  assert.equal(cooldownRes.statusCode, 429);
+  assert.equal(cooldownRes.json.code, 'RESET_COOLDOWN');
+  assert.ok(cooldownRes.json.retryAfter > 0);
+
+  // 短密碼 -> 400 且不得消費驗證碼
+  const shortPwRes = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'alice@example.com', code: firstCode, newPassword: '123' }
+  }, shortPwRes);
+  assert.equal(shortPwRes.statusCode, 400);
+
+  // 錯 1 次 -> 400，之後正確碼仍成功
+  const wrongOnce = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'Alice', code: '000000' === firstCode ? '999999' : '000000', newPassword: 'NewPassword1!' }
+  }, wrongOnce);
+  assert.equal(wrongOnce.statusCode, 400);
+
+  const resetOk = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'alice@example.com', code: firstCode, newPassword: 'NewPassword1!' }
+  }, resetOk);
+  assert.equal(resetOk.statusCode, 200);
+  assert.equal(resetOk.json.reset, true);
+
+  // 不可重放
+  const replay = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'alice@example.com', code: firstCode, newPassword: 'AnotherPassword1!' }
+  }, replay);
+  assert.equal(replay.statusCode, 400);
+
+  // 舊 session 與舊 portal_ticket 皆已撤銷
+  const oldAccRes = makeRes();
+  await accountHandler({ method: 'GET', headers: { authorization: `Bearer ${aliceToken}` } }, oldAccRes);
+  assert.equal(oldAccRes.statusCode, 401);
+
+  const oldTicketRes = makeRes();
+  await portalTicketHandler({ method: 'POST', body: { ticket: oldTicket } }, oldTicketRes);
+  assert.equal(oldTicketRes.statusCode, 401);
+
+  // 支援以已綁定信箱登入新密碼
+  const emailLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'alice@example.com', password: 'NewPassword1!' } }, emailLogin);
+  assert.equal(emailLogin.statusCode, 200);
+  assert.equal(emailLogin.json.user.username, 'Alice');
+
+  // 測試 5 次錯誤鎖定：直接插入一筆有效測試碼驗證錯 5 次後正確碼失效（避開 60 秒冷卻等待）
+  const aliceDbId = (await db.exec('SELECT id FROM public.users WHERE username_lower = $1', ['alice']))[0].id;
+  const { generateEmailResetCode, hashResetCode } = await import('../server/lib/auth.js');
+  const lockCode = generateEmailResetCode();
+  const wrongCode = lockCode === '111111' ? '222222' : '111111';
+  await db.exec(
+    `INSERT INTO public.password_reset_codes (user_id, code_hash, channel, target_hint, max_attempts, expires_at)
+     VALUES ($1, $2, 'email', $3, $4, $5::timestamptz) RETURNING id`,
+    [aliceDbId, hashResetCode(aliceDbId, lockCode), 'a***@example.com', 5, new Date(Date.now() + 600000).toISOString()]
+  );
+  for (let i = 0; i < 5; i++) {
+    const r = makeRes();
+    await accountHandler({
+      method: 'POST',
+      body: { action: 'resetPassword', account: 'Alice', code: wrongCode, newPassword: 'LockTestPassword1!' }
+    }, r);
+    assert.equal(r.statusCode, 400);
+  }
+  const afterLock = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'Alice', code: lockCode, newPassword: 'LockTestPassword1!' }
+  }, afterLock);
+  assert.equal(afterLock.statusCode, 400);
+});
+
+test('忘記密碼（管理員軌）：未登入 401、非管理員 403、不留明碼審計且不升版本、可重設未綁定信箱普通帳號與 beta 測試帳號', async (t) => {
+  const db = createCmsFakeDb();
+  db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
+  db.seedUser({ id: 'u-unbound', username: 'UnboundUser', password: 'OldUserPass1!', isAdmin: false, accountType: 'normal', server: 'Asia', email: null });
+  db.seedUser({ id: 'u-beta', username: 'BetaBot', password: 'OldBetaPass1!', isAdmin: false, accountType: 'test', server: 'Develop', email: null });
+  __setQueryExecutor(db.exec);
+  const prevKey = process.env.ADMIN_ACCESS_KEY;
+  delete process.env.ADMIN_ACCESS_KEY;
+  t.after(() => {
+    __setQueryExecutor(null);
+    if (prevKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+    else process.env.ADMIN_ACCESS_KEY = prevKey;
+  });
+
+  // 未登入 -> 401
+  const unauth = makeRes();
+  await adminHandler({ method: 'POST', headers: {}, body: { entity: 'accountReset', action: 'issue', account: 'UnboundUser' } }, unauth);
+  assert.equal(unauth.statusCode, 401);
+
+  // 普通帳號登入 -> 403，同時保留舊 session 驗證重設後撤銷
+  const userLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'UnboundUser', password: 'OldUserPass1!' } }, userLogin);
+  assert.equal(userLogin.statusCode, 200);
+  const oldUserToken = userLogin.json.token;
+
+  const nonAdmin = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: { authorization: `Bearer ${oldUserToken}` },
+    body: { entity: 'accountReset', action: 'issue', account: 'UnboundUser' }
+  }, nonAdmin);
+  assert.equal(nonAdmin.statusCode, 403);
+
+  // 管理員登入
+  const adminLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass123!' } }, adminLogin);
+  const adminAuth = { authorization: `Bearer ${adminLogin.json.token}` };
+
+  const beforeMeta = makeRes();
+  await adminHandler({ method: 'GET', headers: adminAuth }, beforeMeta);
+  const v0 = beforeMeta.json.meta.version;
+
+  // 為未綁定信箱普通帳號簽發一次性重設碼
+  const issueNormal = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: adminAuth,
+    body: { entity: 'accountReset', action: 'issue', account: 'UnboundUser' }
+  }, issueNormal);
+  assert.equal(issueNormal.statusCode, 200);
+  const normalCode = issueNormal.json.code;
+  assert.match(normalCode, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$/);
+  assert.equal(issueNormal.json.user.hasEmail, false);
+
+  // 不遞增 content_version，且 auditLogs 不留明碼重設碼
+  const afterMeta = makeRes();
+  await adminHandler({ method: 'GET', headers: adminAuth }, afterMeta);
+  assert.equal(afterMeta.json.meta.version, v0);
+  const resetLog = afterMeta.json.auditLogs.find(a => a.action === 'reset_code');
+  assert.ok(resetLog);
+  assert.ok(!resetLog.summary.includes(normalCode));
+  assert.ok(!resetLog.summary.includes(normalCode.replace('-', '')));
+
+  // 小寫無連字號亦可正規化通過
+  const resetNormal = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'UnboundUser', code: normalCode.replace('-', '').toLowerCase(), newPassword: 'NewUserPass9!' }
+  }, resetNormal);
+  assert.equal(resetNormal.statusCode, 200);
+
+  // 舊 session 失效、新密碼可登入
+  const oldMe = makeRes();
+  await meHandler({ method: 'GET', headers: { authorization: `Bearer ${oldUserToken}` } }, oldMe);
+  assert.equal(oldMe.statusCode, 401);
+
+  const newNormalLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'UnboundUser', password: 'NewUserPass9!' } }, newNormalLogin);
+  assert.equal(newNormalLogin.statusCode, 200);
+
+  // 開發測試帳號（beta）亦可由管理員簽發重設碼並完成重設
+  const issueBeta = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: adminAuth,
+    body: { entity: 'accountReset', action: 'issue', account: 'BetaBot' }
+  }, issueBeta);
+  assert.equal(issueBeta.statusCode, 200);
+  assert.equal(issueBeta.json.user.accountType, 'test');
+
+  const resetBeta = makeRes();
+  await accountHandler({
+    method: 'POST',
+    body: { action: 'resetPassword', account: 'BetaBot', code: issueBeta.json.code, newPassword: 'NewBetaPass9!' }
+  }, resetBeta);
+  assert.equal(resetBeta.statusCode, 200);
+
+  const newBetaLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'BetaBot', password: 'NewBetaPass9!' } }, newBetaLogin);
+  assert.equal(newBetaLogin.statusCode, 200);
 });

@@ -133,6 +133,86 @@
   margin-top: 3.3vmin;
 }
 
+.login-panel--forgot {
+  padding: 2.6vmin 2.2vmax 2.8vmin;
+}
+
+.login-panel--forgot .panel-inputs {
+  margin-top: 2.2vmin;
+}
+
+.login-panel--forgot .login-input {
+  height: 7.4vmin;
+  font-size: 3vmin;
+}
+
+.login-panel--forgot .login-input--gap {
+  margin-top: 1.8vmin;
+}
+
+.login-panel--forgot .panel-links {
+  margin-top: 2.2vmin;
+}
+
+.login-panel--forgot .btn-enter {
+  height: 8.4vmin;
+  margin-top: 2.4vmin;
+}
+
+.code-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 1.8vmin;
+  gap: 1.6vmin;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-send-code {
+  flex-shrink: 0;
+  min-width: 18vmin;
+  height: 7.4vmin;
+  padding: 0 2vmin;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  border: 0.22vmin solid #e8b25f;
+}
+
+.btn-send-code.is-disabled {
+  opacity: 0.55;
+}
+
+.btn-send-code.is-pressed {
+  background-color: var(--press-gold);
+  border-color: var(--press-gold);
+}
+
+.btn-send-code-text {
+  font-size: 2.4vmin;
+  font-weight: 600;
+  color: #b77c1e;
+  white-space: nowrap;
+}
+
+.btn-send-code.is-pressed .btn-send-code-text {
+  color: #181818;
+}
+
+.login-notice {
+  display: block;
+  margin-top: 1.4vmin;
+  font-size: 2.2vmin;
+  line-height: 1.3;
+  color: #2f6b47;
+}
+
 .login-error {
   display: block;
   margin-top: 2vmin;

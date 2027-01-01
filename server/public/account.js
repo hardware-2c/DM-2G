@@ -57,6 +57,22 @@
       loginPassword: '密碼',
       loginSubmit: '登入',
       loggingIn: '登入中…',
+      forgotLink: '忘記密碼？',
+      forgotTitle: '重設密碼',
+      forgotSubtitle: '輸入帳號名稱或已綁定信箱，以 6 位信箱驗證碼或管理員簽發的 8 碼一次性重設碼重設密碼。',
+      forgotAccountLabel: '帳號名稱或已綁定信箱',
+      forgotCodeLabel: '驗證碼 / 重設碼',
+      forgotCodePlaceholder: '輸入 6 位數字或 XXXX-XXXX',
+      forgotSendCode: '發送驗證碼',
+      forgotSendingCode: '發送中…',
+      forgotCodeSent: '若此帳號已綁定信箱，驗證碼已寄出（10 分鐘內有效）。未綁定信箱或測試帳號請洽管理員取得一次性重設碼。',
+      forgotNewPwLabel: '新密碼（至少 6 個字元）',
+      forgotConfirmPwLabel: '確認新密碼',
+      forgotSubmit: '確認重設密碼',
+      forgotSubmitting: '重設中…',
+      forgotBack: '返回登入',
+      forgotMissingFields: '請填寫帳號、驗證碼與新密碼',
+      forgotResetSuccess: '密碼已重設，請使用新密碼登入',
       cancel: '取消',
       confirm: '確認',
       close: '關閉',
@@ -136,6 +152,22 @@
       loginPassword: '密码',
       loginSubmit: '登录',
       loggingIn: '登录中…',
+      forgotLink: '忘记密码？',
+      forgotTitle: '重置密码',
+      forgotSubtitle: '输入账号名称或已绑定邮箱，使用 6 位邮箱验证码或管理员签发的 8 码一次性重置码重置密码。',
+      forgotAccountLabel: '账号名称或已绑定邮箱',
+      forgotCodeLabel: '验证码 / 重置码',
+      forgotCodePlaceholder: '输入 6 位数字或 XXXX-XXXX',
+      forgotSendCode: '发送验证码',
+      forgotSendingCode: '发送中…',
+      forgotCodeSent: '若此账号已绑定邮箱，验证码已寄出（10 分钟内有效）。未绑定邮箱或测试账号请联系管理员获取一次性重置码。',
+      forgotNewPwLabel: '新密码（至少 6 个字符）',
+      forgotConfirmPwLabel: '确认新密码',
+      forgotSubmit: '确认重置密码',
+      forgotSubmitting: '重置中…',
+      forgotBack: '返回登录',
+      forgotMissingFields: '请填写账号、验证码与新密码',
+      forgotResetSuccess: '密码已重置，请使用新密码登录',
       cancel: '取消',
       confirm: '确认',
       close: '关闭',
@@ -215,6 +247,22 @@
       loginPassword: 'Password',
       loginSubmit: 'Sign In',
       loggingIn: 'Signing in…',
+      forgotLink: 'Forgot password?',
+      forgotTitle: 'Reset Password',
+      forgotSubtitle: 'Enter your username or linked email, then use a 6-digit email code or an 8-character one-time code issued by an administrator.',
+      forgotAccountLabel: 'Username or linked email',
+      forgotCodeLabel: 'Verification / Reset Code',
+      forgotCodePlaceholder: '6 digits or XXXX-XXXX',
+      forgotSendCode: 'Send Code',
+      forgotSendingCode: 'Sending…',
+      forgotCodeSent: 'If this account has a linked email, a verification code has been sent (valid for 10 min). Contact an administrator if no email is linked.',
+      forgotNewPwLabel: 'New Password (6+ chars)',
+      forgotConfirmPwLabel: 'Confirm New Password',
+      forgotSubmit: 'Reset Password',
+      forgotSubmitting: 'Resetting…',
+      forgotBack: 'Back to Sign In',
+      forgotMissingFields: 'Please enter account, reset code, and new password',
+      forgotResetSuccess: 'Password reset. Please sign in with your new password.',
       cancel: 'Cancel',
       confirm: 'Confirm',
       close: 'Close',
@@ -252,9 +300,53 @@
     account: null,
     navOpen: false,
     quickOpen: false,
-    modalSubmit: null
+    modalSubmit: null,
+    resetCooldown: 0,
+    resetSending: false,
+    resetTimer: null
   };
   if (!I18N[state.lang]) state.lang = 'zh-Hant';
+
+  function clearResetTimer() {
+    if (state.resetTimer) {
+      clearInterval(state.resetTimer);
+      state.resetTimer = null;
+    }
+  }
+
+  function updateSendCodeBtn() {
+    var btn = el('sendResetCodeBtn');
+    if (!btn) return;
+    var d = t();
+    if (state.resetSending) {
+      btn.disabled = true;
+      btn.textContent = d.forgotSendingCode;
+    } else if (state.resetCooldown > 0) {
+      btn.disabled = true;
+      btn.textContent = state.resetCooldown + 's';
+    } else {
+      btn.disabled = false;
+      btn.textContent = d.forgotSendCode;
+    }
+  }
+
+  function startResetCooldown(seconds) {
+    clearResetTimer();
+    var remaining = Math.max(0, Math.ceil(Number(seconds) || 0));
+    state.resetCooldown = remaining;
+    updateSendCodeBtn();
+    if (remaining <= 0) return;
+    state.resetTimer = setInterval(function () {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearResetTimer();
+        state.resetCooldown = 0;
+      } else {
+        state.resetCooldown = remaining;
+      }
+      updateSendCodeBtn();
+    }, 1000);
+  }
 
   var toastTimer = null;
 
@@ -419,6 +511,7 @@
           var err = new Error(data.error || t().networkError);
           err.status = res.status;
           err.code = data.code || 'HTTP_ERROR';
+          err.retryAfter = Number(data.retryAfter) || 0;
           throw err;
         }
         return data;
@@ -429,16 +522,24 @@
   function setViewMode(mode) {
     var isPortal = mode === 'portal';
     var isLogin = mode === 'login';
+    var isForgot = mode === 'forgot';
     el('loadingView').hidden = mode !== 'loading';
     el('loginView').hidden = !isLogin;
+    var forgotView = el('forgotView');
+    if (forgotView) forgotView.hidden = !isForgot;
     el('portalView').hidden = !isPortal;
     el('subbarWrap').hidden = !isPortal;
-    el('topbarLoginBtn').hidden = !isLogin;
+    el('topbarLoginBtn').hidden = !(isLogin || isForgot);
     el('quickMenuBtn').hidden = !isPortal;
     el('quickHomeBtn').hidden = !isPortal;
     el('quickLogoutBtn').hidden = !isPortal;
     if (!isPortal) {
       closeMenus();
+    }
+    if (!isForgot) {
+      clearResetTimer();
+      state.resetCooldown = 0;
+      state.resetSending = false;
     }
   }
 
@@ -501,6 +602,19 @@
     setText('loginAccountLabel', d.loginAccount);
     setText('loginPasswordLabel', d.loginPassword);
     setText('loginSubmitBtn', d.loginSubmit);
+    setText('forgotPasswordBtn', d.forgotLink);
+
+    setText('forgotTitle', d.forgotTitle);
+    setText('forgotSubtitle', d.forgotSubtitle);
+    setText('forgotAccountLabel', d.forgotAccountLabel);
+    setText('forgotCodeLabel', d.forgotCodeLabel);
+    var forgotCodeInput = el('forgotCodeInput');
+    if (forgotCodeInput) forgotCodeInput.placeholder = d.forgotCodePlaceholder;
+    setText('forgotNewPwLabel', d.forgotNewPwLabel);
+    setText('forgotConfirmPwLabel', d.forgotConfirmPwLabel);
+    setText('forgotSubmitBtn', d.forgotSubmit);
+    setText('forgotBackBtn', d.forgotBack);
+    updateSendCodeBtn();
 
     setText('modalCancelBtn', d.cancel);
     setText('modalSubmitBtn', d.confirm);
@@ -1018,6 +1132,113 @@
           }
           showModalError((err && err.message) || t().networkError);
         });
+    });
+
+    el('forgotPasswordBtn').addEventListener('click', function () {
+      var loginAcc = (el('loginAccountInput').value || '').trim();
+      var forgotAcc = el('forgotAccountInput');
+      if (forgotAcc && !forgotAcc.value && loginAcc) forgotAcc.value = loginAcc;
+      el('forgotInfo').hidden = true;
+      el('forgotError').hidden = true;
+      el('forgotNewPwInput').value = '';
+      el('forgotConfirmPwInput').value = '';
+      setViewMode('forgot');
+      if (forgotAcc) forgotAcc.focus();
+    });
+
+    el('forgotBackBtn').addEventListener('click', function () {
+      clearResetTimer();
+      state.resetCooldown = 0;
+      state.resetSending = false;
+      el('forgotInfo').hidden = true;
+      el('forgotError').hidden = true;
+      setViewMode('login');
+      var input = el('loginAccountInput');
+      if (input) input.focus();
+    });
+
+    el('sendResetCodeBtn').addEventListener('click', function () {
+      if (state.resetSending || state.resetCooldown > 0) return;
+      var d = t();
+      var account = (el('forgotAccountInput').value || '').trim();
+      var infoEl = el('forgotInfo');
+      var errEl = el('forgotError');
+      infoEl.hidden = true;
+      errEl.hidden = true;
+      if (!account) {
+        errEl.textContent = d.forgotAccountLabel;
+        errEl.hidden = false;
+        return;
+      }
+      state.resetSending = true;
+      updateSendCodeBtn();
+      apiFetch('/api/account', {
+        method: 'POST',
+        auth: false,
+        body: { action: 'requestPasswordReset', account: account }
+      }).then(function (data) {
+        state.resetSending = false;
+        infoEl.textContent = (data && data.message) || d.forgotCodeSent;
+        infoEl.hidden = false;
+        startResetCooldown((data && data.cooldownSeconds) || 60);
+      }).catch(function (err) {
+        state.resetSending = false;
+        errEl.textContent = (err && err.message) || d.networkError;
+        errEl.hidden = false;
+        if (err && err.code === 'RESET_COOLDOWN' && err.retryAfter > 0) {
+          startResetCooldown(err.retryAfter);
+        } else {
+          updateSendCodeBtn();
+        }
+      });
+    });
+
+    el('forgotForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = t();
+      var account = (el('forgotAccountInput').value || '').trim();
+      var code = (el('forgotCodeInput').value || '').trim();
+      var newPassword = el('forgotNewPwInput').value || '';
+      var confirmPassword = el('forgotConfirmPwInput').value || '';
+      var infoEl = el('forgotInfo');
+      var errEl = el('forgotError');
+      infoEl.hidden = true;
+      errEl.hidden = true;
+      if (!account || !code || !newPassword) {
+        errEl.textContent = d.forgotMissingFields;
+        errEl.hidden = false;
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        errEl.textContent = d.pwMismatch;
+        errEl.hidden = false;
+        return;
+      }
+      var btn = el('forgotSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = d.forgotSubmitting;
+      apiFetch('/api/account', {
+        method: 'POST',
+        auth: false,
+        body: { action: 'resetPassword', account: account, code: code, newPassword: newPassword }
+      }).then(function () {
+        btn.disabled = false;
+        btn.textContent = t().forgotSubmit;
+        clearResetTimer();
+        state.resetCooldown = 0;
+        el('forgotCodeInput').value = '';
+        el('forgotNewPwInput').value = '';
+        el('forgotConfirmPwInput').value = '';
+        el('loginAccountInput').value = account;
+        el('loginPasswordInput').value = '';
+        setViewMode('login');
+        showToast(t().forgotResetSuccess);
+      }).catch(function (err) {
+        btn.disabled = false;
+        btn.textContent = t().forgotSubmit;
+        errEl.textContent = (err && err.message) || d.networkError;
+        errEl.hidden = false;
+      });
     });
 
     el('loginForm').addEventListener('submit', function (e) {

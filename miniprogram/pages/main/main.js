@@ -21,12 +21,37 @@ const MAIN_UI_TEMPLATES = {
   userCenter: '使用者中心',
   register: '立即註冊',
   forgot: '忘記密碼',
+  sendResetCode: '發送驗證碼',
+  resetPassword: '重設密碼',
   enter: '進入遊戲',
   cancel: '取消',
   confirm: '確定',
   serverConfirm: '確認',
   closeSettings: '關閉設定'
 };
+
+function clearResetCooldown(page) {
+  if (page._resetTimer) {
+    clearInterval(page._resetTimer);
+    page._resetTimer = null;
+  }
+}
+
+function startResetCooldown(page, seconds = 60) {
+  clearResetCooldown(page);
+  let remaining = Math.max(0, Math.ceil(Number(seconds) || 0));
+  page.setData({ resetCooldown: remaining });
+  if (remaining <= 0) return;
+  page._resetTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearResetCooldown(page);
+      page.setData({ resetCooldown: 0 });
+      return;
+    }
+    page.setData({ resetCooldown: remaining });
+  }, 1000);
+}
 
 function buildMainUi(activeTab) {
   const glossaryMap = gameData.getGlossaryMap();
@@ -120,6 +145,10 @@ Page({
     account: '',
     password: '',
     confirmPassword: '',
+    resetCode: '',
+    resetSending: false,
+    resetCooldown: 0,
+    resetNotice: '',
     server: '',
     serverLocked: false,
     showServerModal: false,
@@ -173,6 +202,7 @@ Page({
     gameData.stopLiveSync(this);
     cleanupGameDataSub(this);
     clearBannerTimers(this);
+    clearResetCooldown(this);
     if (this._syncTimer) {
       clearTimeout(this._syncTimer);
       this._syncTimer = null;
@@ -384,12 +414,19 @@ Page({
     this.setData({ showLogin: true, authError: '' });
   },
 
-  // ---------- 登入與註冊面板 ----------
+  // ---------- 登入、註冊與忘記密碼面板 ----------
   onLoginCloseTap(e) {
     if (this.data.submitting) return;
     const key = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.key;
-    if (key === 'back' && this.data.authMode === 'register') {
-      this.setData({ authMode: 'login', password: '', confirmPassword: '', authError: '' });
+    if (key === 'back' && (this.data.authMode === 'register' || this.data.authMode === 'forgot')) {
+      this.setData({
+        authMode: 'login',
+        password: '',
+        confirmPassword: '',
+        resetCode: '',
+        resetNotice: '',
+        authError: ''
+      });
       return;
     }
     this.setData({ showLogin: false, authError: '' });
@@ -397,12 +434,35 @@ Page({
 
   onSwitchAuthMode() {
     if (this.data.submitting) return;
-    const nextMode = this.data.authMode === 'register' ? 'login' : 'register';
-    this.setData({ authMode: nextMode, password: '', confirmPassword: '', authError: '' });
+    const nextMode = (this.data.authMode === 'register' || this.data.authMode === 'forgot') ? 'login' : 'register';
+    this.setData({
+      authMode: nextMode,
+      password: '',
+      confirmPassword: '',
+      resetCode: '',
+      resetNotice: '',
+      authError: ''
+    });
+  },
+
+  onForgotTap() {
+    if (this.data.submitting) return;
+    this.setData({
+      authMode: 'forgot',
+      password: '',
+      confirmPassword: '',
+      resetCode: '',
+      resetNotice: '',
+      authError: ''
+    });
   },
 
   onAccountInput(e) {
     this.setData({ account: e.detail.value, authError: '' });
+  },
+
+  onResetCodeInput(e) {
+    this.setData({ resetCode: e.detail.value, authError: '' });
   },
 
   onPasswordInput(e) {
@@ -413,11 +473,74 @@ Page({
     this.setData({ confirmPassword: e.detail.value, authError: '' });
   },
 
+  onSendResetCodeTap() {
+    if (this.data.resetSending || this.data.resetCooldown > 0 || this.data.submitting) return;
+    const account = (this.data.account || '').trim();
+    if (!account) {
+      this.setData({ authError: '請先輸入使用者名稱或已綁定信箱' });
+      return;
+    }
+    this.setData({ resetSending: true, authError: '', resetNotice: '' });
+    return auth.requestPasswordReset(account)
+      .then((payload) => {
+        const notice = (payload && payload.message) || '驗證碼已送出，請查看電子郵件';
+        this.setData({ resetSending: false, resetNotice: notice });
+        startResetCooldown(this, (payload && payload.cooldownSeconds) || 60);
+        showToast('驗證碼已送出');
+      })
+      .catch((err) => {
+        const message = (err && err.message) || '發送驗證碼失敗，請稍後再試';
+        this.setData({ resetSending: false, authError: message });
+        if (err && err.code === 'RESET_COOLDOWN' && err.retryAfter > 0) {
+          startResetCooldown(this, err.retryAfter);
+        }
+        showToast(message);
+      });
+  },
+
   onEnterGameTap() {
     if (this.data.submitting) return;
     const account = (this.data.account || '').trim();
     const password = this.data.password || '';
+    const isForgot = this.data.authMode === 'forgot';
     const isRegister = this.data.authMode === 'register';
+
+    if (isForgot) {
+      const code = (this.data.resetCode || '').trim();
+      if (!account || !code || !password) {
+        this.setData({ authError: '請輸入帳號、驗證碼與新密碼' });
+        return;
+      }
+      if (password.length < 6) {
+        this.setData({ authError: '新密碼至少需 6 個字元' });
+        return;
+      }
+      if (password !== this.data.confirmPassword) {
+        this.setData({ authError: '兩次輸入的密碼不一致' });
+        return;
+      }
+      this.setData({ submitting: true, authError: '' });
+      return auth.resetPassword(account, code, password)
+        .then(() => {
+          clearResetCooldown(this);
+          this.setData({
+            submitting: false,
+            authMode: 'login',
+            resetCode: '',
+            resetNotice: '',
+            resetCooldown: 0,
+            password: '',
+            confirmPassword: '',
+            authError: ''
+          });
+          showToast('密碼已重設，請使用新密碼登入');
+        })
+        .catch((err) => {
+          const message = (err && err.message) || '重設密碼失敗，請稍後再試';
+          this.setData({ submitting: false, authError: message });
+          showToast(message);
+        });
+    }
 
     if (!account || !password) {
       this.setData({ authError: '請輸入帳號與密碼' });
@@ -450,6 +573,8 @@ Page({
           authMode: 'login',
           password: '',
           confirmPassword: '',
+          resetCode: '',
+          resetNotice: '',
           authError: '',
           showServerModal: needsServer,
           pendingServer: needsServer ? 'Asia' : (user.server || 'Asia'),
@@ -622,6 +747,7 @@ Page({
       this._syncTimer = null;
     }
     clearBannerTimers(this);
+    clearResetCooldown(this);
     auth.logout();
     // 確定切換帳號：清登入階段並回到登入面板
     this.setData({
@@ -633,6 +759,10 @@ Page({
       authError: '',
       password: '',
       confirmPassword: '',
+      resetCode: '',
+      resetSending: false,
+      resetCooldown: 0,
+      resetNotice: '',
       uid: '',
       accountLabel: '',
       accountType: 'normal',

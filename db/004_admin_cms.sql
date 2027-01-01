@@ -1,4 +1,4 @@
--- DM-2G 不公開管理員後台、四語專有名詞庫與動態遊戲資料（可重複執行，冪等）
+-- DM-2G 不公開管理員後台、四語引用名詞庫與動態遊戲資料（可重複執行，冪等）
 
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;

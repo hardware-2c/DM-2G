@@ -1252,3 +1252,73 @@ select.input {
     height: 38px;
   }
 }
+
+/* Password Reset */
+.reset-panel {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.reset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reset-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1d1e22;
+}
+
+.reset-form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reset-form-row .input {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.reset-code-box {
+  background: #f6f8fc;
+  border: 1px solid #d5dbe6;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reset-code-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reset-code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #1d4ed8;
+  background: #ffffff;
+  border: 1px solid #bfd4ff;
+  border-radius: 8px;
+  padding: 8px 16px;
+}
+
+.reset-meta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4b5260;
+}

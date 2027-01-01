@@ -557,6 +557,38 @@ button {
   color: #c93b3b;
 }
 
+.inline-info {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f2f6ff;
+  border: 1px solid #d5e2ff;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #2045a8;
+}
+
+.auth-meta-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.code-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.code-input-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-send-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .primary-btn {
   height: 42px;
   padding: 0 18px;

@@ -41,11 +41,12 @@
     { id: 'notice', label: '公告活動' }
   ];
   var TAB_META = {
-    glossary: { title: '專有名詞', subtitle: '繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步', addText: '+ 新增名詞' },
+    glossary: { title: '引用名詞', subtitle: '繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步', addText: '+ 新增名詞' },
     lessons: { title: '教學目錄', subtitle: '動態維護教學目錄內容，標題與內文支援 {{term:key}} 與［］橙色重點', addText: '+ 新增教學' },
     drills: { title: '戰術訓練', subtitle: '支援［重點］橙色染色與戰鬥引導步驟，可引用 {{term:key}}', addText: '+ 新增訓練' },
     banners: { title: '卡池管理', subtitle: '動態設定限定與常駐卡池排程與 UP 項目', addText: '+ 新增卡池' },
     events: { title: '活動管理', subtitle: '動態維護遊戲活動、獎勵與上下架時間', addText: '+ 新增活動' },
+    reset: { title: '密碼重設', subtitle: '為未綁定信箱帳號或測試帳號簽發 15 分鐘有效的一次性重設碼（僅存雜湊、審計不留明碼）', addText: '' },
     audit: { title: '異動紀錄', subtitle: '檢視最近 100 筆後台變更紀錄', addText: '' }
   };
   var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動', ui: '遊戲介面' };
@@ -59,6 +60,8 @@
     previewLang: 'zh',
     meta: { version: 1, updatedAt: '' },
     admin: null,
+    mailConfigured: false,
+    resetResult: null,
     glossary: [],
     glossaryUsage: {},
     lessons: [],
@@ -313,6 +316,7 @@
       .then(function (data) {
         state.meta = data.meta || { version: 1, updatedAt: '' };
         state.admin = data.admin || null;
+        state.mailConfigured = Boolean(data.mailConfigured);
         state.glossary = Array.isArray(data.glossary) ? data.glossary : [];
         state.glossaryUsage = data.glossaryUsage || {};
         state.lessons = Array.isArray(data.lessons) ? data.lessons : [];
@@ -355,6 +359,10 @@
       catSel.hidden = state.tab !== 'glossary';
       if (state.tab === 'glossary') syncCategorySelect();
     }
+    var searchInp = el('searchInput');
+    if (searchInp) {
+      searchInp.hidden = state.tab === 'reset';
+    }
     var createBtn = el('createBtn');
     if (meta.addText) {
       createBtn.hidden = false;
@@ -375,7 +383,103 @@
     else if (state.tab === 'drills') renderDrills(mount);
     else if (state.tab === 'banners') renderBanners(mount);
     else if (state.tab === 'events') renderEvents(mount);
+    else if (state.tab === 'reset') renderReset(mount);
     else renderAudit(mount);
+  }
+
+  function copyResetCode(code) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () {
+        showToast('已複製一次性重設碼');
+      }).catch(function () { showToast('請手動複製：' + code); });
+    } else {
+      showToast('請手動複製：' + code);
+    }
+  }
+
+  function renderReset(mount) {
+    var statusChip = h('span', {
+      className: state.mailConfigured ? 'chip chip-on' : 'chip chip-warn',
+      text: state.mailConfigured ? '已啟用自動寄信' : '未設定 RESEND_API_KEY / MAIL_FROM'
+    });
+    var accountInput = h('input', {
+      id: 'resetAccountInput',
+      className: 'input',
+      type: 'text',
+      placeholder: '輸入使用者名稱或已綁定電子郵件',
+      autocomplete: 'off'
+    });
+    var errBox = h('div', { className: 'field-error', hidden: true });
+    var issueBtn = h('button', { type: 'submit', className: 'btn btn-primary', text: '簽發一次性重設碼' });
+
+    var form = h('form', {
+      className: 'reset-form-row',
+      onSubmit: function (e) {
+        e.preventDefault();
+        var account = (accountInput.value || '').trim();
+        errBox.hidden = true;
+        if (!account) {
+          errBox.textContent = '請輸入使用者名稱或已綁定電子郵件';
+          errBox.hidden = false;
+          return;
+        }
+        issueBtn.disabled = true;
+        apiFetch('/api/admin', {
+          method: 'POST',
+          body: { entity: 'accountReset', action: 'issue', account: account }
+        }).then(function (data) {
+          issueBtn.disabled = false;
+          state.resetResult = data;
+          showToast('已簽發一次性重設碼（15 分鐘有效）');
+          renderActiveTab();
+        }).catch(function (err) {
+          issueBtn.disabled = false;
+          errBox.textContent = (err && err.message) || '簽發失敗';
+          errBox.hidden = false;
+        });
+      }
+    }, [accountInput, issueBtn]);
+
+    var children = [
+      h('div', { className: 'reset-head' }, [
+        h('h3', { className: 'reset-title', text: '簽發管理員一次性重設碼' }),
+        statusChip
+      ]),
+      h('p', {
+        className: 'field-hint',
+        text: '適用於未綁定信箱的普通帳號與開發測試帳號。新簽發後將立即作廢該帳號先前未使用的重設碼；資料庫僅儲存雜湊值，異動紀錄不保留明碼。'
+      }),
+      form,
+      errBox
+    ];
+
+    if (state.resetResult && state.resetResult.code) {
+      var res = state.resetResult;
+      var u = res.user || {};
+      var userLabel = (u.username || '—') + (u.accountType === 'test' ? '（beta）' : '');
+      children.push(h('div', { className: 'reset-code-box' }, [
+        h('div', { className: 'field-label', text: '一次性重設碼（僅顯示於本次畫面，請立即交付使用者）' }),
+        h('div', { className: 'reset-code-row' }, [
+          h('span', { className: 'reset-code-value', text: res.code }),
+          h('button', {
+            type: 'button',
+            className: 'btn btn-ghost btn-sm',
+            text: '複製重設碼',
+            onClick: function () { copyResetCode(res.code); }
+          })
+        ]),
+        h('div', {
+          className: 'reset-meta',
+          text: '目標帳號：' + userLabel +
+            '｜UID：' + (u.uid || '尚未建角') +
+            '｜伺服器：' + (u.server || '未選擇') +
+            '｜信箱：' + (u.hasEmail ? '已綁定' : '未綁定') +
+            '｜有效期限至：' + formatTime(res.expiresAt)
+        })
+      ]));
+    }
+
+    mount.appendChild(h('div', { className: 'panel reset-panel' }, children));
   }
 
   function copyTermToken(key) {
@@ -397,7 +501,7 @@
     });
 
     var activeCat = state.glossaryCategory || 'all';
-    var pills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '專有名詞分類篩選' });
+    var pills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '引用名詞分類篩選' });
     var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_CATS);
     allCats.forEach(function (c) {
       var isActive = activeCat === c.id;
@@ -466,7 +570,7 @@
 
     if (!rows.length) {
       mount.appendChild(h('div', { className: 'empty-state' }, [
-        h('div', { text: '找不到符合條件的專有名詞' })
+        h('div', { text: '找不到符合條件的引用名詞' })
       ]));
       return;
     }
@@ -740,7 +844,7 @@
       var ctrl = isMultiline
         ? h('textarea', {
             className: 'textarea',
-            placeholder: l.code === 'zh' ? '必填（可插入 {{term:key}}）' : '留空則回退至繁體並套用對應語系專有名詞'
+            placeholder: l.code === 'zh' ? '必填（可插入 {{term:key}}）' : '留空則回退至繁體並套用對應語系引用名詞'
           })
         : h('input', {
             className: 'input',
@@ -799,11 +903,11 @@
     el('editorDeleteBtn').hidden = isNew;
     el('termToolbar').hidden = entity === 'glossary';
 
-    var labels = { glossary: '專有名詞', lesson: '教學目錄', drill: '戰術訓練', banner: '卡池', event: '活動' };
+    var labels = { glossary: '引用名詞', lesson: '教學目錄', drill: '戰術訓練', banner: '卡池', event: '活動' };
     el('editorTitle').textContent = (isNew ? '新增' : '編輯') + labels[entity];
     el('editorHint').textContent = entity === 'glossary'
       ? '繁體中文為必填，其餘三語可稍後補齊；名詞鍵值由系統自動生成，建立後不可修改'
-      : '使用 {{term:key}} 引用專有名詞，儲存後將遞增版本號並同步至遊戲';
+      : '使用 {{term:key}} 插入引用名詞，儲存後將遞增版本號並同步至遊戲';
 
     renderEditorFields();
     renderEditorPreview();
@@ -1146,7 +1250,7 @@
     var refBox = el('editorErrorRefs');
     clearNode(refBox);
     if (Array.isArray(refs) && refs.length) {
-      refBox.appendChild(h('div', { text: '仍引用此專有名詞的項目：' }));
+      refBox.appendChild(h('div', { text: '仍引用此引用名詞的項目：' }));
       refs.forEach(function (r) {
         refBox.appendChild(h('div', {
           text: '• [' + (REF_TYPE_LABELS[r.type] || r.type) + '] ' + r.id + '：' + r.title
@@ -1165,7 +1269,7 @@
     var d = clone(ed.draft);
     if (ed.entity === 'glossary') {
       if (!d.labels || !String(d.labels.zh || '').trim()) {
-        showEditorError('專有名詞的繁體中文（zh）為必填');
+        showEditorError('引用名詞的繁體中文（zh）為必填');
         return;
       }
       if (ed.isNew) {

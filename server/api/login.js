@@ -1,5 +1,12 @@
 import { query } from '../lib/db.js';
-import { createSession, formatUser, parseDeviceInfo, validateAccount, validatePassword, verifyPassword } from '../lib/auth.js';
+import {
+  createSession,
+  formatUser,
+  parseDeviceInfo,
+  validatePassword,
+  validateResetIdentifier,
+  verifyPassword
+} from '../lib/auth.js';
 import { handleCors, handleError, readJsonBody, requireMethod, sendJson } from '../lib/http.js';
 
 export default async function handler(req, res) {
@@ -8,16 +15,26 @@ export default async function handler(req, res) {
 
   try {
     const body = await readJsonBody(req);
-    const { usernameLower } = validateAccount(body.account);
+    const ident = validateResetIdentifier(body.account);
     const password = validatePassword(body.password);
 
-    const rows = await query(
+    let rows = await query(
       `SELECT id, account_id, uid, username, password_hash, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data
        FROM public.users
        WHERE username_lower = $1
        LIMIT 1`,
-      [usernameLower]
+      [ident.value]
     );
+    if (!rows.length && ident.type === 'email') {
+      rows = await query(
+        `SELECT id, account_id, uid, username, password_hash, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data
+         FROM public.users
+         WHERE LOWER(email) = $1
+         LIMIT 1`,
+        [ident.value]
+      );
+    }
+
     const row = rows[0];
     const ok = verifyPassword(password, row ? row.password_hash : null);
     if (!row || !ok) {

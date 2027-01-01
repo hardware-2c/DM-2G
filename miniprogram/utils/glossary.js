@@ -9,12 +9,12 @@ const DEFAULT_GLOSSARY = {
   break_effect: { zh: '擊破特攻', cn: '击破特攻', en: '', pt: '' },
   tactical_training: { zh: '戰術訓練', cn: '战术训练', en: '', pt: '' },
   lesson_catalog: { zh: '教學目錄', cn: '教学目录', en: '', pt: '' },
-  term_sys_001: { zh: '智樞', cn: '', en: '', pt: '' },
-  term_sys_002: { zh: '命途', cn: '', en: '', pt: '' },
-  term_sys_003: { zh: '常時傳略', cn: '', en: '', pt: '' },
-  term_sys_004: { zh: '訊息', cn: '', en: '', pt: '' },
-  term_sys_005: { zh: '命路群像', cn: '', en: '', pt: '' },
-  term_sys_006: { zh: '命路歧途', cn: '', en: '', pt: '' }
+  term_sys_001: { zh: '智樞', cn: '智枢', en: '', pt: '' },
+  term_sys_002: { zh: '命途', cn: '命途', en: '', pt: '' },
+  term_sys_003: { zh: '常時傳略', cn: '常时传略', en: '', pt: '' },
+  term_sys_004: { zh: '訊息', cn: '讯息', en: '', pt: '' },
+  term_sys_005: { zh: '命路群像', cn: '命路群像', en: '', pt: '' },
+  term_sys_006: { zh: '命路歧途', cn: '命路歧途', en: '', pt: '' }
 };
 
 function normalizeLang(raw) {

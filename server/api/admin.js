@@ -1,6 +1,14 @@
 import crypto from 'node:crypto';
 import { query } from '../lib/db.js';
-import { authenticateRequest } from '../lib/auth.js';
+import {
+  ADMIN_RESET_TTL_SECONDS,
+  RESET_MAX_ATTEMPTS,
+  authenticateRequest,
+  generateAdminResetCode,
+  hashResetCode,
+  validateResetIdentifier
+} from '../lib/auth.js';
+import { isMailConfigured } from '../lib/mail.js';
 import {
   CLIENT_UI_TERM_REFS,
   computeGlossaryUsage,
@@ -139,6 +147,7 @@ export default async function handler(req, res) {
           uid: session.user.uid
         },
         requiresAccessKey: Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_ACCESS_KEY.trim()),
+        mailConfigured: isMailConfigured(),
         glossary: data.glossaryRows.map(formatGlossaryRow),
         glossaryUsage,
         lessons: data.lessonRows.map(formatLessonRow),
@@ -154,6 +163,74 @@ export default async function handler(req, res) {
     const entity = typeof body.entity === 'string' ? body.entity.trim() : '';
     const action = typeof body.action === 'string' ? body.action.trim() : 'upsert';
     const payload = body.data && typeof body.data === 'object' ? body.data : body;
+
+    if (entity === 'accountReset') {
+      if (action !== 'issue') {
+        throw new HttpError(400, 'INVALID_ACTION', '不支援的管理操作');
+      }
+      const ident = validateResetIdentifier(payload.account);
+      let userRows = await query(
+        `SELECT id, username, account_id, uid, server_region, account_type, email
+         FROM public.users
+         WHERE ${ident.type === 'email' ? 'LOWER(email) = $1' : 'username_lower = $1'}
+         LIMIT 1`,
+        [ident.value]
+      );
+      if (!userRows.length && ident.type === 'email') {
+        userRows = await query(
+          `SELECT id, username, account_id, uid, server_region, account_type, email
+           FROM public.users
+           WHERE username_lower = $1
+           LIMIT 1`,
+          [ident.value]
+        );
+      }
+      if (!userRows.length) {
+        sendJson(res, 404, { code: 'USER_NOT_FOUND', error: '找不到指定帳號' });
+        return;
+      }
+      const target = userRows[0];
+      const { raw, formatted } = generateAdminResetCode();
+      const codeHash = hashResetCode(target.id, raw);
+      await query(
+        `UPDATE public.password_reset_codes
+         SET consumed_at = NOW()
+         WHERE user_id = $1 AND consumed_at IS NULL`,
+        [target.id]
+      );
+      const inserted = await query(
+        `INSERT INTO public.password_reset_codes
+           (user_id, channel, code_hash, target_hint, max_attempts, issued_by, expires_at)
+         VALUES ($1, 'admin', $2, $3, $4, $5, NOW() + ($6::text || ' seconds')::interval)
+         RETURNING expires_at`,
+        [target.id, codeHash, target.username || '', RESET_MAX_ATTEMPTS, session.row.id, ADMIN_RESET_TTL_SECONDS]
+      );
+      await query(
+        `INSERT INTO public.cms_audit_logs (actor_id, actor_username, action, entity_type, entity_id, summary)
+         VALUES ($1, $2, 'reset_code', 'user', $3, $4)`,
+        [session.row.id, session.row.username || '', target.username || '', `簽發密碼重設碼給帳號 ${target.username || target.account_id}`]
+      );
+      const expiresAt = inserted[0] && inserted[0].expires_at
+        ? new Date(inserted[0].expires_at).toISOString()
+        : new Date(Date.now() + ADMIN_RESET_TTL_SECONDS * 1000).toISOString();
+      sendJson(res, 200, {
+        ok: true,
+        entity,
+        action,
+        code: formatted,
+        expiresAt,
+        expiresIn: ADMIN_RESET_TTL_SECONDS,
+        user: {
+          username: target.username || '',
+          accountId: target.account_id || '',
+          uid: target.uid ? String(target.uid) : '',
+          server: target.server_region || '',
+          accountType: target.account_type === 'test' ? 'test' : 'normal',
+          hasEmail: Boolean(target.email)
+        }
+      });
+      return;
+    }
 
     if (!['glossary', 'lesson', 'drill', 'banner', 'event'].includes(entity)) {
       throw new HttpError(400, 'INVALID_ENTITY', '不支援的管理資源類型');
@@ -185,17 +262,17 @@ export default async function handler(req, res) {
         if (refs.length > 0) {
           sendJson(res, 409, {
             code: 'TERM_IN_USE',
-            error: `此專有名詞仍被 ${refs.length} 筆資料引用，請先移除引用後再刪除`,
+            error: `此引用名詞仍被 ${refs.length} 筆資料引用，請先移除引用後再刪除`,
             references: refs
           });
           return;
         }
         const deleted = await query(`DELETE FROM public.glossary_terms WHERE term_key = $1 RETURNING term_key`, [key]);
         if (!deleted.length) {
-          sendJson(res, 404, { code: 'NOT_FOUND', error: '找不到指定的專有名詞' });
+          sendJson(res, 404, { code: 'NOT_FOUND', error: '找不到指定的引用名詞' });
           return;
         }
-        const meta = await bumpMetaAndAudit(session, 'delete', 'glossary', key, `刪除專有名詞 ${key}`);
+        const meta = await bumpMetaAndAudit(session, 'delete', 'glossary', key, `刪除引用名詞 ${key}`);
         sendJson(res, 200, { ok: true, entity, action, id: key, meta });
         return;
       }
@@ -264,7 +341,7 @@ export default async function handler(req, res) {
       }
       const meta = await bumpMetaAndAudit(
         session, 'upsert', 'glossary', finalKey,
-        `儲存專有名詞 ${finalKey}（${term.labels.zh}｜cn:${term.labels.cn || '待補'} / en:${term.labels.en || '待補'} / pt:${term.labels.pt || '待補'}）`
+        `儲存引用名詞 ${finalKey}（${term.labels.zh}｜cn:${term.labels.cn || '待補'} / en:${term.labels.en || '待補'} / pt:${term.labels.pt || '待補'}）`
       );
       sendJson(res, 200, { ok: true, entity, action, id: finalKey, item: formatGlossaryRow(savedRow), meta });
       return;
