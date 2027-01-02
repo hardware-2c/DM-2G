@@ -140,7 +140,7 @@ test('普通帳號註冊→選服鎖定皆無 UID→點選進入呼叫 /api/ente
   main.onUnload();
 });
 
-test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UID），進遊戲獲 1（隱藏前導零）', async (t) => {
+test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UID），進遊戲獲 000000001（9 位保留前導零）', async (t) => {
   const storage = createStorage();
   const toasts = [];
   const urls = [];
@@ -161,7 +161,7 @@ test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UI
       if (opts.url.endsWith('/api/login')) {
         opts.success({ statusCode: 200, data: { token: 'tok_test', user: { ...userState } } });
       } else if (opts.url.endsWith('/api/enter')) {
-        userState.uid = '1';
+        userState.uid = '000000001';
         userState.characterCreated = true;
         opts.success({ statusCode: 200, data: { user: { ...userState }, created: true } });
       } else {
@@ -191,13 +191,13 @@ test('管理員派發的測試帳號登入直接顯示 Develop（未建角無 UI
   await main.onEntryTap();
   await flush();
 
-  assert.equal(main.data.uid, '1');
-  assert.ok(main.data.uid.length < 9);
+  assert.equal(main.data.uid, '000000001');
+  assert.equal(main.data.uid.length, 9);
   assert.deepEqual(urls, ['/pages/game/game']);
 
   const game = loadPage(t, 'game', wx, app);
   game.onShow();
-  assert.equal(game.data.uid, '1');
+  assert.equal(game.data.uid, '000000001');
   game.onUnload();
   main.onUnload();
 });
@@ -424,4 +424,168 @@ test('忘記密碼流程：MAIL_NOT_CONFIGURED 誠實提示、寄送冷卻、密
   assert.equal(toasts.at(-1), '密碼已重設，請使用新密碼登入');
   assert.ok(calls.some(c => c.data && c.data.action === 'resetPassword' && c.data.code === 'ABCD-EFGH'));
   main.onUnload();
+});
+
+test('管理員登入自動導流內測最新版（舊版入口預設切換、新版動態網址、失敗不靜默降級、登出還原與更新偵測）', async (t) => {
+  const defaultBase = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
+  const customInternalBase = 'https://dm-2g-git-internal-v2-rimuru0417tempest-9362.vercel.app';
+  const auth = require('../miniprogram/utils/auth.js');
+  const gameData = require('../miniprogram/utils/game-data.js');
+  const storage = createStorage();
+  const calls = [];
+  let mode = 'dynamic';
+  let internalFail = false;
+  let meInternalBase = customInternalBase;
+  let meIsAdmin = true;
+
+  const wx = {
+    ...storage,
+    request(opts) {
+      calls.push({
+        url: opts.url,
+        method: opts.method || 'GET',
+        auth: opts.header && opts.header.Authorization,
+        data: opts.data
+      });
+      const parsed = new URL(opts.url);
+      const origin = parsed.origin;
+      const pathname = parsed.pathname;
+
+      if (pathname === '/api/login') {
+        if (origin === defaultBase) {
+          if (mode === 'player') {
+            opts.success({
+              statusCode: 200,
+              data: {
+                token: 'tok_player',
+                user: { uid: '800000005', accountId: '100000005', username: 'player05', accountType: 'normal', isAdmin: false, server: 'Asia', serverLocked: true, userData: {} }
+              }
+            });
+            return;
+          }
+          const resp = {
+            token: 'tok_entry_temp',
+            user: { uid: '000000001', accountId: '000000001', username: 'Rimuru', accountType: 'test', isAdmin: true, server: 'Develop', serverLocked: true, userData: {} }
+          };
+          if (mode === 'dynamic') resp.internalApiBase = customInternalBase;
+          else if (mode === 'explicit_empty') resp.internalApiBase = '';
+          // mode === 'legacy_missing' 刻意不帶 internalApiBase
+          opts.success({ statusCode: 200, data: resp });
+          return;
+        }
+        if (internalFail) {
+          opts.fail();
+          return;
+        }
+        opts.success({
+          statusCode: 200,
+          data: {
+            token: 'tok_internal',
+            user: { uid: '000000001', accountId: '000000001', username: 'Rimuru', accountType: 'test', isAdmin: true, server: 'Develop', serverLocked: true, userData: {} },
+            internalApiBase: origin
+          }
+        });
+        return;
+      }
+
+      if (pathname === '/api/logout') {
+        opts.success({ statusCode: 200, data: { ok: true } });
+        return;
+      }
+
+      if (pathname === '/api/me') {
+        opts.success({
+          statusCode: 200,
+          data: {
+            user: { uid: '000000001', accountId: '000000001', username: 'Rimuru', accountType: 'test', isAdmin: meIsAdmin, server: 'Develop', serverLocked: true, userData: {} },
+            ...(meIsAdmin ? { internalApiBase: meInternalBase } : {})
+          }
+        });
+        return;
+      }
+
+      if (pathname === '/api/game-data') {
+        opts.success({ statusCode: 200, data: { version: 1, lang: 'zh', glossary: {}, glossaryFull: {}, lessons: [], drills: [], banners: [], events: [] } });
+        return;
+      }
+      if (pathname === '/api/portal-ticket') {
+        opts.success({ statusCode: 201, data: { ticket: 'c'.repeat(64), expiresIn: 60 } });
+        return;
+      }
+      if (pathname === '/api/health') {
+        opts.success({ statusCode: 200, data: { ok: true, mode: 'ping', serverTime: Date.now() } });
+        return;
+      }
+      opts.fail();
+    }
+  };
+
+  global.wx = wx;
+  global.getApp = () => ({ globalData: {} });
+  gameData.__resetForTests();
+  t.after(() => {
+    gameData.__resetForTests();
+    delete global.wx;
+    delete global.getApp;
+  });
+
+  // 1) 新版預設入口回傳動態 internalApiBase：自動重登內測網址、撤銷入口暫時 token、後續請求全走內測
+  const res1 = await auth.login('Rimuru', 'AdminPass1!');
+  assert.equal(res1.switchedToInternal, true);
+  assert.equal(res1.apiBase, customInternalBase);
+  assert.equal(auth.getApiBaseUrl(), customInternalBase);
+  assert.equal(storage.getStorageSync(auth.ADMIN_API_BASE_KEY), customInternalBase);
+  assert.ok(calls.some(c => c.url === `${defaultBase}/api/logout` && c.auth === 'Bearer tok_entry_temp'));
+
+  await gameData.syncGameData('zh');
+  await auth.createPortalTicket();
+  await auth.pingServer();
+  assert.ok(calls.some(c => c.url.startsWith(`${customInternalBase}/api/game-data?`)));
+  assert.ok(calls.some(c => c.url === `${customInternalBase}/api/portal-ticket`));
+  assert.ok(calls.some(c => c.url.startsWith(`${customInternalBase}/api/health?ping=1`)));
+
+  // 2) fetchSession 偵測內測最新版已更新：撤銷舊內測 session、清除狀態並要求重登
+  meInternalBase = 'https://dm-2g-git-internal-v3-rimuru0417tempest-9362.vercel.app';
+  await assert.rejects(() => auth.fetchSession(), err => err.status === 401 && /已更新/.test(err.message));
+  assert.equal(auth.getStoredSession(), null);
+  assert.equal(storage.getStorageSync(auth.ADMIN_API_BASE_KEY), undefined);
+  assert.equal(auth.getApiBaseUrl(), defaultBase);
+
+  // 3) 舊版預設入口未帶 internalApiBase 欄位時，改用 DEFAULT_INTERNAL_API_BASE
+  calls.length = 0;
+  mode = 'legacy_missing';
+  const resLegacy = await auth.login('Rimuru', 'AdminPass1!');
+  assert.equal(resLegacy.switchedToInternal, true);
+  assert.equal(resLegacy.apiBase, auth.DEFAULT_INTERNAL_API_BASE);
+  assert.equal(auth.getApiBaseUrl(), auth.DEFAULT_INTERNAL_API_BASE);
+
+  // 登出：logout 送往目前內測端點並清空 ADMIN_API_BASE_KEY
+  auth.logout();
+  await flush();
+  assert.ok(calls.some(c => c.url === `${auth.DEFAULT_INTERNAL_API_BASE}/api/logout` && c.auth === 'Bearer tok_internal'));
+  assert.equal(storage.getStorageSync(auth.ADMIN_API_BASE_KEY), undefined);
+  assert.equal(auth.getApiBaseUrl(), defaultBase);
+
+  // 4) 內測網址連線失敗時絕不靜默降級回 develop，撤銷入口暫時 session 並清狀態報錯
+  calls.length = 0;
+  mode = 'dynamic';
+  internalFail = true;
+  await assert.rejects(() => auth.login('Rimuru', 'AdminPass1!'), err => /無法連線至內測最新版伺服器/.test(err.message));
+  assert.equal(auth.getStoredSession(), null);
+  assert.equal(storage.getStorageSync(auth.ADMIN_API_BASE_KEY), undefined);
+  assert.ok(calls.some(c => c.url === `${defaultBase}/api/logout` && c.auth === 'Bearer tok_entry_temp'));
+
+  // 5) 新版入口明確回傳 internalApiBase: '' 時留在預設端點；普通帳號永遠走預設端點
+  calls.length = 0;
+  internalFail = false;
+  mode = 'explicit_empty';
+  const resEmpty = await auth.login('Rimuru', 'AdminPass1!');
+  assert.equal(resEmpty.switchedToInternal, false);
+  assert.equal(auth.getApiBaseUrl(), defaultBase);
+
+  mode = 'player';
+  const resPlayer = await auth.login('player05', 'Pass123!');
+  assert.equal(resPlayer.user.isAdmin, false);
+  assert.equal(auth.getApiBaseUrl(), defaultBase);
+  assert.equal(storage.getStorageSync(auth.ADMIN_API_BASE_KEY), undefined);
 });

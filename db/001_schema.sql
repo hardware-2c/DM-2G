@@ -1,6 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE SEQUENCE IF NOT EXISTS public.account_id_seq START WITH 100000001 INCREMENT BY 1 MINVALUE 100000001 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS public.admin_account_id_seq START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_develop START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_official START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS public.uid_seq_cn_channel START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 NO CYCLE;
@@ -75,6 +76,14 @@ CREATE TABLE IF NOT EXISTS public.users (
         OR (server_region = 'TW,HK,MO' AND uid BETWEEN 900000001 AND 999999999)
       )
     )
+  ),
+  CONSTRAINT users_admin_beta_rules CHECK (
+    NOT is_admin
+    OR (
+      account_type = 'test'
+      AND server_region = 'Develop'
+      AND account_id BETWEEN 1 AND 99999999
+    )
   )
 );
 
@@ -130,6 +139,26 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF COALESCE(current_setting('dm2g.allow_admin_promotion', true), '') = 'on' THEN
+    IF NEW.is_admin IS DISTINCT FROM TRUE
+       OR NEW.account_type IS DISTINCT FROM 'test'
+       OR NEW.server_region IS DISTINCT FROM 'Develop'
+       OR NEW.account_id IS NULL
+       OR NEW.account_id < 1
+       OR NEW.account_id > 99999999
+       OR (NEW.uid IS NOT NULL AND (NEW.uid < 1 OR NEW.uid > 99999999)) THEN
+      RAISE EXCEPTION 'admin promotion must set test/Develop and 0-prefixed ids' USING ERRCODE = '23514';
+    END IF;
+    NEW.server_locked_at := COALESCE(OLD.server_locked_at, NOW());
+    IF NEW.uid IS NOT NULL THEN
+      NEW.character_created_at := COALESCE(OLD.character_created_at, NOW());
+    ELSE
+      NEW.character_created_at := NULL;
+    END IF;
+    NEW.updated_at := NOW();
+    RETURN NEW;
+  END IF;
+
   IF OLD.account_id IS NOT NULL AND NEW.account_id IS DISTINCT FROM OLD.account_id THEN
     RAISE EXCEPTION 'account_id cannot be changed once assigned' USING ERRCODE = '23514';
   END IF;
@@ -172,6 +201,71 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.promote_user_to_admin(p_username_lower TEXT)
+RETURNS TABLE(
+  id UUID,
+  username TEXT,
+  account_id BIGINT,
+  uid BIGINT,
+  account_type TEXT,
+  server_region TEXT,
+  is_admin BOOLEAN
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_max_aid BIGINT;
+  v_max_uid BIGINT;
+BEGIN
+  PERFORM set_config('dm2g.allow_admin_promotion', 'on', true);
+
+  SELECT MAX(u.account_id) INTO v_max_aid
+  FROM public.users u
+  WHERE u.account_id BETWEEN 1 AND 99999999;
+
+  IF v_max_aid IS NULL THEN
+    PERFORM setval('public.admin_account_id_seq', 1, false);
+  ELSE
+    PERFORM setval('public.admin_account_id_seq', GREATEST(v_max_aid, 1), true);
+  END IF;
+
+  SELECT MAX(u.uid) INTO v_max_uid
+  FROM public.users u
+  WHERE u.server_region = 'Develop' AND u.uid BETWEEN 1 AND 99999999;
+
+  IF v_max_uid IS NULL THEN
+    PERFORM setval('public.uid_seq_develop', 1, false);
+  ELSE
+    PERFORM setval('public.uid_seq_develop', GREATEST(v_max_uid, 1), true);
+  END IF;
+
+  RETURN QUERY
+  UPDATE public.users u
+  SET is_admin = TRUE,
+      account_type = 'test',
+      server_region = 'Develop',
+      server_locked_at = COALESCE(u.server_locked_at, NOW()),
+      account_id = CASE
+        WHEN u.account_id BETWEEN 1 AND 99999999 THEN u.account_id
+        ELSE nextval('public.admin_account_id_seq')
+      END,
+      uid = CASE
+        WHEN u.uid IS NULL THEN NULL
+        WHEN u.uid BETWEEN 1 AND 99999999 THEN u.uid
+        ELSE public.allocate_server_uid('Develop')
+      END,
+      character_created_at = CASE
+        WHEN u.uid IS NOT NULL THEN COALESCE(u.character_created_at, NOW())
+        ELSE NULL
+      END,
+      updated_at = NOW()
+  WHERE u.username_lower = LOWER(BTRIM(p_username_lower))
+  RETURNING u.id, u.username, u.account_id, u.uid, u.account_type, u.server_region, u.is_admin;
+
+  PERFORM set_config('dm2g.allow_admin_promotion', 'off', true);
+END;
+$$;
+
 DROP TRIGGER IF EXISTS trg_users_server_immutable ON public.users;
 
 CREATE TRIGGER trg_users_server_immutable
@@ -182,8 +276,13 @@ EXECUTE FUNCTION public.enforce_user_server_immutable();
 CREATE TABLE IF NOT EXISTS public.cms_meta (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   content_version INTEGER NOT NULL DEFAULT 1,
+  internal_api_base TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL
+  updated_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL,
+  CONSTRAINT chk_cms_meta_internal_api_base CHECK (
+    internal_api_base = ''
+    OR internal_api_base ~ '^https://[^[:space:]/]+$'
+  )
 );
 
 CREATE TABLE IF NOT EXISTS public.glossary_terms (

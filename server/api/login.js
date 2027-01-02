@@ -2,6 +2,7 @@ import { query } from '../lib/db.js';
 import {
   createSession,
   formatUser,
+  getInternalApiBase,
   parseDeviceInfo,
   validatePassword,
   validateResetIdentifier,
@@ -43,6 +44,15 @@ export default async function handler(req, res) {
     }
 
     const { token } = await createSession(row.id, parseDeviceInfo(req, body));
+    if (row.is_admin) {
+      const internalApiBase = await getInternalApiBase();
+      sendJson(res, 200, {
+        token,
+        user: formatUser(row),
+        internalApiBase
+      });
+      return;
+    }
     sendJson(res, 200, {
       token,
       user: formatUser(row)

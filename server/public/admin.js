@@ -70,6 +70,7 @@
     banners: { title: '卡池管理', subtitle: '動態設定限定與常駐卡池排程與 UP 項目', addText: '+ 新增卡池' },
     events: { title: '活動管理', subtitle: '動態維護遊戲活動、獎勵與上下架時間', addText: '+ 新增活動' },
     reset: { title: '密碼重設', subtitle: '為未綁定信箱帳號或測試帳號簽發 15 分鐘有效的一次性重設碼（僅存雜湊、審計不留明碼）', addText: '' },
+    internal: { title: '內測連線', subtitle: '設定管理員登入小程序時自動切換的內測最新版後端網址，並檢視目前管理員帳號（0 開頭 ID / Develop 測試服）', addText: '' },
     audit: { title: '異動紀錄', subtitle: '檢視最近 100 筆後台變更紀錄', addText: '' }
   };
   var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動', ui: '遊戲介面', item: '道具返還' };
@@ -88,6 +89,10 @@
     admin: null,
     mailConfigured: false,
     mailMode: 'none',
+    internalApiBase: '',
+    effectiveInternalApiBase: '',
+    internalApiBaseSource: 'none',
+    admins: [],
     resetResult: null,
     glossary: [],
     glossaryUsage: {},
@@ -431,6 +436,10 @@
         state.admin = data.admin || null;
         state.mailConfigured = Boolean(data.mailConfigured);
         state.mailMode = data.mailMode || (state.mailConfigured ? 'smtp' : 'none');
+        state.internalApiBase = data.internalApiBase || '';
+        state.effectiveInternalApiBase = data.effectiveInternalApiBase || '';
+        state.internalApiBaseSource = data.internalApiBaseSource || 'none';
+        state.admins = Array.isArray(data.admins) ? data.admins : [];
         state.glossary = Array.isArray(data.glossary) ? data.glossary : [];
         state.glossaryUsage = data.glossaryUsage || {};
         state.lessons = Array.isArray(data.lessons) ? data.lessons : [];
@@ -479,7 +488,7 @@
     }
     var searchInp = el('searchInput');
     if (searchInp) {
-      searchInp.hidden = state.tab === 'reset';
+      searchInp.hidden = state.tab === 'reset' || state.tab === 'internal';
     }
     var createBtn = el('createBtn');
     if (meta.addText) {
@@ -503,7 +512,151 @@
     else if (state.tab === 'banners') renderBanners(mount);
     else if (state.tab === 'events') renderEvents(mount);
     else if (state.tab === 'reset') renderReset(mount);
+    else if (state.tab === 'internal') renderInternal(mount);
     else renderAudit(mount);
+  }
+
+  function renderInternal(mount) {
+    var sourceLabel = '使用預設端點';
+    var sourceCls = 'chip chip-muted';
+    if (state.internalApiBaseSource === 'db') {
+      sourceLabel = '已指定內測網址';
+      sourceCls = 'chip chip-on';
+    } else if (state.internalApiBaseSource === 'env') {
+      sourceLabel = '環境變數預設';
+      sourceCls = 'chip chip-warn';
+    }
+
+    var statusChip = h('span', { className: sourceCls, text: sourceLabel });
+    var urlInput = h('input', {
+      id: 'internalApiBaseInput',
+      className: 'input',
+      type: 'url',
+      value: state.internalApiBase || '',
+      placeholder: 'https://dm-2g-git-xxx-rimuru0417tempest-9362.vercel.app',
+      autocomplete: 'off'
+    });
+    var errBox = h('div', { className: 'field-error', hidden: true });
+    var saveBtn = h('button', { type: 'submit', className: 'btn btn-primary', text: '儲存設定' });
+    var useCurrentBtn = h('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-sm',
+      text: '套用目前後台網址',
+      onClick: function () {
+        if (window.location && window.location.origin) {
+          urlInput.value = window.location.origin;
+          errBox.hidden = true;
+        }
+      }
+    });
+    var clearBtn = h('button', {
+      type: 'button',
+      className: 'btn btn-ghost btn-sm',
+      text: '清除覆寫',
+      onClick: function () {
+        errBox.hidden = true;
+        saveBtn.disabled = true;
+        clearBtn.disabled = true;
+        apiFetch('/api/admin', {
+          method: 'POST',
+          body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: '' } }
+        }).then(function () {
+          saveBtn.disabled = false;
+          clearBtn.disabled = false;
+          showToast('已清除內測網址覆寫');
+          return loadSnapshot();
+        }).catch(function (err) {
+          saveBtn.disabled = false;
+          clearBtn.disabled = false;
+          errBox.textContent = (err && err.message) || '清除失敗';
+          errBox.hidden = false;
+        });
+      }
+    });
+
+    var form = h('form', {
+      className: 'reset-form-row',
+      onSubmit: function (e) {
+        e.preventDefault();
+        var nextUrl = (urlInput.value || '').trim();
+        errBox.hidden = true;
+        saveBtn.disabled = true;
+        clearBtn.disabled = true;
+        apiFetch('/api/admin', {
+          method: 'POST',
+          body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: nextUrl } }
+        }).then(function () {
+          saveBtn.disabled = false;
+          clearBtn.disabled = false;
+          showToast(nextUrl ? '已更新管理員內測最新版網址' : '已清除內測網址覆寫');
+          return loadSnapshot();
+        }).catch(function (err) {
+          saveBtn.disabled = false;
+          clearBtn.disabled = false;
+          errBox.textContent = (err && err.message) || '儲存失敗';
+          errBox.hidden = false;
+        });
+      }
+    }, [urlInput, saveBtn, useCurrentBtn, clearBtn]);
+
+    var effectiveText = state.effectiveInternalApiBase || '（未覆寫，跟隨小程序預設端點）';
+    var currentOrigin = (window.location && window.location.origin) ? window.location.origin : '—';
+
+    mount.appendChild(h('div', { className: 'panel reset-panel' }, [
+      h('div', { className: 'reset-head' }, [
+        h('h3', { className: 'reset-title', text: '管理員內測最新版端點' }),
+        statusChip
+      ]),
+      h('p', {
+        className: 'field-hint',
+        text: '管理員登入小程序時會優先從預設入口讀取此網址並自動切換重新登入；若需切回預設端點可按「清除覆寫」。網址須為純 HTTPS 網域（不可含路徑、查詢參數或帳密）。'
+      }),
+      h('div', { className: 'reset-meta', text: '目前生效端點：' + effectiveText }),
+      h('div', { className: 'reset-meta', text: '目前後台來源：' + currentOrigin }),
+      form,
+      errBox
+    ]));
+
+    var admins = Array.isArray(state.admins) ? state.admins : [];
+    var tbody = h('tbody');
+    if (!admins.length) {
+      tbody.appendChild(h('tr', null, [
+        h('td', { colSpan: '5', text: '目前尚無管理員帳號' })
+      ]));
+    } else {
+      admins.forEach(function (adm) {
+        var displayName = (adm.username || '—') + (adm.accountType === 'test' ? '（beta）' : '');
+        var typeText = adm.accountType === 'test' ? 'test (beta)' : (adm.accountType || 'normal');
+        tbody.appendChild(h('tr', null, [
+          h('td', { className: 'nowrap', text: displayName }),
+          h('td', { className: 'nowrap mono', text: adm.accountId || '—' }),
+          h('td', { className: 'nowrap mono', text: adm.uid || '尚未建角' }),
+          h('td', { className: 'nowrap', text: adm.server || '未選擇' }),
+          h('td', { className: 'nowrap', text: typeText })
+        ]));
+      });
+    }
+
+    mount.appendChild(h('div', { className: 'panel reset-panel' }, [
+      h('div', { className: 'reset-head' }, [
+        h('h3', { className: 'reset-title', text: '目前管理員名單' }),
+        h('span', { className: 'chip chip-muted', text: admins.length + ' 人' })
+      ]),
+      h('div', { className: 'table-wrap' }, [
+        h('table', { className: 'data-table' }, [
+          h('thead', null, [
+            h('tr', null, [
+              h('th', { text: '帳號名稱' }),
+              h('th', { text: '帳號中心 ID' }),
+              h('th', { text: '遊戲 UID' }),
+              h('th', { text: '伺服器' }),
+              h('th', { text: '帳號類型' })
+            ])
+          ]),
+          tbody
+        ])
+      ])
+    ]));
   }
 
   function copyResetCode(code) {

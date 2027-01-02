@@ -565,7 +565,7 @@ Page({
       : auth.login(account, password);
 
     return request
-      .then(({ user }) => {
+      .then(({ user, switchedToInternal }) => {
         const needsServer = user.accountType !== 'test' && !user.server;
         this.setData({
           submitting: false,
@@ -582,6 +582,9 @@ Page({
           pendingServer: needsServer ? 'Asia' : (user.server || 'Asia'),
           ...sessionPatch(user)
         });
+        if (switchedToInternal && typeof wx !== 'undefined' && typeof wx.request === 'function') {
+          gameData.syncGameData();
+        }
         if (!needsServer) this.playWelcomeBanner();
       })
       .catch((err) => {

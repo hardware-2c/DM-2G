@@ -32,7 +32,7 @@ export default async function handler(req, res) {
       `UPDATE public.users
        SET server_region = $1, server_locked_at = NOW()
        WHERE id = $2 AND account_type = 'normal' AND server_region IS NULL
-       RETURNING id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data`,
+       RETURNING id, account_id, uid, username, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data`,
       [server, session.row.id]
     );
 

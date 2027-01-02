@@ -29,7 +29,7 @@ export default async function handler(req, res) {
            character_created_at = NOW(),
            updated_at = NOW()
        WHERE id = $1 AND server_region IS NOT NULL AND uid IS NULL
-       RETURNING id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data`,
+       RETURNING id, account_id, uid, username, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data`,
       [session.row.id]
     );
 
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     }
 
     const currentRows = await query(
-      `SELECT id, uid, username, account_type, server_region, server_locked_at, character_created_at, user_data
+      `SELECT id, account_id, uid, username, account_type, is_admin, server_region, server_locked_at, character_created_at, user_data
        FROM public.users
        WHERE id = $1
        LIMIT 1`,

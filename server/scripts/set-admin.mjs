@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { query } from '../lib/db.js';
-import { formatUid, validateAccount } from '../lib/auth.js';
+import { formatAccountId, formatUid, validateAccount } from '../lib/auth.js';
 
 function loadLocalEnv() {
   if (process.env.DATABASE_URL || process.env.POSTGRES_URL) return;
@@ -41,13 +41,19 @@ async function main() {
   }
 
   const { usernameLower } = validateAccount(rawAccount);
-  const rows = await query(
-    `UPDATE public.users
-     SET is_admin = $2, updated_at = NOW()
-     WHERE username_lower = $1
-     RETURNING username, account_id, uid, account_type, server_region, is_admin`,
-    [usernameLower, !revoke]
-  );
+  const rows = revoke
+    ? await query(
+        `UPDATE public.users
+         SET is_admin = FALSE, updated_at = NOW()
+         WHERE username_lower = $1
+         RETURNING username, account_id, uid, account_type, server_region, is_admin`,
+        [usernameLower]
+      )
+    : await query(
+        `SELECT id, username, account_id, uid, account_type, server_region, is_admin
+         FROM public.promote_user_to_admin($1)`,
+        [usernameLower]
+      );
 
   if (!rows.length) {
     console.error(`找不到帳號：${rawAccount}`);
@@ -58,7 +64,7 @@ async function main() {
   console.log(JSON.stringify({
     action: revoke ? 'admin_revoked' : 'admin_granted',
     username: row.username,
-    accountId: row.account_id ? String(row.account_id) : '',
+    accountId: formatAccountId(row.account_id),
     uid: formatUid(row.uid),
     accountType: row.account_type,
     server: row.server_region || '',
