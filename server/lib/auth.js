@@ -239,15 +239,84 @@ export async function createSession(userId, deviceInfo = {}) {
   };
 }
 
-export function formatUid(rawUid) {
-  if (rawUid === null || rawUid === undefined) return '';
-  const text = String(rawUid).trim();
+const INTERNAL_API_HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const IPV4_PATTERN = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+export function formatNineDigitId(rawValue) {
+  if (rawValue === null || rawValue === undefined) return '';
+  const text = String(rawValue).trim();
   if (!text) return '';
   if (/^\d+$/.test(text)) {
     const stripped = text.replace(/^0+/, '');
-    return stripped || '';
+    if (!stripped) return '';
+    return stripped.length >= 9 ? stripped : stripped.padStart(9, '0');
   }
   return text;
+}
+
+export function formatAccountId(rawAccountId) {
+  return formatNineDigitId(rawAccountId);
+}
+
+export function formatUid(rawUid) {
+  return formatNineDigitId(rawUid);
+}
+
+export function normalizeInternalApiBase(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 255 || /\s/.test(trimmed)) return '';
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'https:') return '';
+  if (parsed.username || parsed.password) return '';
+  if ((parsed.pathname && parsed.pathname !== '/') || parsed.search || parsed.hash) return '';
+  const host = String(parsed.hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || IPV4_PATTERN.test(host) || host.includes(':')) return '';
+  if (!INTERNAL_API_HOSTNAME_PATTERN.test(host)) return '';
+  return parsed.origin.toLowerCase();
+}
+
+export function validateInternalApiBase(raw) {
+  if (raw === null || raw === undefined) return '';
+  if (typeof raw !== 'string') {
+    throw new HttpError(400, 'INVALID_INTERNAL_API_BASE', '內測伺服器網址須為有效的 HTTPS 網域（不可含路徑、查詢參數或帳密）');
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const normalized = normalizeInternalApiBase(trimmed);
+  if (!normalized) {
+    throw new HttpError(400, 'INVALID_INTERNAL_API_BASE', '內測伺服器網址須為有效的 HTTPS 網域（不可含路徑、查詢參數或帳密）');
+  }
+  return normalized;
+}
+
+export async function getInternalApiBaseConfig() {
+  const envValue = normalizeInternalApiBase(process.env.INTERNAL_API_BASE || '');
+  let dbValue = '';
+  try {
+    const rows = await query(`SELECT internal_api_base FROM public.cms_meta WHERE id = 1 LIMIT 1`);
+    dbValue = normalizeInternalApiBase(rows && rows[0] ? rows[0].internal_api_base : '');
+  } catch {
+    dbValue = '';
+  }
+  const effective = dbValue || envValue;
+  const source = dbValue ? 'db' : (envValue ? 'env' : 'none');
+  return {
+    dbValue,
+    envValue,
+    effective,
+    source
+  };
+}
+
+export async function getInternalApiBase() {
+  const cfg = await getInternalApiBaseConfig();
+  return cfg.effective;
 }
 
 export function formatUser(row) {
@@ -256,7 +325,7 @@ export function formatUser(row) {
   const uid = formatUid(row && row.uid);
   return {
     uid,
-    accountId: row && row.account_id ? String(row.account_id) : '',
+    accountId: formatAccountId(row && row.account_id),
     characterCreated: Boolean(uid),
     username: row.username,
     accountType: row.account_type,
@@ -283,7 +352,7 @@ export function formatAccountProfile(row, devices = [], currentSessionId = '') {
   const hasEmail = Boolean(row && row.email);
   const hasPhone = Boolean(row && row.phone);
   return {
-    accountId: row && row.account_id ? String(row.account_id) : '',
+    accountId: formatAccountId(row && row.account_id),
     uid: formatUid(row && row.uid),
     server: row && row.server_region ? row.server_region : '',
     accountType: row && row.account_type === 'test' ? 'test' : 'normal',

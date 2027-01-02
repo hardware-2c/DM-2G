@@ -2,9 +2,14 @@ const PROD_API_BASE = 'https://dm-2g.vercel.app';
 const DEVELOP_PREVIEW_API_BASE = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
 // 開發與測試階段暫連 develop (Preview)，待全部功能完成並合入 main 後改回 PROD_API_BASE。
 const DEFAULT_API_BASE = DEVELOP_PREVIEW_API_BASE;
+// 當預設入口尚未升級回傳 internalApiBase 欄位時，管理員登入改連此預設內測最新版端點。
+const DEFAULT_INTERNAL_API_BASE = 'https://dm-2g-git-feat-admin-beta-rimuru0417tempest-9362.vercel.app';
 const API_BASE_KEY = 'dm2g_api_base';
+const ADMIN_API_BASE_KEY = 'dm2g_admin_api_base';
 const SESSION_KEY = 'dm2g_session';
 const LEGACY_LOGIN_KEY = 'dm2g_logged_in';
+const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const IPV4_PATTERN = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
 const SERVER_OPTIONS = [
   { id: 'Asia', key: 'server_Asia' },
@@ -17,7 +22,20 @@ function isValidApiUrl(url) {
   return typeof url === 'string' && /^https:\/\/[^\s/]+/i.test(url.trim());
 }
 
-function getApiBaseUrl() {
+function normalizeApiOrigin(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 255 || /\s/.test(trimmed)) return '';
+  const match = trimmed.match(/^https:\/\/([^/?#@]+)\/?$/i);
+  if (!match) return '';
+  const authority = match[1];
+  if (authority.includes(':')) return '';
+  const host = authority.toLowerCase();
+  if (host === 'localhost' || IPV4_PATTERN.test(host) || !HOSTNAME_PATTERN.test(host)) return '';
+  return `https://${host}`;
+}
+
+function getManualApiBaseUrl() {
   try {
     if (typeof wx !== 'undefined' && wx.getStorageSync) {
       const saved = wx.getStorageSync(API_BASE_KEY);
@@ -25,6 +43,63 @@ function getApiBaseUrl() {
     }
   } catch (e) {
     // ignore storage errors
+  }
+  return '';
+}
+
+function getAdminApiBaseUrl() {
+  try {
+    if (typeof wx !== 'undefined' && wx.getStorageSync) {
+      return normalizeApiOrigin(wx.getStorageSync(ADMIN_API_BASE_KEY));
+    }
+  } catch (e) {
+    // ignore storage errors
+  }
+  return '';
+}
+
+function setAdminApiBaseUrl(url) {
+  if (typeof wx === 'undefined') return;
+  const normalized = normalizeApiOrigin(url);
+  try {
+    if (!normalized) {
+      if (wx.removeStorageSync) wx.removeStorageSync(ADMIN_API_BASE_KEY);
+      return;
+    }
+    if (wx.setStorageSync) wx.setStorageSync(ADMIN_API_BASE_KEY, normalized);
+  } catch (e) {
+    // ignore storage errors
+  }
+}
+
+function getStoredSessionRaw() {
+  try {
+    if (typeof wx === 'undefined' || !wx.getStorageSync) return null;
+    const raw = wx.getStorageSync(SESSION_KEY);
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.token !== 'string' || !raw.token || !raw.user || typeof raw.user !== 'object') {
+      return null;
+    }
+    return { token: raw.token, user: raw.user };
+  } catch (e) {
+    return null;
+  }
+}
+
+function resolveAdminTargetBase(payload) {
+  if (payload && typeof payload.internalApiBase === 'string') {
+    return normalizeApiOrigin(payload.internalApiBase);
+  }
+  return normalizeApiOrigin(DEFAULT_INTERNAL_API_BASE);
+}
+
+function getApiBaseUrl() {
+  const manual = getManualApiBaseUrl();
+  if (manual) return manual;
+  const session = getStoredSessionRaw();
+  if (session && session.user && session.user.isAdmin === true) {
+    const adminBase = getAdminApiBaseUrl();
+    if (adminBase) return adminBase;
   }
   return DEFAULT_API_BASE;
 }
@@ -59,6 +134,7 @@ function clearSession() {
     if (typeof wx !== 'undefined' && wx.removeStorageSync) {
       wx.removeStorageSync(SESSION_KEY);
       wx.removeStorageSync(LEGACY_LOGIN_KEY);
+      wx.removeStorageSync(ADMIN_API_BASE_KEY);
     }
   } catch (e) {
     // ignore storage errors
@@ -108,16 +184,17 @@ function makeError(message, { status = 0, code = 'NETWORK_ERROR', server = '', r
   return err;
 }
 
-function request(path, { method = 'GET', data, token } = {}) {
+function request(path, { method = 'GET', data, token, baseUrl } = {}) {
   if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
     return Promise.reject(makeError('目前環境不支援網路請求', { code: 'REQUEST_UNAVAILABLE' }));
   }
   const header = { 'Content-Type': 'application/json' };
   if (token) header.Authorization = `Bearer ${token}`;
+  const origin = baseUrl ? String(baseUrl).trim().replace(/\/+$/, '') : getApiBaseUrl();
 
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${getApiBaseUrl()}${path}`,
+      url: `${origin}${path}`,
       method,
       data,
       header,
@@ -179,14 +256,67 @@ async function register(account, password) {
 async function login(account, password) {
   const device = getClientDeviceInfo();
   const data = device ? { account, password, device } : { account, password };
+  const manualBase = getManualApiBaseUrl();
+  const initialBase = manualBase || DEFAULT_API_BASE;
   const payload = await request('/api/login', {
     method: 'POST',
-    data
+    data,
+    baseUrl: initialBase
   });
   if (!payload || !payload.token || !payload.user) {
     throw makeError('伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
   }
-  return saveSession(payload.token, payload.user);
+
+  if (payload.user.isAdmin !== true) {
+    setAdminApiBaseUrl('');
+    return saveSession(payload.token, payload.user);
+  }
+
+  const targetBase = resolveAdminTargetBase(payload);
+  if (!manualBase && targetBase && targetBase !== initialBase) {
+    let targetPayload;
+    try {
+      targetPayload = await request('/api/login', {
+        method: 'POST',
+        data,
+        baseUrl: targetBase
+      });
+      if (!targetPayload || !targetPayload.token || !targetPayload.user) {
+        throw makeError('內測最新版伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
+      }
+      if (targetPayload.user.isAdmin !== true) {
+        request('/api/logout', { method: 'POST', token: targetPayload.token, baseUrl: targetBase }).catch(() => {});
+        throw makeError('內測最新版伺服器尚未同步管理員權限', { status: 403, code: 'INTERNAL_ADMIN_MISMATCH' });
+      }
+    } catch (err) {
+      request('/api/logout', { method: 'POST', token: payload.token, baseUrl: initialBase }).catch(() => {});
+      clearSession();
+      const host = targetBase.replace(/^https:\/\//i, '');
+      const detail = err && err.message ? err.message : '無法連線';
+      throw makeError(`無法連線至內測最新版伺服器 ${host}（${detail}）`, {
+        status: err && err.status ? err.status : 0,
+        code: err && err.code ? err.code : 'INTERNAL_API_UNREACHABLE'
+      });
+    }
+    request('/api/logout', { method: 'POST', token: payload.token, baseUrl: initialBase }).catch(() => {});
+    setAdminApiBaseUrl(targetBase);
+    saveSession(targetPayload.token, targetPayload.user);
+    return {
+      token: targetPayload.token,
+      user: targetPayload.user,
+      apiBase: targetBase,
+      switchedToInternal: true
+    };
+  }
+
+  setAdminApiBaseUrl('');
+  saveSession(payload.token, payload.user);
+  return {
+    token: payload.token,
+    user: payload.user,
+    apiBase: initialBase,
+    switchedToInternal: false
+  };
 }
 
 async function createPortalTicket() {
@@ -214,13 +344,32 @@ async function createPortalTicket() {
 async function fetchSession() {
   const current = getStoredSession();
   if (!current) return null;
+  const manualBase = getManualApiBaseUrl();
+  const activeBase = getApiBaseUrl();
   try {
     const payload = await request(`/api/me?_t=${Date.now()}`, {
       method: 'GET',
-      token: current.token
+      token: current.token,
+      baseUrl: activeBase
     });
     if (!payload || !payload.user) {
       throw makeError('伺服器回應格式異常', { code: 'INVALID_RESPONSE' });
+    }
+    if (!manualBase) {
+      if (payload.user.isAdmin !== true && getAdminApiBaseUrl()) {
+        request('/api/logout', { method: 'POST', token: current.token, baseUrl: activeBase }).catch(() => {});
+        clearSession();
+        throw makeError('帳號權限已變更，請重新登入', { status: 401, code: 'UNAUTHORIZED' });
+      }
+      if (payload.user.isAdmin === true) {
+        const desired = resolveAdminTargetBase(payload);
+        const expectedBase = desired || DEFAULT_API_BASE;
+        if (expectedBase !== activeBase) {
+          request('/api/logout', { method: 'POST', token: current.token, baseUrl: activeBase }).catch(() => {});
+          clearSession();
+          throw makeError('內測最新版伺服器已更新，請重新登入以切換至最新版', { status: 401, code: 'UNAUTHORIZED' });
+        }
+      }
     }
     return saveSession(current.token, payload.user);
   } catch (err) {
@@ -344,9 +493,10 @@ function pingServer({ timeout = 5000 } = {}) {
 
 function logout() {
   const current = getStoredSession();
+  const activeBase = getApiBaseUrl();
   clearSession();
   if (current && current.token && typeof wx !== 'undefined' && typeof wx.request === 'function') {
-    request('/api/logout', { method: 'POST', token: current.token }).catch(() => {});
+    request('/api/logout', { method: 'POST', token: current.token, baseUrl: activeBase }).catch(() => {});
   }
 }
 
@@ -368,11 +518,15 @@ module.exports = {
   PROD_API_BASE,
   DEVELOP_PREVIEW_API_BASE,
   DEFAULT_API_BASE,
+  DEFAULT_INTERNAL_API_BASE,
   API_BASE_KEY,
+  ADMIN_API_BASE_KEY,
   SESSION_KEY,
   SERVER_OPTIONS,
   getApiBaseUrl,
   setApiBaseUrl,
+  getAdminApiBaseUrl,
+  setAdminApiBaseUrl,
   getStoredSession,
   saveSession,
   clearSession,

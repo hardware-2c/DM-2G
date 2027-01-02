@@ -4,8 +4,12 @@ import {
   ADMIN_RESET_TTL_SECONDS,
   RESET_MAX_ATTEMPTS,
   authenticateRequest,
+  formatAccountId,
+  formatUid,
   generateAdminResetCode,
   hashResetCode,
+  normalizeInternalApiBase,
+  validateInternalApiBase,
   validateResetIdentifier
 } from '../lib/auth.js';
 import { getMailTransportMode, isMailConfigured } from '../lib/mail.js';
@@ -99,21 +103,24 @@ async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
 }
 
 async function loadAllContent() {
-  const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows, auditRows] = await Promise.all([
-    query(`SELECT content_version, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
+  const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows, auditRows, adminRows] = await Promise.all([
+    query(`SELECT content_version, internal_api_base, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
     query(`SELECT term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, sub_category ASC, term_key ASC`),
     query(`SELECT id, category, sort_order, title, pages, enabled, updated_at FROM public.cms_lessons ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at FROM public.cms_drills ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_banners ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, event_type, title, description, image, rewards, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_events ORDER BY sort_order ASC, id ASC`),
-    query(`SELECT id, actor_username, action, entity_type, entity_id, summary, created_at FROM public.cms_audit_logs ORDER BY id DESC LIMIT 100`)
+    query(`SELECT id, actor_username, action, entity_type, entity_id, summary, created_at FROM public.cms_audit_logs ORDER BY id DESC LIMIT 100`),
+    query(`SELECT id, username, account_id, uid, account_type, server_region, created_at FROM public.users WHERE is_admin = TRUE ORDER BY account_id ASC, created_at ASC`)
   ]);
-  const meta = metaRows[0] || { content_version: 1, updated_at: null };
+  const meta = metaRows[0] || { content_version: 1, internal_api_base: '', updated_at: null };
   return {
     meta: {
       version: Number(meta.content_version) || 1,
       updatedAt: meta.updated_at ? new Date(meta.updated_at).toISOString() : ''
     },
+    internalApiBase: normalizeInternalApiBase(meta.internal_api_base || ''),
+    adminRows: Array.isArray(adminRows) ? adminRows : [],
     glossaryRows,
     lessonRows,
     drillRows,
@@ -142,6 +149,9 @@ export default async function handler(req, res) {
         ui: CLIENT_UI_TERM_REFS
       });
       const formattedGlossary = data.glossaryRows.map(formatGlossaryRow);
+      const envInternalBase = normalizeInternalApiBase(process.env.INTERNAL_API_BASE || '');
+      const effectiveInternalApiBase = data.internalApiBase || envInternalBase;
+      const internalApiBaseSource = data.internalApiBase ? 'db' : (envInternalBase ? 'env' : 'none');
       sendJson(res, 200, {
         meta: data.meta,
         admin: {
@@ -152,6 +162,17 @@ export default async function handler(req, res) {
         requiresAccessKey: Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_ACCESS_KEY.trim()),
         mailConfigured: isMailConfigured(),
         mailMode: getMailTransportMode(),
+        internalApiBase: data.internalApiBase,
+        effectiveInternalApiBase,
+        internalApiBaseSource,
+        admins: data.adminRows.map(row => ({
+          username: row.username || '',
+          accountId: formatAccountId(row.account_id),
+          uid: formatUid(row.uid),
+          accountType: row.account_type === 'test' ? 'test' : 'normal',
+          server: row.server_region || '',
+          createdAt: row.created_at ? new Date(row.created_at).toISOString() : ''
+        })),
         glossaryTermCategories: GLOSSARY_TERM_CATEGORIES,
         itemSubcategories: ITEM_SUBCATEGORIES,
         glossary: formattedGlossary,
@@ -215,7 +236,7 @@ export default async function handler(req, res) {
       await query(
         `INSERT INTO public.cms_audit_logs (actor_id, actor_username, action, entity_type, entity_id, summary)
          VALUES ($1, $2, 'reset_code', 'user', $3, $4)`,
-        [session.row.id, session.row.username || '', target.username || '', `簽發密碼重設碼給帳號 ${target.username || target.account_id}`]
+        [session.row.id, session.row.username || '', target.username || '', `簽發密碼重設碼給帳號 ${target.username || formatAccountId(target.account_id)}`]
       );
       const expiresAt = inserted[0] && inserted[0].expires_at
         ? new Date(inserted[0].expires_at).toISOString()
@@ -229,11 +250,55 @@ export default async function handler(req, res) {
         expiresIn: ADMIN_RESET_TTL_SECONDS,
         user: {
           username: target.username || '',
-          accountId: target.account_id || '',
-          uid: target.uid ? String(target.uid) : '',
+          accountId: formatAccountId(target.account_id),
+          uid: formatUid(target.uid),
           server: target.server_region || '',
           accountType: target.account_type === 'test' ? 'test' : 'normal',
           hasEmail: Boolean(target.email)
+        }
+      });
+      return;
+    }
+
+    if (entity === 'internalConfig') {
+      if (action !== 'update') {
+        throw new HttpError(400, 'INVALID_ACTION', '不支援的管理操作');
+      }
+      const nextUrl = validateInternalApiBase(payload.internalApiBase);
+      const metaRows = await query(
+        `INSERT INTO public.cms_meta (id, content_version, internal_api_base, updated_at, updated_by)
+         VALUES (1, 1, $1, NOW(), $2)
+         ON CONFLICT (id) DO UPDATE
+         SET content_version = 1,
+             internal_api_base = EXCLUDED.internal_api_base,
+             updated_at = NOW(),
+             updated_by = EXCLUDED.updated_by
+         RETURNING content_version, internal_api_base, updated_at`,
+        [nextUrl, session.row.id]
+      );
+      await query(
+        `INSERT INTO public.cms_audit_logs (actor_id, actor_username, action, entity_type, entity_id, summary)
+         VALUES ($1, $2, 'update', 'internal_config', 'internal_api_base', $3)`,
+        [
+          session.row.id,
+          session.row.username || '',
+          nextUrl ? `更新管理員內測最新版網址為 ${nextUrl}` : '清除管理員內測最新版網址（恢復預設端點）'
+        ]
+      );
+      const metaRow = metaRows[0] || { content_version: 1, internal_api_base: nextUrl, updated_at: new Date().toISOString() };
+      const envValue = normalizeInternalApiBase(process.env.INTERNAL_API_BASE || '');
+      const effectiveInternalApiBase = nextUrl || envValue;
+      const internalApiBaseSource = nextUrl ? 'db' : (envValue ? 'env' : 'none');
+      sendJson(res, 200, {
+        ok: true,
+        entity,
+        action,
+        internalApiBase: nextUrl,
+        effectiveInternalApiBase,
+        internalApiBaseSource,
+        meta: {
+          version: Number(metaRow.content_version) || 1,
+          updatedAt: metaRow.updated_at ? new Date(metaRow.updated_at).toISOString() : ''
         }
       });
       return;

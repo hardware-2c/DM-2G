@@ -45,7 +45,8 @@
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
   - **側欄與資料庫版本**：側欄固定顯示 `v1.0`，且所有 Neon 分支的 `public.cms_meta.content_version` 永遠保持 `1`（`v1`）；每次後台編輯更新 `updated_at` 並寫入 `cms_audit_logs`，客戶端透過完整回應摘要即時同步。
   - **穩定分支 Preview 網址**：`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新 `develop` 部署，避免停留在舊版固定 deployment URL。
-- **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
+- **管理員權限、0 開頭 9 位 ID 與測試服規則（`db/010_admin_ids_and_beta_routing.sql`）**：`public.users.is_admin` 預設 `FALSE`；透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（升格時呼叫 `public.promote_user_to_admin(p_username_lower)`，撤銷時僅將 `is_admin` 設回 `FALSE`）。資料庫約束 `users_admin_beta_rules` 確保所有管理員皆鎖定為 `account_type = 'test'`、`server_region = 'Develop'`，且帳號中心 ID（由 `public.admin_account_id_seq` 分配）與遊戲 UID（由 `public.uid_seq_develop` 分配）皆為 9 位 0 開頭保留前導零（`Rimuru` → `000000001` / `000000001`、`shimianyizhimiao` → `000000002` / `000000002`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
+- **管理員動態內測最新版導流**：`public.cms_meta.internal_api_base` 存放目前指定的內測最新版純 HTTPS 網域（可於 `/admin`「內測連線」分頁即時更新或清除覆寫，亦支援 `INTERNAL_API_BASE` 環境變數作備援；更新不改變 `content_version = 1`）。`POST /api/login` 與 `GET /api/me` **僅對管理員**回傳 `internalApiBase`；微信小程序偵測管理員登入時會自動改連該內測端點重新登入、撤銷入口暫時 session、並將後續 API／遊戲資料／帳號中心／延遲探測切換至內測端點（連線失敗絕不靜默降級，會清除 session 並明確報錯）；登出時將 `/api/logout` 送往內測端點並清除 `dm2g_admin_api_base`，還原一般預設端點。若後台更新了內測網址，`GET /api/me` 同步檢查到不一致時會清除舊 session 並提示重新登入切換至最新版。
 - **遷移檔與全量遷移原則（`db/004`–`db/009`）**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（**222** 組引用名詞＝既有 12 組＋`附表35：物件列表.md` 匯入 210 組道具、4 篇教學 `T001`–`T004`、1 個戰術訓練 `F001` 且 `rewards: []`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改）；`008` 新增 `sub_category` 與 `chk_glossary_sub_category`；`009` 為冪等 `DO $mig$` 遷移，新增 `public.glossary_terms.item_props`（JSONB）與 `chk_glossary_item_props` 約束，並初始化 210 項道具屬性至全部 5 條活躍 Neon 分支。資料庫遷移採**全量遷移原則**：每次結構或內容變動皆同步至全部活躍 Neon 分支（`main`、`preview/develop`、PR preview 分支、`vercel-dev` 與既有功能預覽分支），並以 MD5 驗證一致性與 `content_version = 1`，與小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
 - **「引用名詞」與「道具管理」分離、側欄滾動修正與道具屬性**：後台左側選單將 **道具（210 筆）** 從 **引用名詞（12 筆）** 獨立拆分為「道具管理」分頁（底層仍共用 `public.glossary_terms`，維持 `{{term:item_xxx}}` 解析、全域鍵值唯一與 `409 TERM_IN_USE` 刪除保護，含被其他道具設為「使用後返還」目標時的保護）；並修正 `.admin-shell`（改用 `overflow-x: clip` 取代 `hidden`＋桌面側欄底色延伸）與 `.sidebar`（`position: sticky; align-self: flex-start; height: 100dvh; overflow-y: auto`），確保向下滾動時左側黑底選單始終完整貼合至視窗底部。新增項目僅繁體中文（`zh`）必填，鍵值由系統自動生成且建立後唯讀。
   - **「引用名詞」5 分類**：`system`（系統・藍）、`battle`（戰鬥・紅）、`story`（劇情・紫）、`adventure`（冒險・綠）、`general`（一般・灰藍）。
@@ -56,11 +57,11 @@
 
 ## 9 位數伺服器 UID 規則
 
-UID 改在**玩家首次進入遊戲建立角色**（呼叫 `POST /api/enter`）時才分配，與註冊或選服順序無關；首位數字代表伺服器，後 8 位依該服建角順序遞增（`1..99999999`，`NO CYCLE`）。`Develop`（前綴 `0`）顯示時會**隱藏前導零**，因此會少於 9 位數（例如 `1`、`2`）。
+UID 改在**玩家首次進入遊戲建立角色**（呼叫 `POST /api/enter`）時才分配，與註冊或選服順序無關；首位數字代表伺服器，後 8 位依該服建角順序遞增（`1..99999999`，`NO CYCLE`）。`Develop`（前綴 `0`）顯示與回傳時皆**保留前導零**補齊為 9 位數（例如 `000000001`、`000000002`）。
 
 | 前綴 | 伺服器識別碼 | 範圍 | 備註 |
 | --- | --- | --- | --- |
-| `0` | `Develop` | `1..99999999` | 內部／測試帳號（顯示去除前導零） |
+| `0` | `Develop` | `1..99999999` | 內部／管理員／測試帳號（9 位數保留前導零，如 `000000001`） |
 | `1` | `CN_Official` | `100000001..199999999` | 預留：中國大陸官服 |
 | `5` | `CN_Channel` | `500000001..599999999` | 預留：中國大陸渠道服 |
 | `6` | `America` | `600000001..699999999` | 美洲服（前端開放） |

@@ -10,6 +10,7 @@ import {
   getPgErrorCode
 } from '../server/lib/db.js';
 import {
+  formatAccountId,
   formatUid,
   hashPassword,
   hashToken,
@@ -492,15 +493,21 @@ test('前端 miniprogram 目錄絕不包含資料庫連線字串或後端密鑰'
   assert.ok(existsSync(path.join(repoRoot, 'server/api/enter.js')));
 });
 
-test('formatUid 隱藏前導零並將尚未建角正規化為空字串', () => {
+test('formatUid 與 formatAccountId 統一補齊 9 位前導零並將空值或 0 正規化為空字串', () => {
   assert.equal(formatUid(null), '');
   assert.equal(formatUid(undefined), '');
   assert.equal(formatUid(''), '');
-  assert.equal(formatUid(1), '1');
-  assert.equal(formatUid('000000001'), '1');
-  assert.equal(formatUid('000000042'), '42');
+  assert.equal(formatUid(0), '');
+  assert.equal(formatUid('000000000'), '');
+  assert.equal(formatUid(1), '000000001');
+  assert.equal(formatUid('000000001'), '000000001');
+  assert.equal(formatUid('000000042'), '000000042');
   assert.equal(formatUid('800000001'), '800000001');
   assert.equal(formatUid(900000012), '900000012');
+  assert.equal(formatAccountId(null), '');
+  assert.equal(formatAccountId(1), '000000001');
+  assert.equal(formatAccountId('2'), '000000002');
+  assert.equal(formatAccountId('100000001'), '100000001');
 });
 
 test('密碼雜湊與輸入驗證可擋下 SQLi、空字元、超長字串且不回顯輸入', () => {
@@ -685,7 +692,7 @@ test('四個國際服 UID 首位數分別為 6/7/8/9，且各自獨立遞增', a
   assert.equal(SERVER_UID_PREFIX.Develop, 0);
 });
 
-test('管理員派發的測試帳號固定 Develop，首次進遊戲依序得 1/2（隱藏前導零）且不可改服', async (t) => {
+test('管理員派發的測試帳號固定 Develop，首次進遊戲依序得 000000001/000000002（9 位保留前導零）且不可改服', async (t) => {
   const db = createFakeDb();
   db.seedTestAccount('qa_one', 'TestPass123!');
   db.seedTestAccount('qa_two', 'TestPass123!');
@@ -713,16 +720,16 @@ test('管理員派發的測試帳號固定 Develop，首次進遊戲依序得 1/
   const ent1 = makeRes();
   await enterHandler({ method: 'POST', headers: h1 }, ent1);
   assert.equal(ent1.statusCode, 200);
-  assert.equal(ent1.json.user.uid, '1');
-  assert.ok(ent1.json.user.uid.length < 9);
+  assert.equal(ent1.json.user.uid, '000000001');
+  assert.equal(ent1.json.user.uid.length, 9);
 
   const login2 = makeRes();
   await loginHandler({ method: 'POST', body: { account: 'qa_two', password: 'TestPass123!' } }, login2);
   const ent2 = makeRes();
   await enterHandler({ method: 'POST', headers: { authorization: `Bearer ${login2.json.token}` } }, ent2);
   assert.equal(ent2.statusCode, 200);
-  assert.equal(ent2.json.user.uid, '2');
-  assert.ok(ent2.json.user.uid.length < 9);
+  assert.equal(ent2.json.user.uid, '000000002');
+  assert.equal(ent2.json.user.uid.length, 9);
 });
 
 test('帳號中心遷移檔與 schema 包含 account_id、portal_tickets 與裝置欄位', () => {
@@ -933,15 +940,15 @@ function createCmsFakeDb() {
   const banners = new Map();
   const events = new Map();
   const auditLogs = [];
-  let meta = { content_version: 1, updated_at: new Date().toISOString() };
+  let meta = { content_version: 1, internal_api_base: '', updated_at: new Date().toISOString() };
   let auditSeq = 1;
 
-  function seedUser({ id, username, password, isAdmin = false, accountType = 'normal', server = 'Asia', email = null }) {
+  function seedUser({ id, username, password, isAdmin = false, accountType = 'normal', server = 'Asia', email = null, accountId = null, uid = null }) {
     const lower = username.toLowerCase();
     const row = {
       id,
-      account_id: String(100000000 + users.size + 1),
-      uid: String(800000000 + users.size + 1),
+      account_id: accountId !== null ? String(accountId) : String(100000000 + users.size + 1),
+      uid: uid !== null ? String(uid) : String(800000000 + users.size + 1),
       username,
       username_lower: lower,
       password_hash: hashPassword(password),
@@ -964,6 +971,12 @@ function createCmsFakeDb() {
   async function exec(sql, params = []) {
     const q = sql.replace(/\s+/g, ' ').trim();
 
+    if (q.includes('FROM public.users WHERE is_admin = TRUE')) {
+      return Array.from(users.values())
+        .filter(u => u.is_admin)
+        .sort((a, b) => Number(a.account_id || 0) - Number(b.account_id || 0))
+        .map(u => ({ ...u }));
+    }
     if (q.includes('FROM public.users WHERE username_lower = $1')) {
       const row = users.get(params[0]);
       return row ? [{ ...row }] : [];
@@ -1072,18 +1085,27 @@ function createCmsFakeDb() {
       if (row) row.attempts = params[0];
       return [];
     }
-    if (q.startsWith('SELECT content_version, updated_at FROM public.cms_meta')) {
+    if (q.startsWith('SELECT internal_api_base FROM public.cms_meta')) {
+      return [{ internal_api_base: meta.internal_api_base || '' }];
+    }
+    if (q.startsWith('SELECT content_version,')) {
+      return [{ ...meta }];
+    }
+    if (q.includes('public.cms_meta') && q.includes('internal_api_base')) {
+      meta = { content_version: 1, internal_api_base: params[0] || '', updated_at: new Date().toISOString() };
       return [{ ...meta }];
     }
     if (q.startsWith('UPDATE public.cms_meta SET content_version = 1') || q.startsWith('INSERT INTO public.cms_meta')) {
-      meta = { content_version: 1, updated_at: new Date().toISOString() };
+      meta = { ...meta, content_version: 1, updated_at: new Date().toISOString() };
       return [{ ...meta }];
     }
     if (q.startsWith('INSERT INTO public.cms_audit_logs')) {
-      const hasStaticAction = q.includes("'reset_code'");
-      if (hasStaticAction) {
+      if (q.includes("'reset_code'")) {
         const [, actor_username, entity_id, summary] = params;
         auditLogs.unshift({ id: auditSeq++, actor_username, action: 'reset_code', entity_type: 'user', entity_id, summary, created_at: new Date().toISOString() });
+      } else if (q.includes("'internal_config'")) {
+        const [, actor_username, summary] = params;
+        auditLogs.unshift({ id: auditSeq++, actor_username, action: 'update', entity_type: 'internal_config', entity_id: 'internal_api_base', summary, created_at: new Date().toISOString() });
       } else {
         const [, actor_username, action, entity_type, entity_id, summary] = params;
         auditLogs.unshift({ id: auditSeq++, actor_username, action, entity_type, entity_id, summary, created_at: new Date().toISOString() });
@@ -2158,4 +2180,198 @@ test('道具獨立管理 API、三項屬性驗證、返還引用防誤刪與 db/
     body: { entity: 'item', action: 'delete', id: 'item_11' }
   }, delTarget);
   assert.equal(delTarget.statusCode, 200);
+});
+
+test('db/010 管理員 0 開頭 ID、Develop 測試服約束、promote_user_to_admin 與 internal_api_base 結構一致', () => {
+  const apiFiles = readdirSync(path.join(repoRoot, 'server/api')).filter(f => f.endsWith('.js'));
+  assert.equal(apiFiles.length, 12, `預期維持 12 個 API 檔案，實際 ${apiFiles.length}`);
+
+  const mig10 = readFileSync(path.join(repoRoot, 'db/010_admin_ids_and_beta_routing.sql'), 'utf8');
+  const schema = readFileSync(path.join(repoRoot, 'db/001_schema.sql'), 'utf8');
+  for (const sql of [mig10, schema]) {
+    assert.match(sql, /CREATE SEQUENCE IF NOT EXISTS public\.admin_account_id_seq/i);
+    assert.match(sql, /users_admin_beta_rules/i);
+    assert.match(sql, /promote_user_to_admin/i);
+    assert.match(sql, /dm2g\.allow_admin_promotion/i);
+    assert.match(sql, /internal_api_base/i);
+    assert.match(sql, /chk_cms_meta_internal_api_base/i);
+    assert.doesNotMatch(sql, /miHoYo|HoYoverse|米哈遊|崩坏：星穹铁道|崩壞：星穹鐵道/);
+  }
+  assert.match(mig10, /shimianyizhimiao/i);
+  assert.match(mig10, /content_version\s*=\s*1/i);
+});
+
+test('/api/login 與 /api/me 僅對管理員回傳 internalApiBase，且 /api/enter 與 /api/server 保留 accountId 與 isAdmin', async (t) => {
+  const db = createCmsFakeDb();
+  const prev = __setQueryExecutor(db.exec);
+  const prevEnv = process.env.INTERNAL_API_BASE;
+  delete process.env.INTERNAL_API_BASE;
+  t.after(() => {
+    __setQueryExecutor(prev);
+    if (prevEnv === undefined) delete process.env.INTERNAL_API_BASE;
+    else process.env.INTERNAL_API_BASE = prevEnv;
+  });
+
+  db.seedUser({ id: 'u-adm1', username: 'Rimuru', password: 'AdminPass1!', isAdmin: true, accountType: 'test', server: 'Develop', accountId: 1, uid: 1 });
+  db.seedUser({ id: 'u-nor1', username: 'NormalP1', password: 'UserPass1!', isAdmin: false, accountType: 'normal', server: 'Asia', accountId: 100000005, uid: 800000005 });
+
+  // 寫入 cms_meta.internal_api_base
+  await db.exec(`INSERT INTO public.cms_meta (id, content_version, internal_api_base, updated_at, updated_by) VALUES (1, 1, $1, NOW(), $2)`, [
+    'https://dm-2g-git-feat-admin-beta-rimuru0417tempest-9362.vercel.app',
+    'u-adm1'
+  ]);
+
+  const norLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'NormalP1', password: 'UserPass1!' } }, norLogin);
+  assert.equal(norLogin.statusCode, 200);
+  assert.equal('internalApiBase' in norLogin.json, false);
+  assert.equal(norLogin.json.user.accountId, '100000005');
+  assert.equal(norLogin.json.user.uid, '800000005');
+
+  const norMe = makeRes();
+  await meHandler({ method: 'GET', headers: { authorization: `Bearer ${norLogin.json.token}` } }, norMe);
+  assert.equal(norMe.statusCode, 200);
+  assert.equal('internalApiBase' in norMe.json, false);
+
+  const admLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass1!' } }, admLogin);
+  assert.equal(admLogin.statusCode, 200);
+  assert.equal(admLogin.json.internalApiBase, 'https://dm-2g-git-feat-admin-beta-rimuru0417tempest-9362.vercel.app');
+  assert.equal(admLogin.json.user.accountId, '000000001');
+  assert.equal(admLogin.json.user.uid, '000000001');
+  assert.equal(admLogin.json.user.accountType, 'test');
+  assert.equal(admLogin.json.user.server, 'Develop');
+  assert.equal(admLogin.json.user.isAdmin, true);
+
+  const admMe = makeRes();
+  await meHandler({ method: 'GET', headers: { authorization: `Bearer ${admLogin.json.token}` } }, admMe);
+  assert.equal(admMe.statusCode, 200);
+  assert.equal(admMe.json.internalApiBase, 'https://dm-2g-git-feat-admin-beta-rimuru0417tempest-9362.vercel.app');
+  assert.equal(admMe.json.user.accountId, '000000001');
+  assert.equal(admMe.json.user.uid, '000000001');
+
+  // 檢查 /api/server 與 /api/enter SQL 皆回傳 account_id 與 is_admin
+  const fake = createFakeDb();
+  __setQueryExecutor(fake.exec);
+  const reg = makeRes();
+  await registerHandler({ method: 'POST', body: { account: 'CheckCols', password: 'Password1!' } }, reg);
+  const headers = { authorization: `Bearer ${reg.json.token}` };
+  const srvRes = makeRes();
+  await serverHandler({ method: 'POST', headers, body: { server: 'Asia' } }, srvRes);
+  assert.equal(srvRes.statusCode, 200);
+  assert.equal(srvRes.json.user.accountId, '100000001');
+  assert.equal(srvRes.json.user.isAdmin, false);
+  const entRes = makeRes();
+  await enterHandler({ method: 'POST', headers }, entRes);
+  assert.equal(entRes.statusCode, 200);
+  assert.equal(entRes.json.user.accountId, '100000001');
+  assert.equal(entRes.json.user.isAdmin, false);
+  assert.ok(fake.seenSql.some(c => /RETURNING id, account_id, uid, username, account_type, is_admin/.test(c.sql)));
+});
+
+test('/api/admin internalConfig 讀寫清除與驗證、admins 名單、accountReset 9 位補零及 admin 介面無 innerHTML', async (t) => {
+  const db = createCmsFakeDb();
+  const prev = __setQueryExecutor(db.exec);
+  const prevKey = process.env.ADMIN_ACCESS_KEY;
+  const prevEnv = process.env.INTERNAL_API_BASE;
+  delete process.env.ADMIN_ACCESS_KEY;
+  delete process.env.INTERNAL_API_BASE;
+  t.after(() => {
+    __setQueryExecutor(prev);
+    if (prevKey === undefined) delete process.env.ADMIN_ACCESS_KEY;
+    else process.env.ADMIN_ACCESS_KEY = prevKey;
+    if (prevEnv === undefined) delete process.env.INTERNAL_API_BASE;
+    else process.env.INTERNAL_API_BASE = prevEnv;
+  });
+
+  db.seedUser({ id: 'u-adm1', username: 'Rimuru', password: 'AdminPass1!', isAdmin: true, accountType: 'test', server: 'Develop', accountId: 1, uid: 1 });
+  db.seedUser({ id: 'u-adm2', username: 'shimianyizhimiao', password: 'AdminPass2!', isAdmin: true, accountType: 'test', server: 'Develop', accountId: 2, uid: 2 });
+  db.seedUser({ id: 'u-nor1', username: 'PlayerNine', password: 'UserPass1!', isAdmin: false, accountType: 'normal', server: 'Asia', accountId: 100000009, uid: 800000009 });
+
+  const userLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'PlayerNine', password: 'UserPass1!' } }, userLogin);
+  const userPost = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: { authorization: `Bearer ${userLogin.json.token}` },
+    body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: 'https://example.vercel.app' } }
+  }, userPost);
+  assert.equal(userPost.statusCode, 403);
+
+  const admLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: 'Rimuru', password: 'AdminPass1!' } }, admLogin);
+  const admHeaders = { authorization: `Bearer ${admLogin.json.token}` };
+
+  // 拒絕非法網址
+  for (const badUrl of ['http://example.vercel.app', 'https://localhost', 'https://127.0.0.1', 'https://a.vercel.app/api', 'https://a.vercel.app?x=1', 'https://u:p@a.vercel.app']) {
+    const badRes = makeRes();
+    await adminHandler({
+      method: 'POST',
+      headers: admHeaders,
+      body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: badUrl } }
+    }, badRes);
+    assert.equal(badRes.statusCode, 400, badUrl);
+    assert.equal(badRes.json.code, 'INVALID_INTERNAL_API_BASE', badUrl);
+  }
+
+  // 合法寫入並維持 content_version = 1
+  const nextUrl = 'https://dm-2g-git-internal-v2-rimuru0417tempest-9362.vercel.app';
+  const saveRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: admHeaders,
+    body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: `${nextUrl}/` } }
+  }, saveRes);
+  assert.equal(saveRes.statusCode, 200);
+  assert.equal(saveRes.json.internalApiBase, nextUrl);
+  assert.equal(saveRes.json.effectiveInternalApiBase, nextUrl);
+  assert.equal(saveRes.json.internalApiBaseSource, 'db');
+  assert.equal(saveRes.json.meta.version, 1);
+
+  // GET /api/admin 回傳 admins 名單（9 位 0 開頭）與 internalApiBase
+  const snapRes = makeRes();
+  await adminHandler({ method: 'GET', headers: admHeaders }, snapRes);
+  assert.equal(snapRes.statusCode, 200);
+  assert.equal(snapRes.json.internalApiBase, nextUrl);
+  assert.equal(snapRes.json.effectiveInternalApiBase, nextUrl);
+  assert.equal(snapRes.json.internalApiBaseSource, 'db');
+  assert.deepEqual(
+    snapRes.json.admins.map(a => ({ username: a.username, accountId: a.accountId, uid: a.uid, server: a.server, accountType: a.accountType })),
+    [
+      { username: 'Rimuru', accountId: '000000001', uid: '000000001', server: 'Develop', accountType: 'test' },
+      { username: 'shimianyizhimiao', accountId: '000000002', uid: '000000002', server: 'Develop', accountType: 'test' }
+    ]
+  );
+  assert.ok(snapRes.json.auditLogs.some(l => l.entityType === 'internal_config' && l.summary.includes(nextUrl)));
+
+  // accountReset 回傳 9 位補零 accountId/uid
+  const rstRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: admHeaders,
+    body: { entity: 'accountReset', action: 'issue', account: 'shimianyizhimiao' }
+  }, rstRes);
+  assert.equal(rstRes.statusCode, 200);
+  assert.equal(rstRes.json.user.accountId, '000000002');
+  assert.equal(rstRes.json.user.uid, '000000002');
+
+  // 清除覆寫恢復 none（或 env）
+  const clrRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: admHeaders,
+    body: { entity: 'internalConfig', action: 'update', data: { internalApiBase: '' } }
+  }, clrRes);
+  assert.equal(clrRes.statusCode, 200);
+  assert.equal(clrRes.json.internalApiBase, '');
+  assert.equal(clrRes.json.internalApiBaseSource, 'none');
+
+  // 靜態頁面檢查：含「內測連線」分頁且不使用 innerHTML
+  const adminHtml = readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8');
+  const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
+  assert.match(adminHtml, /data-tab="internal"/);
+  assert.match(adminHtml, /內測連線/);
+  assert.match(adminJs, /internalConfig/);
+  assert.doesNotMatch(adminHtml, /innerHTML/);
+  assert.doesNotMatch(adminJs, /innerHTML/);
 });
