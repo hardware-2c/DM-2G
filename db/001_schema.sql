@@ -190,6 +190,8 @@ CREATE TABLE IF NOT EXISTS public.glossary_terms (
   term_key TEXT PRIMARY KEY CHECK (term_key ~ '^[a-z][a-z0-9_]{1,63}$'),
   category TEXT NOT NULL DEFAULT 'general'
     CHECK (category IN ('battle', 'adventure', 'system', 'item', 'story', 'general')),
+  sub_category TEXT NOT NULL DEFAULT '',
+  item_props JSONB NOT NULL DEFAULT '{}'::jsonb,
   label_zh TEXT NOT NULL CHECK (btrim(label_zh) <> ''),
   label_cn TEXT NOT NULL DEFAULT '',
   label_en TEXT NOT NULL DEFAULT '',
@@ -197,10 +199,22 @@ CREATE TABLE IF NOT EXISTS public.glossary_terms (
   note TEXT NOT NULL DEFAULT '',
   updated_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_glossary_sub_category CHECK (
+    (category <> 'item' AND sub_category = '')
+    OR (category = 'item' AND sub_category IN (
+      '', 'upgrade_material', 'zhishu', 'zaidao',
+      'other_material', 'consumable', 'mission', 'valuable'
+    ))
+  ),
+  CONSTRAINT chk_glossary_item_props CHECK (
+    jsonb_typeof(item_props) = 'object'
+    AND (category = 'item' OR item_props = '{}'::jsonb)
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_glossary_terms_category ON public.glossary_terms (category, term_key);
+CREATE INDEX IF NOT EXISTS idx_glossary_terms_sub_category ON public.glossary_terms (category, sub_category, term_key);
 
 CREATE TABLE IF NOT EXISTS public.cms_lessons (
   id TEXT PRIMARY KEY CHECK (id ~ '^[A-Za-z0-9_-]{1,64}$'),
@@ -285,3 +299,24 @@ CREATE TABLE IF NOT EXISTS public.cms_audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cms_audit_logs_created_at ON public.cms_audit_logs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.password_reset_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  channel TEXT NOT NULL CHECK (channel IN ('email', 'admin')),
+  target_hint TEXT NOT NULL DEFAULT '',
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  max_attempts INTEGER NOT NULL DEFAULT 5 CHECK (max_attempts > 0),
+  issued_by UUID NULL REFERENCES public.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_codes_user_active
+  ON public.password_reset_codes (user_id, created_at DESC)
+  WHERE consumed_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_codes_expires_at
+  ON public.password_reset_codes (expires_at);

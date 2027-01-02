@@ -1,7 +1,18 @@
 import crypto from 'node:crypto';
 import { query } from '../lib/db.js';
-import { authenticateRequest } from '../lib/auth.js';
 import {
+  ADMIN_RESET_TTL_SECONDS,
+  RESET_MAX_ATTEMPTS,
+  authenticateRequest,
+  generateAdminResetCode,
+  hashResetCode,
+  validateResetIdentifier
+} from '../lib/auth.js';
+import { getMailTransportMode, isMailConfigured } from '../lib/mail.js';
+import {
+  CLIENT_UI_TERM_REFS,
+  GLOSSARY_TERM_CATEGORIES,
+  ITEM_SUBCATEGORIES,
   computeGlossaryUsage,
   formatAuditRow,
   formatBannerRow,
@@ -60,7 +71,7 @@ async function requireAdmin(req, res) {
 async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
   let metaRows = await query(
     `UPDATE public.cms_meta
-     SET content_version = content_version + 1, updated_at = NOW(), updated_by = $1
+     SET content_version = 1, updated_at = NOW(), updated_by = $1
      WHERE id = 1
      RETURNING content_version, updated_at`,
     [actor.row.id]
@@ -68,9 +79,9 @@ async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
   if (!metaRows.length) {
     metaRows = await query(
       `INSERT INTO public.cms_meta (id, content_version, updated_at, updated_by)
-       VALUES (1, 2, NOW(), $1)
+       VALUES (1, 1, NOW(), $1)
        ON CONFLICT (id) DO UPDATE
-       SET content_version = public.cms_meta.content_version + 1, updated_at = NOW(), updated_by = $1
+       SET content_version = 1, updated_at = NOW(), updated_by = $1
        RETURNING content_version, updated_at`,
       [actor.row.id]
     );
@@ -90,7 +101,7 @@ async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
 async function loadAllContent() {
   const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows, auditRows] = await Promise.all([
     query(`SELECT content_version, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
-    query(`SELECT term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, term_key ASC`),
+    query(`SELECT term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, sub_category ASC, term_key ASC`),
     query(`SELECT id, category, sort_order, title, pages, enabled, updated_at FROM public.cms_lessons ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at FROM public.cms_drills ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_banners ORDER BY sort_order ASC, id ASC`),
@@ -127,8 +138,10 @@ export default async function handler(req, res) {
         lessons: data.lessonRows,
         drills: data.drillRows,
         banners: data.bannerRows,
-        events: data.eventRows
+        events: data.eventRows,
+        ui: CLIENT_UI_TERM_REFS
       });
+      const formattedGlossary = data.glossaryRows.map(formatGlossaryRow);
       sendJson(res, 200, {
         meta: data.meta,
         admin: {
@@ -137,7 +150,12 @@ export default async function handler(req, res) {
           uid: session.user.uid
         },
         requiresAccessKey: Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_ACCESS_KEY.trim()),
-        glossary: data.glossaryRows.map(formatGlossaryRow),
+        mailConfigured: isMailConfigured(),
+        mailMode: getMailTransportMode(),
+        glossaryTermCategories: GLOSSARY_TERM_CATEGORIES,
+        itemSubcategories: ITEM_SUBCATEGORIES,
+        glossary: formattedGlossary,
+        items: formattedGlossary.filter(item => item.category === 'item'),
         glossaryUsage,
         lessons: data.lessonRows.map(formatLessonRow),
         drills: data.drillRows.map(formatDrillRow),
@@ -153,7 +171,75 @@ export default async function handler(req, res) {
     const action = typeof body.action === 'string' ? body.action.trim() : 'upsert';
     const payload = body.data && typeof body.data === 'object' ? body.data : body;
 
-    if (!['glossary', 'lesson', 'drill', 'banner', 'event'].includes(entity)) {
+    if (entity === 'accountReset') {
+      if (action !== 'issue') {
+        throw new HttpError(400, 'INVALID_ACTION', '不支援的管理操作');
+      }
+      const ident = validateResetIdentifier(payload.account);
+      let userRows = await query(
+        `SELECT id, username, account_id, uid, server_region, account_type, email
+         FROM public.users
+         WHERE ${ident.type === 'email' ? 'LOWER(email) = $1' : 'username_lower = $1'}
+         LIMIT 1`,
+        [ident.value]
+      );
+      if (!userRows.length && ident.type === 'email') {
+        userRows = await query(
+          `SELECT id, username, account_id, uid, server_region, account_type, email
+           FROM public.users
+           WHERE username_lower = $1
+           LIMIT 1`,
+          [ident.value]
+        );
+      }
+      if (!userRows.length) {
+        sendJson(res, 404, { code: 'USER_NOT_FOUND', error: '找不到指定帳號' });
+        return;
+      }
+      const target = userRows[0];
+      const { raw, formatted } = generateAdminResetCode();
+      const codeHash = hashResetCode(target.id, raw);
+      await query(
+        `UPDATE public.password_reset_codes
+         SET consumed_at = NOW()
+         WHERE user_id = $1 AND consumed_at IS NULL`,
+        [target.id]
+      );
+      const inserted = await query(
+        `INSERT INTO public.password_reset_codes
+           (user_id, channel, code_hash, target_hint, max_attempts, issued_by, expires_at)
+         VALUES ($1, 'admin', $2, $3, $4, $5, NOW() + ($6::text || ' seconds')::interval)
+         RETURNING expires_at`,
+        [target.id, codeHash, target.username || '', RESET_MAX_ATTEMPTS, session.row.id, ADMIN_RESET_TTL_SECONDS]
+      );
+      await query(
+        `INSERT INTO public.cms_audit_logs (actor_id, actor_username, action, entity_type, entity_id, summary)
+         VALUES ($1, $2, 'reset_code', 'user', $3, $4)`,
+        [session.row.id, session.row.username || '', target.username || '', `簽發密碼重設碼給帳號 ${target.username || target.account_id}`]
+      );
+      const expiresAt = inserted[0] && inserted[0].expires_at
+        ? new Date(inserted[0].expires_at).toISOString()
+        : new Date(Date.now() + ADMIN_RESET_TTL_SECONDS * 1000).toISOString();
+      sendJson(res, 200, {
+        ok: true,
+        entity,
+        action,
+        code: formatted,
+        expiresAt,
+        expiresIn: ADMIN_RESET_TTL_SECONDS,
+        user: {
+          username: target.username || '',
+          accountId: target.account_id || '',
+          uid: target.uid ? String(target.uid) : '',
+          server: target.server_region || '',
+          accountType: target.account_type === 'test' ? 'test' : 'normal',
+          hasEmail: Boolean(target.email)
+        }
+      });
+      return;
+    }
+
+    if (!['glossary', 'item', 'lesson', 'drill', 'banner', 'event'].includes(entity)) {
       throw new HttpError(400, 'INVALID_ENTITY', '不支援的管理資源類型');
     }
     if (!['upsert', 'delete'].includes(action)) {
@@ -161,38 +247,50 @@ export default async function handler(req, res) {
     }
 
     if (action === 'delete') {
-      if (entity === 'glossary') {
+      if (entity === 'glossary' || entity === 'item') {
+        const isItemEntity = entity === 'item';
         const key = typeof (body.id || payload.key) === 'string' ? String(body.id || payload.key).trim() : '';
         if (!TERM_KEY_PATTERN.test(key)) {
-          throw new HttpError(400, 'INVALID_TERM_KEY', '名詞鍵值格式錯誤');
+          throw new HttpError(400, 'INVALID_TERM_KEY', isItemEntity ? '道具鍵值格式錯誤' : '名詞鍵值格式錯誤');
         }
-        const [lessonRows, drillRows, bannerRows, eventRows] = await Promise.all([
+        const [lessonRows, drillRows, bannerRows, eventRows, itemRows] = await Promise.all([
           query(`SELECT id, title, pages FROM public.cms_lessons`),
           query(`SELECT id, title, summary, mechanic, guides FROM public.cms_drills`),
           query(`SELECT id, title, description, featured_items FROM public.cms_banners`),
-          query(`SELECT id, title, description, rewards FROM public.cms_events`)
+          query(`SELECT id, title, description, rewards FROM public.cms_events`),
+          query(`SELECT term_key, category, item_props, label_zh FROM public.glossary_terms WHERE category = 'item'`)
         ]);
         const usage = computeGlossaryUsage([{ term_key: key }], {
           lessons: lessonRows,
           drills: drillRows,
           banners: bannerRows,
-          events: eventRows
+          events: eventRows,
+          items: itemRows,
+          ui: CLIENT_UI_TERM_REFS
         });
         const refs = usage[key] || [];
         if (refs.length > 0) {
           sendJson(res, 409, {
             code: 'TERM_IN_USE',
-            error: `此專有名詞仍被 ${refs.length} 筆資料引用，請先移除引用後再刪除`,
+            error: `此${isItemEntity ? '道具' : '引用名詞'}仍被 ${refs.length} 筆資料引用，請先移除引用後再刪除`,
             references: refs
           });
           return;
         }
-        const deleted = await query(`DELETE FROM public.glossary_terms WHERE term_key = $1 RETURNING term_key`, [key]);
+        const deleted = isItemEntity
+          ? await query(`DELETE FROM public.glossary_terms WHERE term_key = $1 AND category = 'item' RETURNING term_key`, [key])
+          : await query(`DELETE FROM public.glossary_terms WHERE term_key = $1 RETURNING term_key`, [key]);
         if (!deleted.length) {
-          sendJson(res, 404, { code: 'NOT_FOUND', error: '找不到指定的專有名詞' });
+          sendJson(res, 404, { code: 'NOT_FOUND', error: isItemEntity ? '找不到指定的道具' : '找不到指定的引用名詞' });
           return;
         }
-        const meta = await bumpMetaAndAudit(session, 'delete', 'glossary', key, `刪除專有名詞 ${key}`);
+        const meta = await bumpMetaAndAudit(
+          session,
+          'delete',
+          isItemEntity ? 'item' : 'glossary',
+          key,
+          isItemEntity ? `刪除道具 ${key}` : `刪除引用名詞 ${key}`
+        );
         sendJson(res, 200, { ok: true, entity, action, id: key, meta });
         return;
       }
@@ -215,8 +313,13 @@ export default async function handler(req, res) {
     }
 
     // upsert
-    if (entity === 'glossary') {
-      const term = validateGlossaryInput(payload, { allowMissingKey: true });
+    if (entity === 'glossary' || entity === 'item') {
+      const isItemEntity = entity === 'item';
+      const term = validateGlossaryInput(payload, {
+        allowMissingKey: true,
+        forceCategory: isItemEntity ? 'item' : ''
+      });
+      const itemPropsJson = JSON.stringify(term.itemProps);
       let savedRow = null;
       let finalKey = term.key;
       if (!finalKey) {
@@ -226,11 +329,11 @@ export default async function handler(req, res) {
           const candidate = generateTermKey(term.labels, existingKeys);
           existingKeys.add(candidate);
           const inserted = await query(
-            `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+            `INSERT INTO public.glossary_terms (term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+             VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, NOW())
              ON CONFLICT (term_key) DO NOTHING
-             RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
-            [candidate, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+             RETURNING term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+            [candidate, term.category, term.subCategory, itemPropsJson, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
           );
           if (inserted.length) {
             savedRow = inserted[0];
@@ -243,10 +346,12 @@ export default async function handler(req, res) {
         }
       } else {
         const rows = await query(
-          `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+          `INSERT INTO public.glossary_terms (term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, NOW())
            ON CONFLICT (term_key) DO UPDATE SET
              category = EXCLUDED.category,
+             sub_category = EXCLUDED.sub_category,
+             item_props = EXCLUDED.item_props,
              label_zh = EXCLUDED.label_zh,
              label_cn = EXCLUDED.label_cn,
              label_en = EXCLUDED.label_en,
@@ -254,14 +359,17 @@ export default async function handler(req, res) {
              note = EXCLUDED.note,
              updated_by = EXCLUDED.updated_by,
              updated_at = NOW()
-           RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
-          [finalKey, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+           RETURNING term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+          [finalKey, term.category, term.subCategory, itemPropsJson, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
         );
         savedRow = rows[0];
       }
       const meta = await bumpMetaAndAudit(
-        session, 'upsert', 'glossary', finalKey,
-        `儲存專有名詞 ${finalKey}（${term.labels.zh}｜cn:${term.labels.cn || '待補'} / en:${term.labels.en || '待補'} / pt:${term.labels.pt || '待補'}）`
+        session,
+        'upsert',
+        isItemEntity ? 'item' : 'glossary',
+        finalKey,
+        `儲存${isItemEntity ? '道具' : '引用名詞'} ${finalKey}（${term.labels.zh}｜cn:${term.labels.cn || '待補'} / en:${term.labels.en || '待補'} / pt:${term.labels.pt || '待補'}）`
       );
       sendJson(res, 200, { ok: true, entity, action, id: finalKey, item: formatGlossaryRow(savedRow), meta });
       return;

@@ -1,5 +1,5 @@
 const { detectLanguageCode } = require('../../utils/lang.js');
-const { updateSafeArea } = require('../../utils/safe.js');
+const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 
 const LOGO_HOLD = 2000;
 const WARN_HOLD = 2500;
@@ -16,7 +16,12 @@ Page({
 
   onReady: updateSafeArea,
   onResize: updateSafeArea,
-  onShow: updateSafeArea,
+  onShow() {
+    watchSafeArea(this);
+  },
+  onHide() {
+    unwatchSafeArea(this);
+  },
 
   onLoad() {
     updateSafeArea.call(this);
@@ -50,6 +55,7 @@ Page({
   },
 
   onUnload() {
+    unwatchSafeArea(this);
     (this._timers || []).forEach((id) => clearTimeout(id));
     this._timers = [];
   },

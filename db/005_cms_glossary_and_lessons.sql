@@ -1,4 +1,4 @@
--- DM-2G 專有名詞規則更新：僅繁體必填、其餘可留空日後補（冪等；內容見 db/006_cms_final_content.sql）
+-- DM-2G 引用名詞規則更新：僅繁體必填、其餘可留空日後補（冪等；內容見 db/006_cms_final_content.sql）
 
 ALTER TABLE public.glossary_terms
   ALTER COLUMN label_cn SET DEFAULT '',

@@ -4,11 +4,14 @@
     "pages/main/main",
     "pages/game/game",
     "pages/lesson/lesson",
+    "pages/bag/bag",
     "pages/account/account"
   ],
+  "resizable": false,
   "window": {
     "navigationStyle": "custom",
     "pageOrientation": "landscape",
+    "restartStrategy": "homePage",
     "backgroundColor": "#131313",
     "backgroundTextStyle": "light",
     "navigationBarTextStyle": "white"

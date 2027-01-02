@@ -48,26 +48,28 @@ test('全部自動合併三類，沒有重複項目；每一頁都有圖文', t 
 test('搜尋標題及內文、無結果清空、換分類重置；下一頁接續下一條，上一頁留在當前篇', t => {
   const page = open(t);
   const data = page.data;
-  assert.equal(data.current.id, 'points');
-  assert.ok(data.current.pages.length > 1);
+  assert.equal(data.current.id, 'T001');
+  assert.equal(data.current.pages.length, 1);
   assert.equal(data.hasNext, true);
   page.onTurn(tap('prev'));
   assert.equal(data.index, 0);
   const first = data.slide;
   page.onTurn(tap('next'));
-  assert.equal(data.current.id, 'points');
-  assert.equal(data.index, 1);
+  assert.equal(data.current.id, 'T002');
+  assert.equal(data.index, 0);
   assert.equal(data.hasNext, true);
   assert.notDeepEqual(data.slide, first);
-  page.onTurn(tap('next'));
-  assert.equal(data.current.id, data.rows[1].id);
-  assert.equal(data.index, 0);
-  assert.equal(data.hasNext, true);
   page.onTurn(tap('prev'));
-  assert.equal(data.current.id, data.rows[1].id);
+  assert.equal(data.current.id, 'T002');
   assert.equal(data.index, 0);
+  page.onSelect(tap('T003'));
+  assert.equal(data.current.pages.length, 2);
   page.onTurn(tap('next'));
-  assert.equal(data.current.id, data.rows[2].id);
+  assert.equal(data.current.id, 'T003');
+  assert.equal(data.index, 1);
+  assert.equal(data.hasNext, true);
+  page.onTurn(tap('next'));
+  assert.equal(data.current.id, 'T004');
   assert.equal(data.index, 0);
   for (let i = 0; i < 24; i++) page.onTurn(tap('next'));
   const lastRow = data.rows[data.rows.length - 1];
@@ -81,15 +83,11 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   assert.equal(data.index, 0);
   assert.equal(data.hasNext, true);
 
-  // 分類頁內只接續同分類條目，不會跨到下一個分類。
+  // 分類頁內目前僅系統分類有條目，戰鬥與冒險皆為空。
   page.onTab(tap('battle'));
-  assert.equal(data.current.id, 'points');
-  page.onTurn(tap('next'));
-  assert.equal(data.index, 1);
+  assert.deepEqual(data.rows, []);
+  assert.equal(data.current, null);
   assert.equal(data.hasNext, false);
-  page.onTurn(tap('next'));
-  assert.equal(data.current.id, 'points');
-  assert.equal(data.index, 1);
   page.onTab(tap('adventure'));
   assert.deepEqual(data.rows, []);
   assert.equal(data.current, null);
@@ -102,8 +100,8 @@ test('搜尋標題及內文、無結果清空、換分類重置；下一頁接�
   const onlyId = data.current.id;
   page.onTurn(tap('next'));
   assert.equal(data.current.id, onlyId);
-  page.onSearch(input('一般情況下'));
-  assert.ok(data.current.pages.some(s => s.text.includes('一般情況下')));
+  page.onSearch(input('分享各種見聞'));
+  assert.deepEqual(data.rows.map(r => r.id), ['T003']);
   page.onSearch(input('命途一致'));
   assert.equal(data.current.id, 'T001');
   page.onSearch(input('無此條目9999'));

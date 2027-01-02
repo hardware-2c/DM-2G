@@ -348,3 +348,70 @@ export function validateUserDataPatch(body) {
   }
   return serialized;
 }
+
+export const EMAIL_RESET_TTL_SECONDS = 600;
+export const ADMIN_RESET_TTL_SECONDS = 900;
+export const RESET_COOLDOWN_SECONDS = 60;
+export const RESET_MAX_ATTEMPTS = 5;
+
+const ADMIN_RESET_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const RESET_CODE_PATTERN = /^(\d{6}|[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8})$/;
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/i;
+
+export function validateResetIdentifier(raw) {
+  if (typeof raw !== 'string') {
+    throw new HttpError(400, 'INVALID_ACCOUNT', '請輸入帳號名稱或已綁定的電子郵件');
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new HttpError(400, 'INVALID_ACCOUNT', '請輸入帳號名稱或已綁定的電子郵件');
+  }
+  if (trimmed.includes('@')) {
+    return { type: 'email', value: validateEmail(trimmed) };
+  }
+  const { username, usernameLower } = validateAccount(trimmed);
+  return { type: 'username', value: usernameLower, username };
+}
+
+export function normalizeResetCode(raw) {
+  if (typeof raw !== 'string') {
+    throw new HttpError(400, 'INVALID_RESET_CODE', '請輸入 6 位驗證碼或 8 碼一次性重設碼');
+  }
+  const normalized = raw.replace(/[\s-]+/g, '').toUpperCase();
+  if (!RESET_CODE_PATTERN.test(normalized)) {
+    throw new HttpError(400, 'INVALID_RESET_CODE', '驗證碼格式錯誤（須為 6 位數字或 8 碼重設碼）');
+  }
+  return normalized;
+}
+
+export function generateEmailResetCode() {
+  return String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+}
+
+export function generateAdminResetCode() {
+  let raw = '';
+  for (let i = 0; i < 8; i++) {
+    raw += ADMIN_RESET_ALPHABET[crypto.randomInt(0, ADMIN_RESET_ALPHABET.length)];
+  }
+  return {
+    raw,
+    formatted: `${raw.slice(0, 4)}-${raw.slice(4)}`
+  };
+}
+
+export function hashResetCode(userId, normalizedCode) {
+  return crypto
+    .createHash('sha256')
+    .update(`dm2g-reset:${String(userId)}:${String(normalizedCode)}`, 'utf8')
+    .digest('hex');
+}
+
+export function verifyResetCodeHash(userId, normalizedCode, storedHash) {
+  if (typeof storedHash !== 'string' || !SHA256_HEX_PATTERN.test(storedHash)) {
+    return false;
+  }
+  const actual = Buffer.from(hashResetCode(userId, normalizedCode), 'hex');
+  const expected = Buffer.from(storedHash, 'hex');
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}

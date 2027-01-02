@@ -6,8 +6,8 @@
         <view class="location-dot"></view>
         <text class="location-name">{{location}}</text>
       </view>
-      <view class="minimap map-{{mapState}} {{pressed === 'map' ? 'is-pressed' : ''}}" aria-role="button" aria-label="小地圖"
-        data-key="map" data-label="地圖" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <view class="minimap map-{{mapState}} {{pressed === 'map' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.minimap}}"
+        data-key="map" data-label="{{uiLabels.map}}" bindtouchstart="onPress" catchtap="onPreviewTap">
         <image class="map-pointer ink-icon" src="/assets/hud/pointer.png" mode="aspectFit"
           style="left:{{pointerX}}%;top:{{pointerY}}%;transform:translate(-50%,-50%) rotate({{heading + 180}}deg)" />
         <view wx:if="{{unread.map}}" class="notice-dot" data-entry="map">!</view>
@@ -23,20 +23,20 @@
     <view class="shortcuts">
       <view wx:for="{{shortcuts}}" wx:key="id" class="shortcut {{pressed === item.id ? 'is-pressed' : ''}}"
         aria-role="button" aria-label="{{item.label}}" data-key="{{item.id}}" data-label="{{item.label}}"
-        bindtouchstart="onPress" catchtap="onPreviewTap">
+        bindtouchstart="onPress" catchtap="onShortcutTap">
         <image class="tool-icon ink-icon" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
         <view wx:if="{{unread[item.id]}}" class="notice-dot" data-entry="{{item.id}}">!</view>
       </view>
     </view>
 
-    <!-- 未有實際連線和帳號前，不顯示假延遲或其他玩家的 UID。 -->
-    <view class="signal" aria-label="未有延遲資料">
-      <view class="signal-bar low"></view><view class="signal-bar mid"></view><view class="signal-bar"></view>
-      <text class="latency">— ms</text>
+    <!-- 依伺服器即時連線測得的延遲與訊號等級；斷線或未測得時顯示「— ms」，不偽造數值。 -->
+    <view class="signal signal-{{signalLevel}}" aria-label="{{signalAriaLabel}}">
+      <view class="signal-bar low {{signalBars >= 1 ? 'lit' : 'dim'}}"></view><view class="signal-bar mid {{signalBars >= 2 ? 'lit' : 'dim'}}"></view><view class="signal-bar {{signalBars >= 3 ? 'lit' : 'dim'}}"></view>
+      <text class="latency">{{latencyText}}</text>
     </view>
-    <view class="status {{pressed === 'status' ? 'is-pressed' : ''}}" aria-role="button" aria-label="狀態效果"
-      data-key="status" data-label="狀態效果" bindtouchstart="onPress" catchtap="onPreviewTap">
-      <text>狀態效果</text>
+    <view class="status {{pressed === 'status' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.status}}"
+      data-key="status" data-label="{{uiLabels.status}}" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <text>{{uiLabels.status}}</text>
       <view wx:if="{{unread.status}}" class="notice-dot" data-entry="status">!</view>
     </view>
     <view class="party">
@@ -51,8 +51,8 @@
       </view>
     </view>
 
-    <view class="chat {{pressed === 'chat' ? 'is-pressed' : ''}}" aria-role="button" aria-label="聊天"
-      data-key="chat" data-label="聊天" bindtouchstart="onPress" catchtap="onPreviewTap">
+    <view class="chat {{pressed === 'chat' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.chat}}"
+      data-key="chat" data-label="{{uiLabels.chat}}" bindtouchstart="onPress" catchtap="onPreviewTap">
       <image class="tool-icon ink-icon" src="/assets/hud/chat.png" mode="aspectFit" />
       <view wx:if="{{unread.chat}}" class="notice-dot" data-entry="chat">!</view>
     </view>
@@ -61,20 +61,20 @@
       catchtouchstart="onStickStart" catchtouchmove="onStickMove" catchtouchend="onStickEnd" catchtouchcancel="onStickEnd">
       <view class="stick-arrows stick-arrows-shadow"></view>
       <view class="stick-arrows"></view>
-      <view class="stick-knob" style="transform:translate3d({{knobX}}vh,{{knobY}}vh,0)"></view>
+      <view class="stick-knob" style="transform:translate3d({{knobX}}vmin,{{knobY}}vmin,0)"></view>
     </view>
 
     <view class="actions">
-      <view class="action summon {{pressed === 'summon' ? 'is-pressed' : ''}}" aria-role="button" aria-label="召喚"
-        data-key="summon" data-label="召喚" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <view class="action summon {{pressed === 'summon' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.summon}}"
+        data-key="summon" data-label="{{uiLabels.summon}}" bindtouchstart="onPress" catchtap="onPreviewTap">
         <image wx:if="{{actionIcons[activeMember] && actionIcons[activeMember].summon}}" class="action-icon ink-icon" src="{{actionIcons[activeMember].summon}}" mode="aspectFit" />
       </view>
-      <view class="action attack {{pressed === 'attack' ? 'is-pressed' : ''}}" aria-role="button" aria-label="攻擊"
-        data-key="attack" data-label="攻擊" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <view class="action attack {{pressed === 'attack' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.attack}}"
+        data-key="attack" data-label="{{uiLabels.attack}}" bindtouchstart="onPress" catchtap="onPreviewTap">
         <image wx:if="{{actionIcons[activeMember] && actionIcons[activeMember].attack}}" class="action-icon ink-icon" src="{{actionIcons[activeMember].attack}}" mode="aspectFit" />
       </view>
-      <view class="action sprint {{pressed === 'sprint' ? 'is-pressed' : ''}}" aria-role="button" aria-label="跑步"
-        data-key="sprint" data-label="跑步" bindtouchstart="onPress" catchtap="onPreviewTap">
+      <view class="action sprint {{pressed === 'sprint' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.sprint}}"
+        data-key="sprint" data-label="{{uiLabels.sprint}}" bindtouchstart="onPress" catchtap="onPreviewTap">
         <image class="action-icon ink-icon" src="/assets/hud/sprint.png" mode="aspectFit" />
       </view>
     </view>

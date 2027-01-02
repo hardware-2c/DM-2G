@@ -14,12 +14,12 @@ page,
   --right-top: calc(var(--top) - var(--hud-top));
   color: #fff;
   font-weight: 600;
-  text-shadow: 0 0.12vh 0.32vh #0c1220, 0 0 0.3vh #10141f;
+  text-shadow: 0 0.12vmin 0.32vmin #0c1220, 0 0 0.3vmin #10141f;
 }
 
 @supports (width: max(1px, 2px)) {
   .hud.safe-frame {
-    --right-top: max(calc(var(--top) - var(--hud-top)), 8.5vh);
+    --right-top: max(calc(var(--top) - var(--hud-top)), 8.5vmin);
   }
 }
 
@@ -41,8 +41,8 @@ page,
   position: absolute;
   left: 0;
   top: 0;
-  width: 30.6vh;
-  height: 32vh;
+  width: 30.6vmin;
+  height: 32vmin;
 }
 
 .location {
@@ -50,8 +50,8 @@ page,
   pointer-events: none;
   display: flex;
   align-items: center;
-  height: 4.2vh;
-  padding-left: 3vh;
+  height: 4.2vmin;
+  padding-left: 3vmin;
 }
 
 .location::before {
@@ -59,38 +59,38 @@ page,
   position: absolute;
   left: calc(0px - var(--left));
   right: 0;
-  height: 3.5vh;
+  height: 3.5vmin;
   background: linear-gradient(90deg, rgba(15, 22, 34, 0.6) 0%, rgba(15, 22, 34, 0.7) 56%, transparent);
   pointer-events: none;
 }
 
 .location-dot {
   position: relative;
-  width: 0.55vh;
-  height: 0.55vh;
+  width: 0.55vmin;
+  height: 0.55vmin;
   border-radius: 50%;
   background: var(--press-gold);
-  margin-right: 1.35vh;
+  margin-right: 1.35vmin;
 }
 
 .location-name {
   position: relative;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 2.5vh;
+  font-size: 2.5vmin;
   white-space: nowrap;
 }
 
 .minimap {
   position: absolute;
-  top: 5.7vh;
-  left: 4.3vh;
-  width: 22vh;
-  height: 22vh;
+  top: 5.7vmin;
+  left: 4.3vmin;
+  width: 22vmin;
+  height: 22vmin;
   box-sizing: border-box;
-  border: 0.48vh solid #fff;
+  border: 0.48vmin solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0.6vh #252939, inset 0 0 0.6vh #252939;
+  box-shadow: 0 0 0.6vmin #252939, inset 0 0 0.6vmin #252939;
 }
 
 .map-safe { border-color: #448aff; }
@@ -99,21 +99,21 @@ page,
 
 .map-pointer {
   position: absolute;
-  width: 3.25vh;
-  height: 3.25vh;
+  width: 3.25vmin;
+  height: 3.25vmin;
   filter: none;
 }
 
 .map-tool,
 .chat {
   position: absolute;
-  width: 7.8vh;
-  height: 7.8vh;
+  width: 7.8vmin;
+  height: 7.8vmin;
 }
 
 .tool-menu,
 .tool-lesson {
-  top: 4.3vh;
+  top: 4.3vmin;
 }
 
 .tool-menu,
@@ -122,7 +122,7 @@ page,
 }
 
 .tool-tasks {
-  top: 23.7vh;
+  top: 23.7vmin;
 }
 
 .tool-lesson {
@@ -130,17 +130,17 @@ page,
 }
 
 .tool-icon {
-  width: 6vh;
-  height: 6vh;
+  width: 6vmin;
+  height: 6vmin;
 }
 
 .map-tool,
 .shortcut,
 .chat {
-  filter: drop-shadow(0 0 0.26vh rgba(12, 20, 38, 0.96));
+  filter: drop-shadow(0 0 0.26vmin rgba(12, 20, 38, 0.96));
 }
 
-/* 右上：七枚捷徑移至頂部並左讓微信膠囊，原圖中心距約為 9.6vh。 */
+/* 右上：七枚捷徑移至頂部並左讓微信膠囊，原圖中心距約為 9.6vmin。 */
 .shortcuts {
   position: absolute;
   right: calc(var(--capsule-right) - var(--right));
@@ -150,76 +150,84 @@ page,
 
 .shortcut {
   position: relative;
-  width: 9.6vh;
-  height: 8.35vh;
+  width: 9.6vmin;
+  height: 8.35vmin;
 }
 
 .shortcut .tool-icon {
-  width: 6.65vh;
-  height: 6.65vh;
+  width: 6.65vmin;
+  height: 6.65vmin;
 }
 
 .notice-dot {
   position: absolute;
   top: 0;
-  right: 0.7vh;
-  width: 2.8vh;
-  height: 2.8vh;
-  line-height: 2.8vh;
+  right: 0.7vmin;
+  width: 2.8vmin;
+  height: 2.8vmin;
+  line-height: 2.8vmin;
   text-align: center;
   border-radius: 50%;
   background-color: #c5372f;
   color: white;
-  font-size: 2.15vh;
+  font-size: 2.15vmin;
   font-weight: 800;
   text-shadow: none;
   pointer-events: none;
 }
 
-.minimap .notice-dot { top: 2.2vh; right: 1.15vh; }
-.status .notice-dot { top: -0.6vh; right: -0.7vh; }
+.minimap .notice-dot { top: 2.2vmin; right: 1.15vmin; }
+.status .notice-dot { top: -0.6vmin; right: -0.7vmin; }
 
 .signal {
   position: absolute;
-  right: 1.9vh;
+  right: 1.9vmin;
   top: var(--right-top);
-  height: 2.2vh;
+  height: 2.2vmin;
   display: flex;
   align-items: flex-end;
-  padding: 0 0.46vh;
+  padding: 0 0.46vmin;
   background: rgba(13, 21, 32, 0.69);
   color: #66f7f1;
   text-shadow: none;
 }
 
 .signal-bar {
-  width: 0.44vh;
-  height: 1.95vh;
-  margin-right: 0.43vh;
-  margin-bottom: 0.13vh;
+  width: 0.44vmin;
+  height: 1.95vmin;
+  margin-right: 0.43vmin;
+  margin-bottom: 0.13vmin;
   background-color: currentColor;
-  border-radius: 0.1vh;
+  border-radius: 0.1vmin;
 }
 
-.signal-bar.low { height: 0.8vh; }
-.signal-bar.mid { height: 1.4vh; }
+.signal-bar.low { height: 0.8vmin; }
+.signal-bar.mid { height: 1.4vmin; }
+.signal-bar.dim { opacity: 0.26; }
+
+.signal-good { color: #66f7f1; }
+.signal-fair { color: #f5c451; }
+.signal-poor,
+.signal-offline { color: #ff6b6b; }
+.signal-idle { color: rgba(255, 255, 255, 0.72); }
 
 .latency {
-  margin-left: 0.25vh;
-  font-size: 1.7vh;
-  line-height: 2.1vh;
+  margin-left: 0.25vmin;
+  font-size: 1.7vmin;
+  line-height: 2.1vmin;
+  font-variant-numeric: tabular-nums;
 }
 
 .status {
   position: absolute;
-  top: calc(var(--right-top) + 3vh);
-  right: 1.9vh;
-  width: 15.6vh;
-  height: 4.9vh;
-  border-radius: 3vh;
-  border: 0.2vh solid rgba(255, 255, 255, 0.4);
+  top: calc(var(--right-top) + 3vmin);
+  right: 1.9vmin;
+  width: 15.6vmin;
+  height: 4.9vmin;
+  border-radius: 3vmin;
+  border: 0.2vmin solid rgba(255, 255, 255, 0.4);
   background: rgba(13, 19, 31, 0.62);
-  font-size: 2.48vh;
+  font-size: 2.48vmin;
 }
 
 .status.is-pressed {
@@ -229,13 +237,13 @@ page,
 /* 隊列只佔狀態鍵與攻擊外圈之間的可用高度，避免矮屏時壓到操作區。 */
 .party {
   position: absolute;
-  right: 1.9vh;
-  top: calc(var(--right-top) + 8.7vh);
-  bottom: 29.5vh;
-  max-height: 43.4vh;
+  right: 1.9vmin;
+  top: calc(var(--right-top) + 8.7vmin);
+  bottom: 29.5vmin;
+  max-height: 43.4vmin;
   display: flex;
   flex-direction: column;
-  width: 23vh;
+  width: 23vmin;
 }
 
 .party-row {
@@ -263,14 +271,14 @@ page,
 
 .member-info {
   position: relative;
-  width: 12.6vh;
-  margin: 1.3vh 0 0 0.8vh;
+  width: 12.6vmin;
+  margin: 1.3vmin 0 0 0.8vmin;
   text-align: right;
 }
 
 .member-name {
   display: block;
-  font-size: 2.5vh;
+  font-size: 2.5vmin;
   line-height: 1.25;
   overflow: hidden;
   white-space: nowrap;
@@ -279,9 +287,9 @@ page,
 
 .hp {
   box-sizing: border-box;
-  height: 0.78vh;
-  margin-top: 0.6vh;
-  border: 0.15vh solid #080e16;
+  height: 0.78vmin;
+  margin-top: 0.6vmin;
+  border: 0.15vmin solid #080e16;
   background: linear-gradient(90deg, #deffff, #63f4f4);
 }
 
@@ -289,19 +297,19 @@ page,
   position: absolute;
   right: 0;
   bottom: 3%;
-  width: 8.6vh;
+  width: 8.6vmin;
   height: 96%;
-  max-height: 8.65vh;
+  max-height: 8.65vmin;
   pointer-events: none;
 }
 
 .member-mark {
   position: absolute;
-  left: 0.8vh;
+  left: 0.8vmin;
   bottom: 33%;
-  width: 2.4vh;
-  height: 2.4vh;
-  filter: drop-shadow(0 0 0.3vh #1375c0);
+  width: 2.4vmin;
+  height: 2.4vmin;
+  filter: drop-shadow(0 0 0.3vmin #1375c0);
   pointer-events: none;
 }
 
@@ -312,24 +320,24 @@ page,
 /* 左下 */
 .chat {
   left: 0;
-  bottom: 2.6vh;
+  bottom: 2.6vmin;
 }
 
 .uid {
   position: absolute;
-  left: 2.35vh;
+  left: 2.35vmin;
   bottom: 0;
-  font-size: 1.93vh;
+  font-size: 1.93vmin;
   line-height: 1.2;
 }
 
 .stick {
   position: absolute;
-  left: 24.5vh;
-  bottom: 9vh;
-  width: 16vh;
-  height: 16vh;
-  border: 0.22vh solid transparent;
+  left: 24.5vmin;
+  bottom: 9vmin;
+  width: 16vmin;
+  height: 16vmin;
+  border: 0.22vmin solid transparent;
   border-radius: 50%;
   touch-action: none;
   opacity: 0.42;
@@ -339,8 +347,8 @@ page,
 .stick-arrows::before,
 .stick-arrows::after {
   position: absolute;
-  width: 7vh;
-  height: 7vh;
+  width: 7vmin;
+  height: 7vmin;
   pointer-events: none;
 }
 
@@ -358,8 +366,8 @@ page,
 .stick-arrows-shadow,
 .stick-arrows-shadow::before,
 .stick-arrows-shadow::after {
-  width: 7.5vh;
-  height: 7.5vh;
+  width: 7.5vmin;
+  height: 7.5vmin;
 }
 
 .stick-arrows-shadow {
@@ -376,12 +384,12 @@ page,
   position: relative;
   box-sizing: border-box;
   pointer-events: none;
-  width: 3.4vh;
-  height: 3.4vh;
-  border: 0.32vh solid currentColor;
+  width: 3.4vmin;
+  height: 3.4vmin;
+  border: 0.32vmin solid currentColor;
   border-radius: 50%;
   background-color: rgba(16, 24, 38, 0.75);
-  box-shadow: 0 0 0.4vh rgba(18, 24, 41, 0.85);
+  box-shadow: 0 0 0.4vmin rgba(18, 24, 41, 0.85);
   will-change: transform;
 }
 
@@ -390,7 +398,7 @@ page,
   color: var(--press-gold);
   background-color: rgba(16, 24, 38, 0.24);
   border-color: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 0 0.45vh rgba(18, 24, 41, 0.45);
+  box-shadow: 0 0 0.45vmin rgba(18, 24, 41, 0.45);
 }
 
 /* 攻擊與召喚各留一個圓框，角色未配置圖案時不顯示佔位圖。 */
@@ -398,24 +406,24 @@ page,
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 59vh;
-  height: 29vh;
+  width: 59vmin;
+  height: 29vmin;
 }
 
 .action {
   position: absolute;
-  bottom: 2.4vh;
-  width: 13.8vh;
-  height: 13.8vh;
-  border: 0.18vh solid rgba(255, 255, 255, 0.42);
+  bottom: 2.4vmin;
+  width: 13.8vmin;
+  height: 13.8vmin;
+  border: 0.18vmin solid rgba(255, 255, 255, 0.42);
   border-radius: 50%;
   background: radial-gradient(circle at 49% 30%, rgba(42, 47, 64, 0.47), rgba(14, 19, 34, 0.76));
-  box-shadow: 0 0 0.45vh rgba(12, 14, 22, 0.5);
+  box-shadow: 0 0 0.45vmin rgba(12, 14, 22, 0.5);
 }
 
 .action.is-pressed {
   border-color: currentColor;
-  box-shadow: 0 0 0.8vh #ad7935, inset 0 0 1.5vh rgba(216, 197, 151, 0.55);
+  box-shadow: 0 0 0.8vmin #ad7935, inset 0 0 1.5vmin rgba(216, 197, 151, 0.55);
 }
 
 .action-icon {
@@ -424,22 +432,22 @@ page,
 }
 
 .sprint {
-  right: 4.45vh;
+  right: 4.45vmin;
   background: rgba(15, 22, 36, 0.37);
 }
 
-.summon { right: 38.8vh; }
+.summon { right: 38.8vmin; }
 
 .attack {
-  right: 19.65vh;
-  bottom: 10.5vh;
-  width: 16.4vh;
-  height: 16.4vh;
+  right: 19.65vmin;
+  bottom: 10.5vmin;
+  width: 16.4vmin;
+  height: 16.4vmin;
 }
 
 .summon,
 .attack {
-  border: 0.32vh solid #fff;
+  border: 0.32vmin solid #fff;
   background: transparent;
-  box-shadow: 0 0 0.45vh #343645, inset 0 0 0.45vh #343645;
+  box-shadow: 0 0 0.45vmin #343645, inset 0 0 0.45vmin #343645;
 }

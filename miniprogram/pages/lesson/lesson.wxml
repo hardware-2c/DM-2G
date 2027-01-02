@@ -3,7 +3,7 @@
   <view class="manual safe-frame {{section}}">
     <view class="heading">
       <image class="lamp" src="/assets/lesson/lamp.png" mode="aspectFit" />
-      <view><text class="kicker">{{section === 'catalog' ? '教學目錄' : '戰術訓練'}}</text><text class="category">{{tabName}}</text></view>
+      <view><text class="kicker">{{sectionName}}</text><text class="category">{{tabName}}</text></view>
     </view>
     <view class="rail">
       <view wx:for="{{sections}}" wx:key="id" class="mode {{section === item.id ? 'selected' : ''}} {{pressed === item.id ? 'is-pressed' : ''}}"
@@ -51,17 +51,17 @@
         <view wx:for="{{dots}}" wx:for-index="n" wx:key="*this" class="dot {{index === n ? 'filled' : ''}}"></view>
       </view>
       <view class="pager">
-        <view wx:if="{{index === 0}}" class="pill disabled" aria-disabled="true">上一頁</view>
-        <view wx:else class="pill {{pressed === 'prev' ? 'is-pressed' : ''}}" aria-role="button" data-key="prev" bindtouchstart="onPress" catchtap="onTurn">上一頁</view>
-        <view wx:if="{{!hasNext}}" class="pill disabled" aria-disabled="true">下一頁</view>
-        <view wx:else class="pill {{pressed === 'next' ? 'is-pressed' : ''}}" aria-role="button" data-key="next" bindtouchstart="onPress" catchtap="onTurn">下一頁</view>
+        <view wx:if="{{index === 0}}" class="pill disabled" aria-disabled="true">{{uiLabels.prev}}</view>
+        <view wx:else class="pill {{pressed === 'prev' ? 'is-pressed' : ''}}" aria-role="button" data-key="prev" bindtouchstart="onPress" catchtap="onTurn">{{uiLabels.prev}}</view>
+        <view wx:if="{{!hasNext}}" class="pill disabled" aria-disabled="true">{{uiLabels.next}}</view>
+        <view wx:else class="pill {{pressed === 'next' ? 'is-pressed' : ''}}" aria-role="button" data-key="next" bindtouchstart="onPress" catchtap="onTurn">{{uiLabels.next}}</view>
       </view>
     </view>
     <view wx:else class="practice detail">
       <image class="watermark" src="/assets/lesson/training.png" mode="aspectFit" />
       <view class="board">
         <text class="drill-title">{{current.title}}</text>
-        <view class="rank"><text>{{tabId === 'basic' ? '戰術訓練' : '進階訓練'}}</text></view>
+        <view class="rank"><text>{{tabId === 'basic' ? trainingLabel : uiLabels.advancedRank}}</text></view>
         <block wx:if="{{!inStage}}">
           <view class="example"><image class="art" src="{{current.image}}" mode="aspectFill" /></view>
           <scroll-view class="hint" scroll-y>
@@ -79,12 +79,12 @@
             <view class="guide-head">
               <text class="brief-tag">戰鬥引導 {{guideIndex + 1}}/{{guides.length}}</text>
               <view class="guide-nav" wx:if="{{guides.length > 1}}">
-                <view wx:if="{{guideIndex === 0}}" class="mini-pill disabled" aria-disabled="true">上一則</view>
+                <view wx:if="{{guideIndex === 0}}" class="mini-pill disabled" aria-disabled="true">{{uiLabels.guidePrev}}</view>
                 <view wx:else class="mini-pill {{pressed === 'guidePrev' ? 'is-pressed' : ''}}" aria-role="button"
-                  data-key="guidePrev" bindtouchstart="onPress" catchtap="onGuideTurn">上一則</view>
-                <view wx:if="{{guideIndex + 1 === guides.length}}" class="mini-pill disabled" aria-disabled="true">下一則</view>
+                  data-key="guidePrev" bindtouchstart="onPress" catchtap="onGuideTurn">{{uiLabels.guidePrev}}</view>
+                <view wx:if="{{guideIndex + 1 === guides.length}}" class="mini-pill disabled" aria-disabled="true">{{uiLabels.guideNext}}</view>
                 <view wx:else class="mini-pill {{pressed === 'guideNext' ? 'is-pressed' : ''}}" aria-role="button"
-                  data-key="guideNext" bindtouchstart="onPress" catchtap="onGuideTurn">下一則</view>
+                  data-key="guideNext" bindtouchstart="onPress" catchtap="onGuideTurn">{{uiLabels.guideNext}}</view>
               </view>
             </view>
             <view class="brief-text">
@@ -94,18 +94,20 @@
           <text class="stage-note">戰鬥關卡尚未接入，此處預覽專屬機制與戰鬥引導</text>
         </view>
       </view>
-      <view class="reward-title">獎勵預覽</view>
-      <view class="rewards">
-        <view wx:for="{{rewards}}" wx:key="icon" class="reward reward-{{index}}">
-          <image class="prize" src="/assets/lesson/{{item.icon}}.png" mode="aspectFit" />
-          <text>{{item.count}}</text><view wx:if="{{done[current.id]}}" class="tick"></view>
+      <block wx:if="{{rewards.length}}">
+        <view class="reward-title">獎勵預覽</view>
+        <view class="rewards">
+          <view wx:for="{{rewards}}" wx:key="icon" class="reward reward-{{index}}">
+            <image class="prize" src="/assets/lesson/{{item.icon}}.png" mode="aspectFit" />
+            <text>{{item.count}}</text><view wx:if="{{done[current.id]}}" class="tick"></view>
+          </view>
         </view>
-      </view>
+      </block>
       <view class="challenge pill {{pressed === 'challenge' ? 'is-pressed' : ''}}" aria-role="button"
-        data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{inStage ? '返回預覽' : '挑戰'}}</view>
+        data-key="challenge" bindtouchstart="onPress" catchtap="onChallenge">{{inStage ? uiLabels.backPreview : uiLabels.challenge}}</view>
     </view>
     <text class="uid">UID: {{uid || '—'}}</text>
-    <view class="exit {{pressed === 'close' ? 'is-pressed' : ''}}" aria-role="button" aria-label="關閉教學"
+    <view class="exit {{pressed === 'close' ? 'is-pressed' : ''}}" aria-role="button" aria-label="{{uiLabels.close}}"
       data-key="close" bindtouchstart="onPress" catchtap="onClose">
       <image class="ink-icon" src="/assets/lesson/exit.png" mode="aspectFit" />
     </view>

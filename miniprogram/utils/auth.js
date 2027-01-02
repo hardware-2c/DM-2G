@@ -1,4 +1,7 @@
-const DEFAULT_API_BASE = 'https://dm-2g.vercel.app';
+const PROD_API_BASE = 'https://dm-2g.vercel.app';
+const DEVELOP_PREVIEW_API_BASE = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
+// 開發與測試階段暫連 develop (Preview)，待全部功能完成並合入 main 後改回 PROD_API_BASE。
+const DEFAULT_API_BASE = DEVELOP_PREVIEW_API_BASE;
 const API_BASE_KEY = 'dm2g_api_base';
 const SESSION_KEY = 'dm2g_session';
 const LEGACY_LOGIN_KEY = 'dm2g_logged_in';
@@ -96,11 +99,12 @@ function saveSession(token, user) {
   return { token, user };
 }
 
-function makeError(message, { status = 0, code = 'NETWORK_ERROR', server = '' } = {}) {
+function makeError(message, { status = 0, code = 'NETWORK_ERROR', server = '', retryAfter = 0 } = {}) {
   const err = new Error(message);
   err.status = status;
   err.code = code;
   if (server) err.server = server;
+  if (retryAfter) err.retryAfter = retryAfter;
   return err;
 }
 
@@ -128,7 +132,8 @@ function request(path, { method = 'GET', data, token } = {}) {
         reject(makeError(payload.error || '伺服器暫時無法處理請求', {
           status,
           code: payload.code || 'HTTP_ERROR',
-          server: typeof payload.server === 'string' ? payload.server : ''
+          server: typeof payload.server === 'string' ? payload.server : '',
+          retryAfter: Number(payload.retryAfter) || 0
         }));
       },
       fail() {
@@ -210,7 +215,7 @@ async function fetchSession() {
   const current = getStoredSession();
   if (!current) return null;
   try {
-    const payload = await request('/api/me', {
+    const payload = await request(`/api/me?_t=${Date.now()}`, {
       method: 'GET',
       token: current.token
     });
@@ -307,6 +312,36 @@ async function saveUserData(patch) {
   }
 }
 
+function pingServer({ timeout = 5000 } = {}) {
+  if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
+    return Promise.resolve({ ok: false, latencyMs: null, status: 0, unavailable: true });
+  }
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    wx.request({
+      url: `${getApiBaseUrl()}/api/health?ping=1&t=${startedAt}`,
+      method: 'GET',
+      timeout,
+      success(res) {
+        const status = Number(res && res.statusCode) || 0;
+        const ok = status >= 200 && status < 300 && !(res && res.data && res.data.ok === false);
+        if (ok) {
+          resolve({
+            ok: true,
+            latencyMs: Math.max(1, Math.round(Date.now() - startedAt)),
+            status
+          });
+          return;
+        }
+        resolve({ ok: false, latencyMs: null, status });
+      },
+      fail() {
+        resolve({ ok: false, latencyMs: null, status: 0 });
+      }
+    });
+  });
+}
+
 function logout() {
   const current = getStoredSession();
   clearSession();
@@ -315,7 +350,23 @@ function logout() {
   }
 }
 
+async function requestPasswordReset(account) {
+  return request('/api/account', {
+    method: 'POST',
+    data: { action: 'requestPasswordReset', account }
+  });
+}
+
+async function resetPassword(account, code, newPassword) {
+  return request('/api/account', {
+    method: 'POST',
+    data: { action: 'resetPassword', account, code, newPassword }
+  });
+}
+
 module.exports = {
+  PROD_API_BASE,
+  DEVELOP_PREVIEW_API_BASE,
   DEFAULT_API_BASE,
   API_BASE_KEY,
   SESSION_KEY,
@@ -327,10 +378,13 @@ module.exports = {
   clearSession,
   register,
   login,
+  requestPasswordReset,
+  resetPassword,
   createPortalTicket,
   fetchSession,
   selectServer,
   enterGame,
   saveUserData,
+  pingServer,
   logout
 };

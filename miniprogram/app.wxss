@@ -1,7 +1,7 @@
 page {
   --press-gold: #d8c597;
-  --safe-x: 4.875vh; /* 左右預設預留空間 = 「公告」寬度 ×1.25 */
-  --safe-top: 14vh; /* 尚未量到膠囊前的上邊距 */
+  --safe-x: 4.875vmin; /* 左右預設預留空間 = 「公告」寬度 ×1.25 */
+  --safe-top: 14vmin; /* 尚未量到膠囊前的上邊距 */
   height: 100%;
   background-color: #131313;
   color: #ffffff;
@@ -9,8 +9,8 @@ page {
 }
 
 /* 只在尚未量到視窗時使用；超寬橫屏先避開兩邊的缺口。 */
-@media (min-aspect-ratio: 2/1) {
-  page { --safe-x: 13.5vh; }
+@media (min-aspect-ratio: 2/1), (max-aspect-ratio: 1/2) {
+  page { --safe-x: 13.5vmin; }
 }
 
 /* 背景滿版，前景取微信量度值與 WebView 安全區的較大者。 */
@@ -19,7 +19,7 @@ page {
   --right: var(--pad-right, var(--safe-x));
   --top: var(--pad-top, var(--safe-top));
   --bottom: var(--pad-bottom, 0px);
-  --hud-top: var(--pad-hud-top, 1.5vh);
+  --hud-top: var(--pad-hud-top, 1.5vmin);
   --capsule-right: var(--pad-capsule-right, calc(var(--right) + 104px));
 }
 
@@ -29,7 +29,7 @@ page {
     --right: max(var(--pad-right, var(--safe-x)), env(safe-area-inset-right, 0px));
     --top: max(var(--pad-top, var(--safe-top)), env(safe-area-inset-top, 0px));
     --bottom: max(var(--pad-bottom, 0px), env(safe-area-inset-bottom, 0px));
-    --hud-top: max(var(--pad-hud-top, 1.5vh), env(safe-area-inset-top, 0px));
+    --hud-top: max(var(--pad-hud-top, 1.5vmin), env(safe-area-inset-top, 0px));
     --capsule-right: max(var(--pad-capsule-right, calc(var(--right) + 104px)), var(--right));
   }
 }
@@ -51,7 +51,7 @@ page {
 .ink-icon {
   display: block;
   pointer-events: none;
-  filter: drop-shadow(0 0.16vh 0.15vh rgba(10, 15, 29, 0.8));
+  filter: drop-shadow(0 0.16vmin 0.15vmin rgba(10, 15, 29, 0.8));
 }
 
 .ui-screen .is-pressed {
@@ -59,5 +59,40 @@ page {
 }
 
 .ui-screen .is-pressed .ink-icon {
-  filter: brightness(0) invert(65%) sepia(90%) hue-rotate(5deg) saturate(109%) drop-shadow(0 0.16vh 0.15vh rgba(10, 15, 29, 0.8));
+  filter: brightness(0) invert(65%) sepia(90%) hue-rotate(5deg) saturate(109%) drop-shadow(0 0.16vmin 0.15vmin rgba(10, 15, 29, 0.8));
+}
+
+/* 若微信重置或系統動作意外停在直屏，強制以 90° 旋轉鎖住橫屏比例與安全區。 */
+@media (orientation: portrait) {
+  page {
+    overflow: hidden;
+  }
+  page .ui-screen {
+    position: fixed !important;
+    top: 0 !important;
+    left: 100vw !important;
+    width: 100vmax !important;
+    height: 100vmin !important;
+    transform-origin: 0 0 !important;
+    transform: rotate(90deg) !important;
+    --left: var(--pad-left, var(--safe-x));
+    --right: var(--pad-right, var(--safe-x));
+    --top: var(--pad-top, var(--safe-top));
+    --bottom: var(--pad-bottom, 0px);
+    --hud-top: var(--pad-hud-top, 1.5vmin);
+    --capsule-right: var(--pad-capsule-right, calc(var(--right) + 104px));
+  }
+}
+
+@supports (width: max(1px, 2px)) {
+  @media (orientation: portrait) {
+    page .ui-screen {
+      --left: max(var(--pad-left, var(--safe-x)), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+      --right: max(var(--pad-right, var(--safe-x)), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+      --top: max(var(--pad-top, var(--safe-top)), env(safe-area-inset-right, 0px));
+      --bottom: max(var(--pad-bottom, 0px), env(safe-area-inset-left, 0px));
+      --hud-top: max(var(--pad-hud-top, 1.5vmin), env(safe-area-inset-right, 0px));
+      --capsule-right: max(var(--pad-capsule-right, calc(var(--right) + 104px)), var(--right));
+    }
+  }
 }

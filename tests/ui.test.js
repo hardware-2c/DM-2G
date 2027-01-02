@@ -15,7 +15,7 @@ test('團隊換圖表涵蓋所有登入及遊戲圖示，檔名與實際 PNG 一
   assert.ok(existsSync(guide), '缺少圖示替換說明');
   const text = readFileSync(guide, 'utf8');
   const documented = Array.from(text.matchAll(/`([\w-]+\.png)`/g), m => m[1]);
-  const assets = ['icons', 'hud'].flatMap(dir => readdirSync(path.join(root, 'assets', dir)))
+  const assets = ['icons', 'hud', 'bag'].flatMap(dir => readdirSync(path.join(root, 'assets', dir)))
     .filter(file => file.endsWith('.png'));
   assert.deepEqual(new Set(documented), new Set(assets));
 });
@@ -39,7 +39,7 @@ function render(route, data) {
 
 test('所有頁面在根節點套用安全區，選單及設定叉不會另外覆蓋定位', needsWcc, () => {
   const safeStyle = '--pad-left:62px;--pad-right:62px;--pad-top:51px;--pad-bottom:21px;';
-  for (const name of ['login', 'main', 'game', 'lesson']) {
+  for (const name of ['login', 'main', 'game', 'lesson', 'bag']) {
     const nodes = render(name, { safeStyle, loggedIn: true, showEntry: true, showSettings: true });
     assert.equal(nodes[0].style, safeStyle, name);
     for (const { class: classes, style } of nodes) {
@@ -51,6 +51,7 @@ test('所有頁面在根節點套用安全區，選單及設定叉不會另外�
 function pageFor(route, t) {
   let page;
   const file = require.resolve(`../miniprogram/pages/${route}/${route}.js`);
+  delete require.cache[file];
   global.Page = config => { page = config; };
   t.after(() => { delete global.Page; delete global.wx; delete require.cache[file]; });
   require(file);
@@ -134,6 +135,7 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   const active = { loggedIn: true, server: 'Asia', serverLocked: true };
   const all = new Set();
   for (const state of [{}, { showLogin: true }, { showLogin: true, authMode: 'register' },
+    { showLogin: true, authMode: 'forgot' },
     active, { ...active, showEntry: true },
     { loggedIn: true, server: '', serverLocked: false, showServerModal: true },
     { ...active, showLogoutConfirm: true },
@@ -143,7 +145,7 @@ test('各登入階段、登出及設定的按鍵都有獨立回饋，啟動畫�
   for (const key of ['notice', 'login', 'settings', 'feedback', 'logout', 'start', 'entry',
     'serverPill', 'server_Asia', 'server_Europe', 'server_America', 'server_TW_HK_MO',
     'serverCancel', 'serverConfirm', 'userCenter',
-    'register', 'switchLogin', 'forgot', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
+    'register', 'switchLogin', 'forgot', 'sendResetCode', 'enter', 'back', 'closeLogin', 'closeSettings', 'confirm', 'cancel']) {
     assert.ok(all.has(key), key);
   }
   for (const stage of ['logo', 'warning']) {
@@ -350,17 +352,26 @@ test('搖桿只跟首指，斜向限幅，切換隊員不打斷，回中／取�
   }
 });
 
-test('教學燈泡開啟獨立頁，防連點，關閉返回原隊員位置；其他左上入口不變', needsWcc, t => {
+test('教學燈泡以無滑動直接切頁開啟獨立頁，防連點，關閉後保留原隊員與位置', needsWcc, t => {
+  const gameState = require('../miniprogram/utils/game-state.js');
+  gameState.resetState();
+  t.after(() => gameState.resetState());
   const game = pageFor('game', t);
   const requests = [];
   const messages = [];
-  global.wx = { navigateTo: req => requests.push(req), showToast: o => messages.push(o.title) };
+  global.wx = {
+    redirectTo: req => requests.push(req),
+    navigateTo: () => assert.fail('遊戲內切頁不可使用 navigateTo 滑動動畫'),
+    navigateBack: () => assert.fail('遊戲內返回不可使用 navigateBack 滑動動畫'),
+    showToast: o => messages.push(o.title)
+  };
   const tools = render('game', game.data);
   function tap(key) {
     const n = tools.find(a => a['data-key'] === key);
     game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
   }
   game.setPosition({ x: 7, y: 20 });
+  game.onMemberTap({ currentTarget: { dataset: { key: 'slot3' } } });
   tap('tasks');
   tap('lesson');
   tap('lesson');
@@ -370,14 +381,21 @@ test('教學燈泡開啟獨立頁，防連點，關閉返回原隊員位置；�
   requests[0].fail();
   tap('lesson');
   assert.equal(requests.length, 2);
-  game.onHide();
+  game.onUnload();
+
   const lesson = pageFor('lesson', t);
-  global.wx.navigateBack = ({ delta }) => assert.equal(delta, 1);
+  const returns = [];
+  global.wx.redirectTo = req => returns.push(req);
   const close = render('lesson', lesson.data).find(a => a['data-key'] === 'close');
   lesson[close.catchtap]();
-  game.onShow();
-  assert.deepEqual(game.data.position, { x: 7, y: 20 });
-  game.onUnload();
+  assert.deepEqual(returns.map(r => r.url), ['/pages/game/game']);
+
+  const gameReloaded = pageFor('game', t);
+  gameReloaded.onLoad();
+  gameReloaded.onShow();
+  assert.deepEqual(gameReloaded.data.position, { x: 7, y: 20 });
+  assert.equal(gameReloaded.data.activeMember, 'slot3');
+  gameReloaded.onUnload();
 });
 
 test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖示正常，搜尋只在目錄', needsWcc, t => {
@@ -390,12 +408,15 @@ test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖�
     assert.ok(initial.includes(key), key);
   }
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
+  assert.equal(page.data.current.id, 'T002');
+  assert.equal(page.data.index, 0);
+  page.onSelect({ currentTarget: { dataset: { key: 'T003' } } });
+  page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
   const pageTwoKeys = keys();
   assert.ok(pageTwoKeys.includes('prev') && pageTwoKeys.includes('next'));
   page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
-  assert.equal(page.data.current.id, 'T001');
+  assert.equal(page.data.current.id, 'T004');
   assert.equal(page.data.index, 0);
-  page.onSelect({ currentTarget: { dataset: { key: 'T004' } } });
   for (let i = 0; i < 3; i++) page.onTurn({ currentTarget: { dataset: { key: 'next' } } });
   assert.equal(page.data.index, 3);
   assert.ok(!keys().includes('next'));
@@ -438,6 +459,56 @@ test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及�
   }
 });
 
+test('背包捷徑以無滑動直接切頁開啟獨立頁，防連點，關閉後保留原隊員與位置；其他右上捷徑仍顯示尚未開放', needsWcc, t => {
+  const gameState = require('../miniprogram/utils/game-state.js');
+  gameState.resetState();
+  t.after(() => gameState.resetState());
+  const game = pageFor('game', t);
+  const requests = [];
+  const messages = [];
+  global.wx = {
+    redirectTo: req => requests.push(req),
+    navigateTo: () => assert.fail('遊戲內切頁不可使用 navigateTo 滑動動畫'),
+    navigateBack: () => assert.fail('遊戲內返回不可使用 navigateBack 滑動動畫'),
+    showToast: o => messages.push(o.title)
+  };
+  const shortcuts = render('game', game.data).filter(n => /\bshortcut\b/.test(n.class || ''));
+  function tap(key) {
+    const n = shortcuts.find(a => a['data-key'] === key);
+    game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
+  }
+  game.setPosition({ x: 12, y: 34 });
+  game.onMemberTap({ currentTarget: { dataset: { key: 'slot2' } } });
+  tap('guide');
+  tap('bag');
+  tap('bag');
+  assert.deepEqual(requests.map(r => r.url), ['/pages/bag/bag']);
+  assert.deepEqual(messages, ['指南尚未開放']);
+  assert.ok(require('../miniprogram/app.json').pages.includes('pages/bag/bag'));
+  requests[0].fail();
+  tap('bag');
+  assert.equal(requests.length, 2);
+  game.onUnload();
+
+  const gameReloaded = pageFor('game', t);
+  gameReloaded.onLoad();
+  gameReloaded.onShow();
+  assert.deepEqual(gameReloaded.data.position, { x: 12, y: 34 });
+  assert.equal(gameReloaded.data.activeMember, 'slot2');
+  gameReloaded.onUnload();
+});
+
+test('遊戲內頁面不使用 navigateTo / navigateBack 滑動轉場，進入遊戲前維持原樣', () => {
+  for (const rel of ['pages/game/game.js', 'pages/lesson/lesson.js', 'pages/bag/bag.js']) {
+    const src = readFileSync(path.join(root, rel), 'utf8');
+    assert.doesNotMatch(src, /wx\.navigateTo\b|wx\.navigateBack\b/, `${rel} 不應呼叫滑動轉場 API`);
+  }
+  const mainSrc = readFileSync(path.join(root, 'pages/main/main.js'), 'utf8');
+  assert.match(mainSrc, /wx\.navigateTo\(\{\s*url:\s*'\/pages\/account\/account'/);
+  const accountSrc = readFileSync(path.join(root, 'pages/account/account.js'), 'utf8');
+  assert.match(accountSrc, /wx\.navigateBack\(/);
+});
+
 test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘影與條紋', needsWcc, (t) => {
   const css = readFileSync(path.join(root, 'pages/game/game.wxss'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -471,5 +542,25 @@ test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘�
   assert.ok(nodes.some(n => /\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字底影層');
   assert.ok(nodes.some(n => /\bstick-arrows\b/.test(n.class || '') && !/\bstick-arrows-shadow\b/.test(n.class || '')), '應渲染十字前景層');
   const knob = nodes.find(n => /\bstick-knob\b/.test(n.class || ''));
-  assert.ok(knob && /transform:translate3d\(3vh,-4vh,0\)/.test(knob.style || ''), `搖桿頭應使用 translate3d：${knob && knob.style}`);
+  assert.ok(knob && /transform:translate3d\(3vmin,-4vmin,0\)/.test(knob.style || ''), `搖桿頭應使用 translate3d：${knob && knob.style}`);
+});
+
+test('異常直屏強制 90° 橫屏旋轉時，搖桿拖動座標正確轉換', needsWcc, (t) => {
+  const page = pageFor('game', t);
+  global.wx = { getWindowInfo: () => ({ windowWidth: 400, windowHeight: 880 }) };
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'] });
+  t.after(() => page.onUnload());
+  const stick = render('game', page.data).find(n => n['data-key'] === 'stick');
+  const start = page.data.position;
+  // 頁面順時針旋轉 90° 後，畫面「向右」對應原始螢幕向下（+clientY），「向上」對應原始螢幕向右（+clientX）。
+  page[stick.catchtouchstart]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 200 }] });
+  page[stick.catchtouchmove]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 260 }] });
+  assert.equal(page.data.knobX, 6);
+  assert.equal(page.data.knobY, 0);
+  assert.equal(page.data.heading, 90);
+  t.mock.timers.tick(80);
+  assert.ok(page.data.position.x > start.x);
+  assert.equal(page.data.position.y, start.y);
+  page[stick.catchtouchend]({ changedTouches: [{ identifier: 1, clientX: 100, clientY: 260 }] });
+  assert.equal(page.data.dragging, false);
 });

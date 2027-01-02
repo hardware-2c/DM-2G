@@ -274,7 +274,7 @@ test('設定頁使用者中心導向帳號中心（防連點），並透過單�
   await accountPage.onLoad();
   await flush();
   assert.equal(accountPage.data.webError, false);
-  assert.match(accountPage.data.url, /^https:\/\/dm-2g\.vercel\.app\/account#ticket=[a-f0-9]{64}$/);
+  assert.match(accountPage.data.url, /^https:\/\/dm-2g-git-develop-rimuru0417tempest-9362\.vercel\.app\/account#ticket=[a-f0-9]{64}$/);
   assert.ok(apiCalls.some(c => c.url.endsWith('/api/portal-ticket') && c.auth === `Bearer ${'b'.repeat(64)}`));
 
   shouldFailTicket = true;
@@ -282,6 +282,146 @@ test('設定頁使用者中心導向帳號中心（防連點），並透過單�
   await flush();
   assert.equal(accountPage.data.webError, true);
   accountPage.onCopyUrl();
-  assert.deepEqual(copied, ['https://dm-2g.vercel.app/account']);
+  assert.deepEqual(copied, ['https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/account']);
   assert.equal(toasts.at(-1), '已複製網址');
+});
+
+test('微信小程序所有伺服器連線預設皆指向 develop (Preview)', async (t) => {
+  const expectedBase = 'https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app';
+  const auth = require('../miniprogram/utils/auth.js');
+  const gameData = require('../miniprogram/utils/game-data.js');
+  const storage = createStorage();
+  const requestedUrls = [];
+  const wx = {
+    ...storage,
+    request(opts) {
+      requestedUrls.push(opts.url);
+      if (opts.url.endsWith('/api/login')) {
+        opts.success({
+          statusCode: 200,
+          data: { token: 'tok_preview', user: { uid: '800000001', username: 'Rimuru', accountType: 'normal', server: 'Asia', serverLocked: true, userData: {} } }
+        });
+        return;
+      }
+      if (opts.url.includes('/api/game-data?lang=zh')) {
+        opts.success({
+          statusCode: 200,
+          data: { version: 28, lang: 'zh', glossary: {}, glossaryFull: {}, lessons: [], drills: [], banners: [], events: [] }
+        });
+        return;
+      }
+      opts.fail();
+    }
+  };
+  global.wx = wx;
+  global.getApp = () => ({ globalData: {} });
+  gameData.__resetForTests();
+  t.after(() => {
+    gameData.__resetForTests();
+    delete global.wx;
+    delete global.getApp;
+  });
+
+  assert.equal(auth.DEFAULT_API_BASE, auth.DEVELOP_PREVIEW_API_BASE);
+  assert.equal(auth.getApiBaseUrl(), expectedBase);
+  assert.equal(auth.PROD_API_BASE, 'https://dm-2g.vercel.app');
+
+  await auth.login('Rimuru', 'password123');
+  await gameData.syncGameData('zh');
+
+  assert.equal(requestedUrls.length, 2);
+  assert.equal(requestedUrls[0], `${expectedBase}/api/login`);
+  assert.match(requestedUrls[1], /^https:\/\/dm-2g-git-develop-rimuru0417tempest-9362\.vercel\.app\/api\/game-data\?lang=zh&_t=\d+$/);
+  for (const url of requestedUrls) {
+    assert.ok(url.startsWith(`${expectedBase}/`), url);
+  }
+});
+
+test('忘記密碼流程：MAIL_NOT_CONFIGURED 誠實提示、寄送冷卻、密碼不一致攔截與重設成功清空狀態', async (t) => {
+  const storage = createStorage();
+  const toasts = [];
+  const calls = [];
+  let sendMode = 'unconfigured';
+  let clearedIntervals = 0;
+
+  const wx = {
+    ...storage,
+    showToast: ({ title }) => toasts.push(title),
+    request(opts) {
+      calls.push({ url: opts.url, method: opts.method, data: opts.data });
+      if (opts.url.endsWith('/api/account') && opts.data && opts.data.action === 'requestPasswordReset') {
+        if (sendMode === 'unconfigured') {
+          opts.success({
+            statusCode: 503,
+            data: { code: 'MAIL_NOT_CONFIGURED', error: '伺服器尚未設定郵件發送服務' }
+          });
+          return;
+        }
+        opts.success({
+          statusCode: 200,
+          data: { ok: true, sent: true, cooldownSeconds: 60, message: '若已綁定信箱，驗證碼已寄出' }
+        });
+        return;
+      }
+      if (opts.url.endsWith('/api/account') && opts.data && opts.data.action === 'resetPassword') {
+        opts.success({ statusCode: 200, data: { ok: true, reset: true, message: '密碼已重設' } });
+        return;
+      }
+      opts.fail();
+    }
+  };
+
+  global.wx = wx;
+  global.getApp = () => ({ globalData: {} });
+  const file = require.resolve('../miniprogram/pages/main/main.js');
+  const req = createRequire(file);
+  let main;
+  t.after(() => { delete global.wx; delete global.getApp; });
+  vm.runInNewContext(readFileSync(file, 'utf8'), {
+    Page(config) { main = config; },
+    getApp: () => ({ globalData: {} }),
+    require: req,
+    wx,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 99,
+    clearInterval: () => { clearedIntervals += 1; },
+    console
+  });
+  main.setData = function (changes) { Object.assign(this.data, changes); };
+
+  main.onLoad();
+  main.onForgotTap();
+  assert.equal(main.data.authMode, 'forgot');
+
+  main.onAccountInput({ detail: { value: 'Rimuru' } });
+  await main.onSendResetCodeTap();
+  await flush();
+  assert.match(main.data.authError, /尚未設定郵件/);
+  assert.equal(main.data.resetCooldown, 0);
+
+  sendMode = 'ok';
+  await main.onSendResetCodeTap();
+  await flush();
+  assert.equal(main.data.resetCooldown, 60);
+  assert.match(main.data.resetNotice, /驗證碼已寄出/);
+
+  main.onResetCodeInput({ detail: { value: 'ABCD-EFGH' } });
+  main.onPasswordInput({ detail: { value: 'NewPass123!' } });
+  main.onConfirmPasswordInput({ detail: { value: 'Mismatch123!' } });
+  await main.onEnterGameTap();
+  assert.match(main.data.authError, /不一致/);
+
+  main.onConfirmPasswordInput({ detail: { value: 'NewPass123!' } });
+  await main.onEnterGameTap();
+  await flush();
+  assert.equal(main.data.authMode, 'login');
+  assert.equal(main.data.resetCode, '');
+  assert.equal(main.data.password, '');
+  assert.equal(main.data.confirmPassword, '');
+  assert.equal(main.data.resetCooldown, 0);
+  assert.ok(clearedIntervals >= 1);
+  assert.equal(toasts.at(-1), '密碼已重設，請使用新密碼登入');
+  assert.ok(calls.some(c => c.data && c.data.action === 'resetPassword' && c.data.code === 'ABCD-EFGH'));
+  main.onUnload();
 });

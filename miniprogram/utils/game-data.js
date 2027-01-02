@@ -3,12 +3,28 @@ const glossary = require('./glossary.js');
 
 const CACHE_KEY = 'dm2g_game_data';
 const LANG_KEY = 'dm2g_game_lang';
+const LIVE_SYNC_INTERVAL_MS = 5000;
 
 let cachedPayload = null;
+let lastPayloadDigest = '';
 let loadedFromStorage = false;
 let activeLang = '';
 let inflight = null;
+let inflightLang = '';
+let pendingSyncLang = '';
+let liveActive = false;
+let liveTimer = null;
+let liveSeq = 0;
+const liveOwners = new Set();
 const listeners = new Set();
+
+function computeDigest(payload) {
+  try {
+    return JSON.stringify(payload);
+  } catch (e) {
+    return '';
+  }
+}
 
 function readStorage(key) {
   try {
@@ -37,6 +53,7 @@ function ensureLoaded() {
     const saved = readStorage(CACHE_KEY);
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
       cachedPayload = saved;
+      lastPayloadDigest = computeDigest(saved);
     }
     const savedLang = readStorage(LANG_KEY);
     if (!activeLang && typeof savedLang === 'string' && savedLang) {
@@ -55,10 +72,16 @@ function resolveSnapshot(payload, lang) {
   if (!payload || typeof payload !== 'object') return null;
   const targetLang = glossary.normalizeLang(lang || activeLang || payload.lang || 'zh');
   const glossaryMap = payload.glossaryFull && typeof payload.glossaryFull === 'object'
-    ? { ...glossary.DEFAULT_GLOSSARY, ...payload.glossaryFull }
+    ? { ...payload.glossaryFull }
     : (payload.glossary && typeof payload.glossary === 'object'
-        ? { ...glossary.DEFAULT_GLOSSARY, ...payload.glossary }
+        ? { ...payload.glossary }
         : glossary.DEFAULT_GLOSSARY);
+
+  const glossaryMeta = payload.glossaryMeta && typeof payload.glossaryMeta === 'object'
+    ? { ...payload.glossaryMeta }
+    : glossary.DEFAULT_GLOSSARY_META;
+
+  const isServerSynced = Boolean(payload.glossaryFull || payload.glossary);
 
   const templates = payload.templates && typeof payload.templates === 'object' ? payload.templates : null;
   const lessonTemplates = templates && Array.isArray(templates.lessons) ? templates.lessons : null;
@@ -139,6 +162,8 @@ function resolveSnapshot(payload, lang) {
     updatedAt: payload.updatedAt || '',
     lang: targetLang,
     glossaryFull: glossaryMap,
+    glossaryMeta,
+    isServerSynced,
     lessons,
     drills,
     banners,
@@ -155,9 +180,25 @@ function getSnapshot() {
 function getGlossaryMap() {
   ensureLoaded();
   if (cachedPayload && cachedPayload.glossaryFull && typeof cachedPayload.glossaryFull === 'object') {
-    return { ...glossary.DEFAULT_GLOSSARY, ...cachedPayload.glossaryFull };
+    return { ...cachedPayload.glossaryFull };
+  }
+  if (cachedPayload && cachedPayload.glossary && typeof cachedPayload.glossary === 'object') {
+    return { ...cachedPayload.glossary };
   }
   return glossary.DEFAULT_GLOSSARY;
+}
+
+function getGlossaryMeta() {
+  ensureLoaded();
+  if (cachedPayload && cachedPayload.glossaryMeta && typeof cachedPayload.glossaryMeta === 'object') {
+    return { ...cachedPayload.glossaryMeta };
+  }
+  return glossary.DEFAULT_GLOSSARY_META;
+}
+
+function isServerSynced() {
+  ensureLoaded();
+  return Boolean(cachedPayload && (cachedPayload.glossaryFull || cachedPayload.glossary));
 }
 
 function notify() {
@@ -176,7 +217,12 @@ function subscribe(fn) {
 function applyPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   ensureLoaded();
+  const digest = computeDigest(payload);
+  if (cachedPayload !== null && digest && digest === lastPayloadDigest) {
+    return getSnapshot();
+  }
   cachedPayload = payload;
+  lastPayloadDigest = digest;
   writeStorage(CACHE_KEY, payload);
   notify();
   return getSnapshot();
@@ -189,6 +235,9 @@ function setActiveLang(lang) {
   activeLang = next;
   writeStorage(LANG_KEY, activeLang);
   notify();
+  if (liveOwners.size > 0 && typeof wx !== 'undefined' && typeof wx.request === 'function') {
+    syncGameData(activeLang);
+  }
   return activeLang;
 }
 
@@ -198,50 +247,137 @@ function syncGameData(langOverride) {
   if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
     return Promise.resolve(getSnapshot());
   }
-  if (inflight) return inflight;
+  if (inflight) {
+    if (inflightLang !== lang) {
+      pendingSyncLang = lang;
+    }
+    return inflight;
+  }
 
-  inflight = new Promise((resolve) => {
+  inflightLang = lang;
+  let settled = false;
+  let promise;
+  promise = new Promise((resolve) => {
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (inflight === promise) {
+        inflight = null;
+        inflightLang = '';
+      }
+      if (pendingSyncLang && pendingSyncLang !== lang) {
+        const nextLang = pendingSyncLang;
+        pendingSyncLang = '';
+        resolve(syncGameData(nextLang));
+        return;
+      }
+      pendingSyncLang = '';
+      resolve(result);
+    };
+
     wx.request({
-      url: `${auth.getApiBaseUrl()}/api/game-data?lang=${encodeURIComponent(lang)}`,
+      url: `${auth.getApiBaseUrl()}/api/game-data?lang=${encodeURIComponent(lang)}&_t=${Date.now()}`,
       method: 'GET',
       header: { 'Content-Type': 'application/json' },
       timeout: 12000,
       success(res) {
-        inflight = null;
         const status = Number(res && res.statusCode) || 0;
         const data = res && res.data;
-        if (status >= 200 && status < 300 && data && typeof data === 'object' && Array.isArray(data.lessons)) {
-          resolve(applyPayload(data));
-          return;
-        }
-        resolve(getSnapshot());
+        const result = (status >= 200 && status < 300 && data && typeof data === 'object' && Array.isArray(data.lessons))
+          ? applyPayload(data)
+          : getSnapshot();
+        finish(result);
       },
       fail() {
-        inflight = null;
-        resolve(getSnapshot());
+        finish(getSnapshot());
       }
     });
   });
-  return inflight;
+  if (!settled) {
+    inflight = promise;
+  } else if (!inflight) {
+    inflightLang = '';
+  }
+  return promise;
+}
+
+function clearLiveTimer() {
+  if (liveTimer) {
+    clearTimeout(liveTimer);
+    liveTimer = null;
+  }
+}
+
+function scheduleNextLiveSync(seq) {
+  clearLiveTimer();
+  if (!liveActive || liveOwners.size === 0 || liveSeq !== seq) return;
+  liveTimer = setTimeout(() => {
+    liveTimer = null;
+    runLiveCycle(seq);
+  }, LIVE_SYNC_INTERVAL_MS);
+}
+
+function runLiveCycle(seq) {
+  if (!liveActive || liveOwners.size === 0 || liveSeq !== seq) return Promise.resolve(getSnapshot());
+  if (typeof wx === 'undefined' || typeof wx.request !== 'function') return Promise.resolve(getSnapshot());
+  return syncGameData().then((snap) => {
+    scheduleNextLiveSync(seq);
+    return snap;
+  });
+}
+
+function startLiveSync(owner = 'default') {
+  ensureLoaded();
+  liveOwners.add(owner);
+  if (typeof wx === 'undefined' || typeof wx.request !== 'function') {
+    return Promise.resolve(getSnapshot());
+  }
+  if (!liveActive) {
+    liveActive = true;
+    liveSeq += 1;
+    return runLiveCycle(liveSeq);
+  }
+  return syncGameData();
+}
+
+function stopLiveSync(owner = 'default') {
+  liveOwners.delete(owner);
+  if (liveOwners.size === 0) {
+    liveActive = false;
+    liveSeq += 1;
+    clearLiveTimer();
+  }
 }
 
 function __resetForTests() {
+  clearLiveTimer();
   cachedPayload = null;
+  lastPayloadDigest = '';
   loadedFromStorage = false;
   activeLang = '';
   inflight = null;
+  inflightLang = '';
+  pendingSyncLang = '';
+  liveActive = false;
+  liveSeq += 1;
+  liveOwners.clear();
   listeners.clear();
 }
 
 module.exports = {
   CACHE_KEY,
   LANG_KEY,
+  LIVE_SYNC_INTERVAL_MS,
   getActiveLang,
   setActiveLang,
   getGlossaryMap,
+  getGlossaryMeta,
+  isServerSynced,
   getSnapshot,
   applyPayload,
   syncGameData,
+  startLiveSync,
+  stopLiveSync,
   subscribe,
   __resetForTests
 };

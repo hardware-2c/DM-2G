@@ -6,9 +6,9 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 100vw;
-  height: 100vh;
-  --rail-size: 11.1vh;
+  width: 100vmax;
+  height: 100vmin;
+  --rail-size: 11.1vmin;
   padding-left: var(--left);
   padding-right: var(--right);
   background-color: #add8e6;
@@ -16,9 +16,9 @@
 }
 
 .main-title {
-  font-size: 6vh;
+  font-size: 6vmin;
   font-weight: 600;
-  letter-spacing: 0.5vh;
+  letter-spacing: 0.5vmin;
   color: #ffffff;
 }
 
@@ -45,19 +45,19 @@
 
 .nav-icon {
   position: relative;
-  width: 4.45vh;
-  height: 4.45vh;
+  width: 4.45vmin;
+  height: 4.45vmin;
   box-sizing: border-box;
 }
 
 .nav-label {
-  margin-top: 1.3vh;
-  font-size: 2.1vh;
+  margin-top: 1.3vmin;
+  font-size: 2.1vmin;
   line-height: 1.1;
   font-weight: 600;
   white-space: nowrap;
   text-align: center;
-  text-shadow: 0 0.1vh 0.4vh rgba(0, 0, 0, 0.85);
+  text-shadow: 0 0.1vmin 0.4vmin rgba(0, 0, 0, 0.85);
 }
 
 /* ---------- 未登入：登入面板 ---------- */
@@ -76,14 +76,14 @@
 
 .login-panel {
   position: relative;
-  width: 41.2vw;
-  min-width: 65vh;
+  width: 41.2vmax;
+  min-width: 65vmin;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 3.9vh 2.2vw 4.4vh;
+  padding: 3.9vmin 2.2vmax 4.4vmin;
   background-color: #ededef;
-  border-radius: 1.4vh;
-  box-shadow: 0 0.6vh 2.4vh rgba(0, 0, 0, 0.35);
+  border-radius: 1.4vmin;
+  box-shadow: 0 0.6vmin 2.4vmin rgba(0, 0, 0, 0.35);
 }
 
 .panel-header {
@@ -91,36 +91,36 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  height: 4.6vh;
+  height: 4.6vmin;
 }
 
 .panel-key {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 8vh;
-  height: 8vh;
-  margin: 0 -1.8vh;
+  width: 8vmin;
+  height: 8vmin;
+  margin: 0 -1.8vmin;
 }
 
 .panel-glyph {
-  width: 4.4vh;
-  height: 4.4vh;
+  width: 4.4vmin;
+  height: 4.4vmin;
   filter: brightness(0.43);
 }
 
 .panel-inputs {
-  margin-top: 5.4vh;
+  margin-top: 5.4vmin;
 }
 
 .login-input {
   box-sizing: border-box;
   width: 100%;
-  height: 9.9vh;
-  padding: 0 2.4vh;
+  height: 9.9vmin;
+  padding: 0 2.4vmin;
   background-color: #ffffff;
-  border: 0.22vh solid #c9c9ce;
-  font-size: 3.6vh;
+  border: 0.22vmin solid #c9c9ce;
+  font-size: 3.6vmin;
   color: #232323;
   border-radius: 0;
 }
@@ -130,13 +130,93 @@
 }
 
 .login-input--gap {
-  margin-top: 3.3vh;
+  margin-top: 3.3vmin;
+}
+
+.login-panel--forgot {
+  padding: 2.6vmin 2.2vmax 2.8vmin;
+}
+
+.login-panel--forgot .panel-inputs {
+  margin-top: 2.2vmin;
+}
+
+.login-panel--forgot .login-input {
+  height: 7.4vmin;
+  font-size: 3vmin;
+}
+
+.login-panel--forgot .login-input--gap {
+  margin-top: 1.8vmin;
+}
+
+.login-panel--forgot .panel-links {
+  margin-top: 2.2vmin;
+}
+
+.login-panel--forgot .btn-enter {
+  height: 8.4vmin;
+  margin-top: 2.4vmin;
+}
+
+.code-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 1.8vmin;
+  gap: 1.6vmin;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-send-code {
+  flex-shrink: 0;
+  min-width: 18vmin;
+  height: 7.4vmin;
+  padding: 0 2vmin;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+  border: 0.22vmin solid #e8b25f;
+}
+
+.btn-send-code.is-disabled {
+  opacity: 0.55;
+}
+
+.btn-send-code.is-pressed {
+  background-color: var(--press-gold);
+  border-color: var(--press-gold);
+}
+
+.btn-send-code-text {
+  font-size: 2.4vmin;
+  font-weight: 600;
+  color: #b77c1e;
+  white-space: nowrap;
+}
+
+.btn-send-code.is-pressed .btn-send-code-text {
+  color: #181818;
+}
+
+.login-notice {
+  display: block;
+  margin-top: 1.4vmin;
+  font-size: 2.2vmin;
+  line-height: 1.3;
+  color: #2f6b47;
 }
 
 .login-error {
   display: block;
-  margin-top: 2vh;
-  font-size: 2.4vh;
+  margin-top: 2vmin;
+  font-size: 2.4vmin;
   line-height: 1.3;
   color: #c24136;
 }
@@ -146,32 +226,32 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  margin-top: 4.4vh;
+  margin-top: 4.4vmin;
 }
 
 .link-orange {
-  padding: 1.8vh 0;
-  margin: -1.8vh 0;
-  font-size: 2.9vh;
+  padding: 1.8vmin 0;
+  margin: -1.8vmin 0;
+  font-size: 2.9vmin;
   line-height: 1.2;
   color: #e8b25f;
 }
 
 .link-orange.is-pressed {
-  text-shadow: 0 0.1vh 0.35vh #54401d;
+  text-shadow: 0 0.1vmin 0.35vmin #54401d;
 }
 
 .btn-enter {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 10.5vh;
-  margin-top: 4.6vh;
+  height: 10.5vmin;
+  margin-top: 4.6vmin;
   background-color: #f9d48d;
 }
 
 .btn-enter-text {
-  font-size: 3.6vh;
+  font-size: 3.6vmin;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: #1d1d1d;
@@ -186,12 +266,12 @@
   position: fixed;
   left: var(--left);
   right: var(--right);
-  top: 69.2vh;
+  top: 69.2vmin;
   text-align: center;
-  font-size: 5.8vh;
+  font-size: 5.8vmin;
   font-weight: 700;
-  letter-spacing: 0.45vh;
-  text-shadow: 0 0 0.4vh rgba(14, 18, 36, 0.9), 0 0.25vh 0.8vh rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.45vmin;
+  text-shadow: 0 0 0.4vmin rgba(14, 18, 36, 0.9), 0 0.25vmin 0.8vmin rgba(0, 0, 0, 0.55);
 }
 
 /* 伺服器膠囊（置於「開始遊戲」正下方，與 start-surface 分層避免觸控冒泡） */
@@ -199,7 +279,7 @@
   position: fixed;
   left: var(--left);
   right: var(--right);
-  top: 79.8vh;
+  top: 79.8vmin;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -208,11 +288,11 @@
 
 .server-pill {
   pointer-events: auto;
-  width: 49vh;
+  width: 49vmin;
   max-width: 100%;
-  height: 4.9vh;
+  height: 4.9vmin;
   border-radius: 9999px;
-  border: 0.16vh solid rgba(255, 255, 255, 0.44);
+  border: 0.16vmin solid rgba(255, 255, 255, 0.44);
   background-color: rgba(12, 14, 22, 0.52);
   display: flex;
   flex-direction: row;
@@ -223,11 +303,11 @@
 }
 
 .server-pill-badge {
-  width: 2.9vh;
-  height: 2.9vh;
+  width: 2.9vmin;
+  height: 2.9vmin;
   border-radius: 50%;
   background-color: #101116;
-  border: 0.2vh solid #c8b282;
+  border: 0.2vmin solid #c8b282;
   box-sizing: border-box;
   flex-shrink: 0;
   background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTguNSAxNi41IEwxMy44IDIxLjggTDIzLjUgMTAuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDhjNTk3IiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");
@@ -236,8 +316,8 @@
 }
 
 .server-pill-text {
-  margin-left: 1.15vh;
-  font-size: 2.4vh;
+  margin-left: 1.15vmin;
+  font-size: 2.4vmin;
   line-height: 1;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -269,7 +349,7 @@
 
 .server-frame {
   position: relative;
-  width: 130vh;
+  width: 130vmin;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -278,12 +358,12 @@
 .server-frame::before {
   content: '';
   position: absolute;
-  left: -0.9vh;
-  top: 1vh;
+  left: -0.9vmin;
+  top: 1vmin;
   bottom: 0;
-  width: 0.9vh;
-  border-top: 0.14vh solid rgba(220, 222, 228, 0.55);
-  border-left: 0.14vh solid rgba(220, 222, 228, 0.55);
+  width: 0.9vmin;
+  border-top: 0.14vmin solid rgba(220, 222, 228, 0.55);
+  border-left: 0.14vmin solid rgba(220, 222, 228, 0.55);
   pointer-events: none;
 }
 
@@ -291,20 +371,20 @@
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  border-radius: 0 3.2vh 0 0;
-  box-shadow: 0 1vh 3.6vh rgba(0, 0, 0, 0.48);
+  border-radius: 0 3.2vmin 0 0;
+  box-shadow: 0 1vmin 3.6vmin rgba(0, 0, 0, 0.48);
 }
 
 .server-body {
   background: linear-gradient(155deg, #d7d8dc 0%, #d2d3d7 100%);
-  padding: 3vh 4.2vh 4.2vh;
+  padding: 3vmin 4.2vmin 4.2vmin;
   box-sizing: border-box;
 }
 
 .server-title {
   display: block;
   text-align: center;
-  font-size: 3.3vh;
+  font-size: 3.3vmin;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -315,40 +395,40 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  margin-top: 1.6vh;
+  margin-top: 1.6vmin;
 }
 
 .server-rule-line {
   flex: 1;
-  height: 0.14vh;
+  height: 0.14vmin;
   background-color: #9e9fa5;
 }
 
 .server-dot-tiny {
-  width: 0.42vh;
-  height: 0.42vh;
+  width: 0.42vmin;
+  height: 0.42vmin;
   border-radius: 50%;
   background-color: #9e9fa5;
-  margin: 0 0.55vh;
+  margin: 0 0.55vmin;
   flex-shrink: 0;
 }
 
 .server-dot-mid {
-  width: 0.72vh;
-  height: 0.72vh;
+  width: 0.72vmin;
+  height: 0.72vmin;
   border-radius: 50%;
   background-color: #8f9096;
-  margin: 0 0.45vh;
+  margin: 0 0.45vmin;
   flex-shrink: 0;
 }
 
 .server-dot-ring {
-  width: 0.95vh;
-  height: 0.95vh;
+  width: 0.95vmin;
+  height: 0.95vmin;
   border-radius: 50%;
-  border: 0.16vh solid #8f9096;
+  border: 0.16vmin solid #8f9096;
   box-sizing: border-box;
-  margin: 0 0.35vh;
+  margin: 0 0.35vmin;
   flex-shrink: 0;
 }
 
@@ -357,21 +437,21 @@
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: space-between;
-  margin-top: 3vh;
+  margin-top: 3vmin;
 }
 
 .server-option {
-  width: calc(50% - 1.1vh);
-  height: 5.8vh;
-  margin-bottom: 1.9vh;
-  padding: 0 2.2vh;
+  width: calc(50% - 1.1vmin);
+  height: 5.8vmin;
+  margin-bottom: 1.9vmin;
+  padding: 0 2.2vmin;
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
   align-items: center;
   background-color: #f2f2f3;
   border-radius: 0;
-  box-shadow: 0 0.28vh 0.5vh rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0.28vmin 0.5vmin rgba(0, 0, 0, 0.08);
 }
 
 .server-option.is-pressed {
@@ -379,14 +459,14 @@
 }
 
 .server-radio {
-  width: 3vh;
-  height: 3vh;
+  width: 3vmin;
+  height: 3vmin;
   border-radius: 50%;
   background-color: #d6d7da;
-  border: 0.16vh solid #9e9fa5;
+  border: 0.16vmin solid #9e9fa5;
   box-sizing: border-box;
   flex-shrink: 0;
-  margin-right: 1.8vh;
+  margin-right: 1.8vmin;
 }
 
 .server-option.selected .server-radio {
@@ -398,7 +478,7 @@
 }
 
 .server-option-label {
-  font-size: 2.5vh;
+  font-size: 2.5vmin;
   line-height: 1.2;
   font-weight: 600;
   color: #1c1c1e;
@@ -407,16 +487,16 @@
 
 .server-hint {
   display: block;
-  margin-top: 2.6vh;
+  margin-top: 2.6vmin;
   text-align: center;
-  font-size: 2vh;
+  font-size: 2vmin;
   line-height: 1.3;
   color: #43454b;
 }
 
 .server-footer {
   position: relative;
-  height: 11vh;
+  height: 11vmin;
   background-color: #222326;
   display: flex;
   flex-direction: row;
@@ -428,9 +508,9 @@
 .server-watermark {
   position: absolute;
   left: 50%;
-  top: -14vh;
-  width: 28vh;
-  height: 28vh;
+  top: -14vmin;
+  width: 28vmin;
+  height: 28vmin;
   transform: translateX(-50%);
   border-radius: 50%;
   background:
@@ -444,9 +524,9 @@
 .server-btn {
   position: relative;
   z-index: 1;
-  width: 41.5vh;
+  width: 41.5vmin;
   max-width: 42%;
-  height: 6.5vh;
+  height: 6.5vmin;
   border-radius: 9999px;
   background-color: #e6e7e9;
   display: flex;
@@ -457,18 +537,18 @@
 }
 
 .server-btn--right {
-  margin-left: 6.8vh;
+  margin-left: 6.8vmin;
 }
 
 .server-btn::after {
   content: '';
   position: absolute;
-  top: 0.42vh;
-  right: 0.42vh;
-  bottom: 0.42vh;
-  left: 0.42vh;
+  top: 0.42vmin;
+  right: 0.42vmin;
+  bottom: 0.42vmin;
+  left: 0.42vmin;
   border-radius: 9999px;
-  border: 0.14vh solid #c2c3c7;
+  border: 0.14vmin solid #c2c3c7;
   pointer-events: none;
 }
 
@@ -477,12 +557,12 @@
 }
 
 .server-btn-badge {
-  width: 3.1vh;
-  height: 3.1vh;
+  width: 3.1vmin;
+  height: 3.1vmin;
   border-radius: 50%;
   background-color: #161618;
-  border: 0.2vh solid #b89c6d;
-  margin-right: 1.3vh;
+  border: 0.2vmin solid #b89c6d;
+  margin-right: 1.3vmin;
   box-sizing: border-box;
   flex-shrink: 0;
   background-size: 100% 100%;
@@ -498,7 +578,7 @@
 }
 
 .server-btn-text {
-  font-size: 2.7vh;
+  font-size: 2.7vmin;
   line-height: 1;
   font-weight: 700;
   color: #181818;
@@ -510,9 +590,9 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 4.73vh;
-  bottom: max(4.73vh, var(--bottom));
-  height: 5.56vh;
+  bottom: 4.73vmin;
+  bottom: max(4.73vmin, var(--bottom));
+  height: 5.56vmin;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,7 +610,7 @@
 }
 
 .entry-text {
-  font-size: 3vh;
+  font-size: 3vmin;
   line-height: 1;
   font-weight: 600;
 }
@@ -551,19 +631,19 @@
 
 .logout-dialog {
   box-sizing: border-box;
-  width: 35.5vw;
-  min-width: 55vh;
+  width: 35.5vmax;
+  min-width: 55vmin;
   max-width: 100%;
-  padding: 5.8vh 6.5vh 6.5vh;
+  padding: 5.8vmin 6.5vmin 6.5vmin;
   display: flex;
   flex-direction: column;
   align-items: center;
   background-color: #f0f0f0;
-  border-radius: 1.6vh;
+  border-radius: 1.6vmin;
 }
 
 .logout-title {
-  font-size: 4.7vh;
+  font-size: 4.7vmin;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #202020;
@@ -575,12 +655,12 @@
   display: flex;
   flex-direction: row;
   width: 100%;
-  margin-top: 5.7vh;
+  margin-top: 5.7vmin;
 }
 
 .logout-btn {
   flex: 1;
-  height: 10.6vh;
+  height: 10.6vmin;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -589,16 +669,16 @@
 
 .logout-btn--cancel {
   background-color: #ffffff;
-  border: 0.22vh solid #f0d29b;
+  border: 0.22vmin solid #f0d29b;
 }
 
 .logout-btn--confirm {
-  margin-left: 4vh;
+  margin-left: 4vmin;
   background-color: #fad68e;
 }
 
 .logout-btn-text {
-  font-size: 4.2vh;
+  font-size: 4.2vmin;
   font-weight: 700;
 }
 
@@ -625,7 +705,7 @@
   left: var(--left);
   right: var(--right);
   top: var(--top);
-  height: 11.7vh;
+  height: 11.7vmin;
   display: flex;
   justify-content: center;
   overflow: hidden;
@@ -638,12 +718,12 @@
   max-width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 0 3.5vh 0 5.2vh;
+  padding: 0 3.5vmin 0 5.2vmin;
   display: flex;
   flex-direction: row;
   align-items: center;
   background-color: #f6f6f7;
-  border-radius: 0.8vh;
+  border-radius: 0.8vmin;
   transform: translateY(-100%);
   transition: transform 0.4s ease;
 }
@@ -653,8 +733,8 @@
 }
 
 .banner-icon {
-  width: 6.4vh;
-  height: 6.4vh;
+  width: 6.4vmin;
+  height: 6.4vmin;
   flex-shrink: 0;
   background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMzIiIGZpbGw9IiNlZGI4NjQiLz48cmVjdCB4PSIxNiIgeT0iMjAiIHdpZHRoPSIzMiIgaGVpZ2h0PSIyNCIgcng9IjQiIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMTcgMjMgTDMyIDM2IEw0NyAyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZWRiODY0IiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+");
   background-size: contain;
@@ -666,8 +746,8 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: 2.4vh;
-  font-size: 4.4vh;
+  margin-left: 2.4vmin;
+  font-size: 4.4vmin;
   line-height: 1.2;
   font-weight: 500;
   letter-spacing: 0.02em;

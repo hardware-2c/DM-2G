@@ -3,7 +3,7 @@
 ## 雲端資源
 
 - **資料庫（Neon PostgreSQL 17）**：`gary-and-masahiro` 帳號（組織 `Rimuru` / `org-round-math-01162853`）下的 `dm-2g` 專案（`sweet-hat-10963335`，區域 `aws-ap-southeast-1`）。
-- **HTTPS API 轉接層（Vercel Serverless）**：目標遷移至 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`），目標位址 `https://dm-2g.vercel.app`。小程序透過 `miniprogram/utils/auth.js` 呼叫 API，前端不包含任何資料庫連線字串或金鑰。
+- **HTTPS API 轉接層（Vercel Serverless）**：正式目標位址為 `https://dm-2g.vercel.app`（`main`），歸屬 `gary-and-masahiro` 團隊（`team_MZ0gCCAdZajz4ZrhonRfsrwL`）下的 `dm-2g` 專案（`prj_tuvEUEIOws1kUz5QDf3XtKctKaXE`，區域 `sin1`）。目前開發階段小程序 `miniprogram/utils/auth.js` 暫將 `DEFAULT_API_BASE` 指向 `develop`（Preview）`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app`（對應 Neon `preview/develop` `br-small-sound-br321lki`），待全部功能完成並合入 `main` 後切回 `PROD_API_BASE`；前端不包含任何資料庫連線字串或金鑰。
   - **分支與部署策略**：舊 `mylearning` 帳號下的 `dm-2g-api` 已永久刪除（`list_projects` 確認 `count: 0`）。`gary-and-masahiro` 下的 `dm-2g` 已改連至 `hardware-2c/DM-2G`。**`beta` 分支已從本機與遠端刪除**：依 Hobby 方案限制，Production Branch 維持追蹤 `main`、Preview 改為追蹤 `develop`（請於 Vercel Dashboard 確認 Root Directory 設為 `server`、Preview Branch 規則與關閉 SSO 保護、設定 `DATABASE_URL` 及可選 `ADMIN_ACCESS_KEY`），Development 僅供本機 CLI（Custom Environments 需 Pro）。
 
 ## 帳號與伺服器規則
@@ -28,20 +28,29 @@
   - `GET` / `PATCH` / `POST /api/account`：查詢與更新信箱、手機、密碼、偏好設定、撤銷單一裝置、普通帳號註銷（開發帳號回 `403 TEST_ACCOUNT_PROTECTED`）。
   - `POST /api/portal-ticket`：小程序以 Bearer token 簽發 60 秒單次票券；網頁以票券原子交換 session token（重放回 `401 INVALID_TICKET`）。
 
-## 不公開管理員後台與四語專有名詞引用同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
+## 忘記密碼雙軌重設機制（`db/007_password_reset.sql`、`server/lib/mail.js`）
+
+- **資料表 `public.password_reset_codes`**：已套用至全部 5 條活躍 Neon 分支（`main`、`preview/develop`、`preview/chore/miniprogram-develop-preview`、`preview/feat/miniprogram-login`、`vercel-dev`）。欄位含 `user_id`、`code_hash`（SHA-256 雜湊，不存明碼）、`channel`（`email` | `admin`）、`attempts`、`max_attempts`（預設 5 次，錯滿立即作廢）、`issued_by`、`expires_at`、`consumed_at`。
+- **電子郵件自助重設（`channel='email'`）**：
+  - 呼叫 `POST /api/account` `{ action: 'requestPasswordReset', account }`（接受使用者名稱或已綁定信箱；登入端點 `POST /api/login` 亦已支援以已綁定信箱登入）。
+  - `server/lib/mail.js` 優先支援 **B 方案 SMTP（`nodemailer`）**：已於 Vercel 寫入加密環境變數 `SMTP_USER`、`SMTP_PASS`（自動去除 Google 16 碼應用程式密碼空白）與 `MAIL_FROM`（`@gmail.com` 自動預設 `smtp.gmail.com:465` SSL），覆蓋 `production`／`preview`／`development`；並維持原有 Resend HTTP API 向下相容。未設定時誠實回傳 `503 MAIL_NOT_CONFIGURED`，`/admin` 亦回報 `mailMode`（`smtp` / `resend` / `none`）。
+  - 查無帳號或未綁定信箱統一回傳 `200` 且不寄信、不洩漏帳號存在性；重設成功後原子消費驗證碼並撤銷該帳號全部既有 `sessions` 與 `portal_tickets`。
+- **管理員簽發一次性重設碼（`channel='admin'`）**：
+  - 管理員可於 `/admin`「密碼重設」分頁（呼叫 `POST /api/admin` `{ entity: 'accountReset', action: 'issue', account }`）為未綁定信箱帳號或開發測試帳號簽發 8 碼一次性重設碼（`XXXX-XXXX`，15 分鐘有效）。
+  - 簽發操作不改變 `cms_meta.content_version`（永久維持 `1`），異動紀錄僅記摘要不含明碼重設碼；使用者於小程序登入面板或 `/account`「忘記密碼」輸入該重設碼與新密碼即可完成重設。
+- **端點數量**：沿用 `server/api/account.js` 與 `server/api/admin.js`，`server/api/*.js` 維持 **12/12**（Vercel Hobby 上限）。
+
+## 不公開管理員後台與四語引用名詞同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
-  - **穩定分支 Preview 網址**：`https://dm-2g-git-feat-miniprogram-login-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新部署，避免停留在舊版固定 deployment URL。
+  - **側欄與資料庫版本**：側欄固定顯示 `v1.0`，且所有 Neon 分支的 `public.cms_meta.content_version` 永遠保持 `1`（`v1`）；每次後台編輯更新 `updated_at` 並寫入 `cms_audit_logs`，客戶端透過完整回應摘要即時同步。
+  - **穩定分支 Preview 網址**：`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新 `develop` 部署，避免停留在舊版固定 deployment URL。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
-- **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（取自 Preview 後台 `content_version = 28`：12 組專有名詞、5 篇教學、1 個戰術訓練 `F001`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改），已套用並透過 MD5 驗證於 Neon `main` 分支（`br-frosty-sea-brfdj2ba`），與 Preview 分支（`br-late-cake-brcexaij`）及小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
-- **專有名詞引用與規則**：新增專有名詞時**僅繁體中文（`zh`）必填**，`cn`、`en`、`pt` 皆為選填（留空在列表顯示「待補」且遊戲端自動回退顯示繁體中文）；**名詞鍵值 `key` 由系統自動生成**（有英文譯名轉小寫蛇形並自動避撞，無英文則產生 `term_<8hex>`），建立後唯讀不可修改。專有名詞頁面提供**頂部「分類篩選選單」＋彩色膠囊列雙重同步篩選**（顯示筆數、可搭配搜尋與清除篩選），並附可收合的 **6 條分類規則說明**與**分類專屬顏色**：
-  - `system`（系統・藍）：各種按鈕點擊的名稱
-  - `item`（道具・金橙）：可以放進背包的算道具
-  - `battle`（戰鬥・紅）：與戰鬥系統計算相關的算戰鬥
-  - `story`（劇情・紫）：只在劇情中使用的算劇情
-  - `adventure`（冒險・綠）：會在平時遊玩的時候（非戰鬥）使用的算冒險
-  - `general`（一般・灰藍）：其他分類到一般
-  所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用名詞，並統一以全形 `［］` 標記橙色重點（保留原文 `【】`）；修改名詞後，`/api/game-data?lang=zh|cn|en|pt` 與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處。若嘗試刪除仍被其他內容引用的名詞，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
+- **遷移檔與全量遷移原則（`db/004`–`db/009`）**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（**222** 組引用名詞＝既有 12 組＋`附表35：物件列表.md` 匯入 210 組道具、4 篇教學 `T001`–`T004`、1 個戰術訓練 `F001` 且 `rewards: []`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改）；`008` 新增 `sub_category` 與 `chk_glossary_sub_category`；`009` 為冪等 `DO $mig$` 遷移，新增 `public.glossary_terms.item_props`（JSONB）與 `chk_glossary_item_props` 約束，並初始化 210 項道具屬性至全部 5 條活躍 Neon 分支。資料庫遷移採**全量遷移原則**：每次結構或內容變動皆同步至全部活躍 Neon 分支（`main`、`preview/develop`、PR preview 分支、`vercel-dev` 與既有功能預覽分支），並以 MD5 驗證一致性與 `content_version = 1`，與小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
+- **「引用名詞」與「道具管理」分離、側欄滾動修正與道具屬性**：後台左側選單將 **道具（210 筆）** 從 **引用名詞（12 筆）** 獨立拆分為「道具管理」分頁（底層仍共用 `public.glossary_terms`，維持 `{{term:item_xxx}}` 解析、全域鍵值唯一與 `409 TERM_IN_USE` 刪除保護，含被其他道具設為「使用後返還」目標時的保護）；並修正 `.admin-shell`（改用 `overflow-x: clip` 取代 `hidden`＋桌面側欄底色延伸）與 `.sidebar`（`position: sticky; align-self: flex-start; height: 100dvh; overflow-y: auto`），確保向下滾動時左側黑底選單始終完整貼合至視窗底部。新增項目僅繁體中文（`zh`）必填，鍵值由系統自動生成且建立後唯讀。
+  - **「引用名詞」5 分類**：`system`（系統・藍）、`battle`（戰鬥・紅）、`story`（劇情・紫）、`adventure`（冒險・綠）、`general`（一般・灰藍）。
+  - **「道具管理」7 細分＋3 項屬性**：`upgrade_material`（養成素材 24）、`zhishu`（智樞 0）、`zaidao`（載道 1）、`other_material`（其他素材 34）、`consumable`（消耗品 131）、`mission`（任務 1）、`valuable`（貴重物 19）；每項道具支援設定 `canDirectUse`（**可直接使用**）、`canUpgrade`（**可升級**）與 `returnOnUse`（**使用後返還指定物件／名詞與數量**）。
+  所有教學、戰術訓練、卡池與活動模板皆可使用 `{{term:<key>}}` 引用名詞與道具，並統一以全形 `［］` 標記橙色重點（保留原文 `【】`）；修改後 `/api/game-data?lang=zh|cn|en|pt`（同步回傳 `glossaryMeta`，含 `category`／`subCategory`／`itemProps`／`note`）與小程序 `miniprogram/utils/glossary.js`＋`game-data.js` 會立即自動同步更新所有引用處與背包頁面。遊戲介面按鈕（`game`／`lesson`／`main`／`bag`）亦透過 `resolveUiLabel` 同步引用人手維護的名詞（`lesson_catalog`、`tactical_training`、`term_sys_001`、`item_1`、`item_2` 為顯式綁定並納入後台 `CLIENT_UI_TERM_REFS` 引用統計；其餘按鈕僅在繁中完全相符時動態替換）。若嘗試刪除仍被其他內容、道具返還或遊戲介面引用的項目，API 回傳 `409 TERM_IN_USE` 並列出 `references`。
 - **API 總數剛好 12/12（Vercel Hobby 上限）**：新增公開唯讀 `GET /api/game-data` 與受保護管理端點 `GET` / `POST` / `PATCH /api/admin`。
 - **小程序語言設定**：`miniprogram/pages/main/main.js` 的遊戲語言已擴充至 4 語（`繁體中文`、`简体中文`、`English`、`Português`），切換時同步更新 `game-data.js` 並即時重解析 `pages/lesson/lesson.js`。
 
@@ -73,7 +82,7 @@ UID 改在**玩家首次進入遊戲建立角色**（呼叫 `POST /api/enter`）
 
 | 方法 | 路徑 | 說明 |
 | --- | --- | --- |
-| `GET` | `/api/health` | 檢查 Neon 資料庫連線與延遲（區分 `503 DB_NOT_CONFIGURED` 與 `DB_UNREACHABLE`） |
+| `GET` | `/api/health` | 檢查 Neon 資料庫連線與延遲（區分 `503 DB_NOT_CONFIGURED` 與 `DB_UNREACHABLE`）；加上 `?ping=1` 時走輕量 RTT 探測（不喚醒 Neon，回 `200 { ok, mode: 'ping', serverTime }` 並帶 `Cache-Control: no-store`），供遊戲頁右上角即時延遲顯示 |
 | `POST` | `/api/register` | 建立普通帳號並回傳 `{ token, user }`（此時尚未選服、`uid` 為空） |
 | `POST` | `/api/login` | 帳密登入並回傳 `{ token, user }` |
 | `POST` | `/api/logout` | 刪除目前 session token |
@@ -94,5 +103,5 @@ node server/scripts/provision-test-account.mjs <username> <password>
 
 ## 微信小程序真機注意事項
 
-- 開發者工具可關閉合法域名校驗先測；正式或體驗版真機測試需在微信公眾平台後台的 `request 合法域名` 加入 `https://dm-2g.vercel.app`。
+- 開發者工具可關閉合法域名校驗先測；目前暫連 `develop`（Preview）期間，若真機測試未開啟調試模式需在微信公眾平台後台的 `request 合法域名` 加入 `https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app`；日後切回正式站後改用 `https://dm-2g.vercel.app`。
 - Neon 免費方案閒置 5 分鐘會自動休眠，首次喚醒查詢約需 0.4–0.6 秒；額度用完會暫停到下個計費週期，資料不會刪除。

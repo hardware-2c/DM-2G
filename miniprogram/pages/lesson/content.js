@@ -10,14 +10,6 @@ const catalog = [
 
 const lessonTemplates = [
   {
-    id: 'points', category: 'battle', sortOrder: 1,
-    title: { zh: '{{term:skill_point}}', cn: '', en: '', pt: '' },
-    pages: [
-      { image: '/assets/lesson/points.jpg', text: { zh: '{{term:skill_point}}由全隊共用。戰鬥開始時有 3 點，最多可累積至 5 點。', cn: '', en: '', pt: '' } },
-      { image: '/assets/lesson/gain.jpg', text: { zh: '一般情況下，普攻恢復 1 點，{{term:combat_skill}}消耗 1 點。若下一位隊員需要使用{{term:combat_skill}}，可以先用普攻留下{{term:skill_point}}。', cn: '', en: '', pt: '' } }
-    ]
-  },
-  {
     id: 'T001', category: 'system', sortOrder: 8,
     title: { zh: '{{term:term_sys_001}}', cn: '', en: '', pt: '' },
     pages: [
@@ -78,19 +70,20 @@ function parseRichText(text) {
   return parts;
 }
 
-// 戰術訓練關卡模板：F001 已匯入最新內容並以 {{term:...}} 引用專有名詞。
+// 戰術訓練關卡模板：F001 已同步 v37 內容並以 {{term:...}} 使用引用名詞。
 const drillTemplates = [
   {
     id: 'F001', category: 'basic', sortOrder: 1,
     title: { zh: '{{term:combat_skill}}與{{term:skill_point}}', cn: '', en: '', pt: '' },
     image: '/assets/lesson/points.jpg',
     summary: { zh: '［{{term:skill_point}}］為［全隊共用］，施放［{{term:combat_skill}}］需要［消耗{{term:skill_point}}］，發動［{{term:basic_attack}}］則可以［恢復{{term:skill_point}}］。', cn: '', en: '', pt: '' },
-    mechanic: { zh: '敵方只會受到［{{term:combat_skill}}］傷害傷害，使用［{{term:combat_skill}}］擊敗敵人', cn: '', en: '', pt: '' },
+    mechanic: { zh: '敵方只會受到［{{term:combat_skill}}］傷害，使用［{{term:combat_skill}}］擊敗敵人', cn: '', en: '', pt: '' },
     guides: [
       { step: 1, text: { zh: '［{{term:skill_point}}］是［全隊共用］的戰鬥資源', cn: '', en: '', pt: '' } },
       { step: 2, text: { zh: '［消耗{{term:skill_point}}］可以使用［{{term:combat_skill}}］', cn: '', en: '', pt: '' } },
       { step: 3, text: { zh: '這裏是關卡的［目標提示］，點選可以了解［機制說明］', cn: '', en: '', pt: '' } }
-    ]
+    ],
+    rewards: []
   }
 ];
 
@@ -123,7 +116,8 @@ function resolveDrills(templates, glossaryMap, lang) {
           step: g.step,
           text: resolveLocalized(g.text, glossaryMap, lang)
         }))
-      : []
+      : [],
+    rewards: Array.isArray(item.rewards) ? item.rewards : []
   }));
 }
 

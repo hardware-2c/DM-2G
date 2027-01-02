@@ -3,5 +3,5 @@
   "navigationBarTitleText": "帳號中心",
   "navigationBarBackgroundColor": "#FFFFFF",
   "navigationBarTextStyle": "black",
-  "pageOrientation": "auto"
+  "pageOrientation": "landscape"
 }

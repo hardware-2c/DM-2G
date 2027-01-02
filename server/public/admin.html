@@ -17,7 +17,7 @@
         <span class="private-badge">不公開</span>
       </div>
       <h1 class="login-title">管理控制台登入</h1>
-      <p class="login-desc">僅限已授權的管理員帳號存取，用於動態維護四語專有名詞、教學目錄、戰術訓練、卡池與活動資料。</p>
+      <p class="login-desc">僅限已授權的管理員帳號存取，用於動態維護四語引用名詞、道具管理與屬性、教學目錄、戰術訓練、卡池與活動資料。</p>
       <p id="loginError" class="alert alert-error" role="alert" hidden></p>
       <form id="loginForm" class="stack-md" novalidate>
         <label class="field">
@@ -54,14 +54,18 @@
       </div>
 
       <div class="version-pill-wrap">
-        <span id="sidebarVersion" class="version-pill">版本 v1</span>
+        <span id="sidebarVersion" class="version-pill">v1.0</span>
         <span class="private-badge private-badge--dark">noindex</span>
       </div>
 
       <nav class="nav-list" id="navList">
         <button type="button" class="nav-item active" data-tab="glossary">
-          <span class="nav-label">專有名詞</span>
+          <span class="nav-label">引用名詞</span>
           <span class="nav-count" id="countGlossary">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="items">
+          <span class="nav-label">道具管理</span>
+          <span class="nav-count" id="countItems">0</span>
         </button>
         <button type="button" class="nav-item" data-tab="lessons">
           <span class="nav-label">教學目錄</span>
@@ -78,6 +82,9 @@
         <button type="button" class="nav-item" data-tab="events">
           <span class="nav-label">活動管理</span>
           <span class="nav-count" id="countEvents">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="reset">
+          <span class="nav-label">密碼重設</span>
         </button>
         <button type="button" class="nav-item" data-tab="audit">
           <span class="nav-label">異動紀錄</span>
@@ -101,7 +108,7 @@
             <span class="hamburger"></span>
           </button>
           <div>
-            <h1 id="pageTitle" class="page-title">專有名詞</h1>
+            <h1 id="pageTitle" class="page-title">引用名詞</h1>
             <p id="pageSubtitle" class="page-subtitle">繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步</p>
           </div>
         </div>
@@ -131,7 +138,7 @@
       </div>
 
       <div id="termToolbar" class="term-toolbar" hidden>
-        <span class="term-toolbar-label">插入專有名詞：</span>
+        <span class="term-toolbar-label">插入引用名詞：</span>
         <select id="termInsertSelect" class="input input-sm"></select>
         <button id="termInsertBtn" type="button" class="btn btn-ghost btn-sm">插入至目前欄位</button>
         <span class="term-toolbar-tip">格式：{{term:key}}</span>
