@@ -1,6 +1,7 @@
 const auth = require('../../utils/auth.js');
 const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const gameData = require('../../utils/game-data.js');
+const gameState = require('../../utils/game-state.js');
 const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/safe.js');
 const { onPress, onRelease, onPreviewTap } = require('../../utils/press.js');
 
@@ -358,6 +359,7 @@ Page({
     this._entering = true;
     if (this.data.entryPressed) this.setData({ entryPressed: false });
     const redirect = () => {
+      gameState.resetState();
       wx.redirectTo({
         url: '/pages/game/game',
         fail: () => {
@@ -748,6 +750,7 @@ Page({
     }
     clearBannerTimers(this);
     clearResetCooldown(this);
+    gameState.resetState();
     auth.logout();
     // 確定切換帳號：清登入階段並回到登入面板
     this.setData({

@@ -2,6 +2,7 @@ const { updateSafeArea, watchSafeArea, unwatchSafeArea } = require('../../utils/
 const { onPress, onRelease } = require('../../utils/press.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
+const gameState = require('../../utils/game-state.js');
 const { langFromIndex, resolveUiLabel } = require('../../utils/glossary.js');
 const { VIRTUAL_CURRENCY_KEYS, buildBagTabs, buildBagItems } = require('./items.js');
 
@@ -219,6 +220,7 @@ Page({
 
   onShow() {
     this._pageActive = true;
+    this._closing = false;
     watchSafeArea(this);
     this._favorites = readFavorites();
     const session = auth.getStoredSession();
@@ -347,8 +349,15 @@ Page({
   },
 
   onClose() {
-    if (typeof wx !== 'undefined' && typeof wx.navigateBack === 'function') {
-      wx.navigateBack({ delta: 1 });
-    }
+    if (this._closing) return;
+    this._closing = true;
+    gameState.switchInGamePage('/pages/game/game', {
+      onFail: () => {
+        this._closing = false;
+        if (typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
+          wx.showToast({ title: '無法返回，請重試', icon: 'none' });
+        }
+      }
+    });
   }
 });

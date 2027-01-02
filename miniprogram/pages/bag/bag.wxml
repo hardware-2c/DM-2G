@@ -191,6 +191,9 @@
         </view>
 
         <scroll-view class="detail-scroll" scroll-y>
+          <view wx:if="{{selected.propTags && selected.propTags.length}}" class="detail-props">
+            <text wx:for="{{selected.propTags}}" wx:key="kind" class="prop-tag prop-{{item.kind}}">{{item.text}}</text>
+          </view>
           <text class="detail-desc">{{selected.desc}}</text>
           <view class="detail-sep"></view>
           <text wx:if="{{selected.lore}}" class="detail-lore">{{selected.lore}}</text>
@@ -202,13 +205,12 @@
           </view>
         </scroll-view>
 
-        <view wx:if="{{activeTabMode === 'consumable'}}" class="detail-actions">
-          <view class="cta-pill {{pressed === 'use' ? 'is-pressed' : ''}}"
+        <view wx:if="{{activeTabMode === 'equipment'}}" class="detail-actions dual">
+          <view wx:if="{{selected.itemProps && selected.itemProps.canDirectUse}}"
+            class="cta-pill {{pressed === 'use' ? 'is-pressed' : ''}}"
             aria-role="button" aria-label="使用"
             data-key="use" data-label="使用"
             bindtouchstart="onPress" catchtap="onActionTap">使用</view>
-        </view>
-        <view wx:elif="{{activeTabMode === 'equipment'}}" class="detail-actions dual">
           <view class="cta-pill {{pressed === 'detail' ? 'is-pressed' : ''}}"
             aria-role="button" aria-label="詳情"
             data-key="detail" data-label="詳情"
@@ -217,6 +219,19 @@
             aria-role="button" aria-label="強化"
             data-key="enhance" data-label="強化"
             bindtouchstart="onPress" catchtap="onActionTap">強化</view>
+        </view>
+        <view wx:elif="{{activeTabMode === 'consumable' || (selected.itemProps && (selected.itemProps.canDirectUse || selected.itemProps.canUpgrade))}}"
+          class="detail-actions {{(selected.itemProps && selected.itemProps.canUpgrade && (selected.itemProps.canDirectUse || activeTabMode === 'consumable')) ? 'dual' : ''}}">
+          <view wx:if="{{activeTabMode === 'consumable' || (selected.itemProps && selected.itemProps.canDirectUse)}}"
+            class="cta-pill {{pressed === 'use' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="使用"
+            data-key="use" data-label="使用"
+            bindtouchstart="onPress" catchtap="onActionTap">使用</view>
+          <view wx:if="{{selected.itemProps && selected.itemProps.canUpgrade}}"
+            class="cta-pill {{pressed === 'upgrade' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="升級"
+            data-key="upgrade" data-label="升級"
+            bindtouchstart="onPress" catchtap="onActionTap">升級</view>
         </view>
       </block>
 

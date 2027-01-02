@@ -191,6 +191,7 @@ CREATE TABLE IF NOT EXISTS public.glossary_terms (
   category TEXT NOT NULL DEFAULT 'general'
     CHECK (category IN ('battle', 'adventure', 'system', 'item', 'story', 'general')),
   sub_category TEXT NOT NULL DEFAULT '',
+  item_props JSONB NOT NULL DEFAULT '{}'::jsonb,
   label_zh TEXT NOT NULL CHECK (btrim(label_zh) <> ''),
   label_cn TEXT NOT NULL DEFAULT '',
   label_en TEXT NOT NULL DEFAULT '',
@@ -205,6 +206,10 @@ CREATE TABLE IF NOT EXISTS public.glossary_terms (
       '', 'upgrade_material', 'zhishu', 'zaidao',
       'other_material', 'consumable', 'mission', 'valuable'
     ))
+  ),
+  CONSTRAINT chk_glossary_item_props CHECK (
+    jsonb_typeof(item_props) = 'object'
+    AND (category = 'item' OR item_props = '{}'::jsonb)
   )
 );
 

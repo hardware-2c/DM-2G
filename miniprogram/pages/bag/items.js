@@ -256,6 +256,32 @@ function buildBagTabs(glossaryMap, lang) {
   return BAG_TABS.map(t => resolveTabMeta(t.id, glossaryMap, lang));
 }
 
+function buildPropTags(itemProps, glossaryMap, lang) {
+  const props = glossary.normalizeItemProps(itemProps);
+  const tags = [];
+  if (props.canDirectUse) {
+    tags.push({ kind: 'use', text: '可直接使用' });
+  }
+  if (props.canUpgrade) {
+    tags.push({ kind: 'upgrade', text: '可升級' });
+  }
+  if (props.returnOnUse && props.returnOnUse.enabled) {
+    const ret = props.returnOnUse;
+    let targetLabel = ret.itemLabel
+      ? glossary.resolveText(ret.itemLabel, glossaryMap, lang)
+      : '';
+    if (!targetLabel && ret.itemKey) {
+      const resolved = glossary.resolveText(`{{term:${ret.itemKey}}}`, glossaryMap, lang);
+      targetLabel = resolved && !/^\{\{term:/.test(resolved) ? resolved : ret.itemKey;
+    }
+    if (targetLabel) {
+      const countText = ret.count >= 1 ? ` ×${ret.count}` : '';
+      tags.push({ kind: 'return', text: `使用後返還 ${targetLabel}${countText}` });
+    }
+  }
+  return { itemProps: props, propTags: tags };
+}
+
 function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false } = {}) {
   const map = glossaryMap && typeof glossaryMap === 'object' ? glossaryMap : glossary.DEFAULT_GLOSSARY;
   const metaMap = glossaryMeta && typeof glossaryMeta === 'object' ? glossaryMeta : glossary.DEFAULT_GLOSSARY_META;
@@ -273,6 +299,7 @@ function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false
       continue;
     }
     const liveMeta = metaMap[base.termKey];
+    const fallbackMeta = glossary.DEFAULT_GLOSSARY_META[base.termKey];
     const subCategory = (liveMeta && liveMeta.subCategory && VALID_SUBCATS.indexOf(liveMeta.subCategory) !== -1)
       ? liveMeta.subCategory
       : base.subCategory;
@@ -283,6 +310,10 @@ function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false
     const tabMeta = resolveTabMeta(subCategory, map, activeLang);
     const isEquip = subCategory === 'zhishu' || subCategory === 'zaidao';
     const stars = makeStars(base.rarity);
+    const rawProps = (liveMeta && liveMeta.itemProps !== undefined)
+      ? liveMeta.itemProps
+      : (fallbackMeta && fallbackMeta.itemProps !== undefined ? fallbackMeta.itemProps : null);
+    const { itemProps, propTags } = buildPropTags(rawProps, map, activeLang);
     results.push({
       id: base.id,
       itemId: base.itemId,
@@ -303,6 +334,8 @@ function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false
       count: 1,
       levelText: isEquip ? '等級1' : '',
       isEquipment: isEquip,
+      itemProps,
+      propTags,
       isSynthesized: false
     });
   }
@@ -321,6 +354,7 @@ function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false
       const name = rawName && !/^\{\{term:/.test(rawName) ? rawName : key;
       const tabMeta = resolveTabMeta(m.subCategory, map, activeLang);
       const isEquip = m.subCategory === 'zhishu' || m.subCategory === 'zaidao';
+      const { itemProps, propTags } = buildPropTags(m.itemProps, map, activeLang);
       results.push({
         id: key,
         itemId: key,
@@ -341,6 +375,8 @@ function buildBagItems({ glossaryMap, glossaryMeta, lang, isServerSynced = false
         count: 1,
         levelText: isEquip ? '等級1' : '',
         isEquipment: isEquip,
+        itemProps,
+        propTags,
         isSynthesized: true
       });
     }

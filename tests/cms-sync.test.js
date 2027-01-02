@@ -72,14 +72,22 @@ test('小程序離線備援與 db/006 最終精簡版逐欄一致，且所有引
 
   const labels = Object.fromEntries(final.glossary.map(t =>
     [t.term_key, { zh: t.label_zh, cn: t.label_cn, en: t.label_en, pt: t.label_pt }]));
-  const metas = Object.fromEntries(final.glossary.map(t =>
-    [t.term_key, { category: t.category, subCategory: t.sub_category || '', note: t.note || '' }]));
+  const metas = Object.fromEntries(final.glossary.map(t => {
+    const entry = { category: t.category, subCategory: t.sub_category || '', note: t.note || '' };
+    if (t.category === 'item') entry.itemProps = t.item_props;
+    return [t.term_key, entry];
+  }));
   assert.deepEqual(glossary.DEFAULT_GLOSSARY, labels);
   assert.deepEqual(glossary.DEFAULT_GLOSSARY_META, metas);
   assert.equal(labels.term_sys_001.cn, '智枢');
   assert.equal(labels.term_sys_004.cn, '讯息');
   assert.equal(metas.item_213.subCategory, 'upgrade_material');
   assert.equal(metas.item_400006.subCategory, 'consumable');
+  assert.equal(metas.item_400006.itemProps.canDirectUse, true);
+  assert.equal(metas.item_201.itemProps.returnOnUse.enabled, true);
+  assert.equal(metas.item_201.itemProps.returnOnUse.itemKey, 'item_11');
+  assert.equal(metas.item_201.itemProps.returnOnUse.count, 60);
+  assert.equal(metas.item_89004.itemProps.canUpgrade, true);
   assert.equal(metas.item_140000.subCategory, 'mission');
   assert.equal(metas.item_101.subCategory, 'valuable');
   assert.equal(metas.item_89004.subCategory, 'zaidao');

@@ -13,6 +13,7 @@ const {
 } = require('./content.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
+const gameState = require('../../utils/game-state.js');
 const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 const progressKey = 'dm2g_training_local';
 
@@ -230,6 +231,7 @@ Page({
   },
   onShow() {
     this._pageActive = true;
+    this._closing = false;
     watchSafeArea(this);
     const session = auth.getStoredSession();
     const uid = session && session.user && session.user.uid ? String(session.user.uid) : '';
@@ -359,9 +361,11 @@ Page({
   onClose() {
     if (this._closing) return;
     this._closing = true;
-    wx.navigateBack({ delta: 1, fail: () => {
-      this._closing = false;
-      wx.showToast({ title: '無法返回，請重試', icon: 'none' });
-    } });
+    gameState.switchInGamePage('/pages/game/game', {
+      onFail: () => {
+        this._closing = false;
+        wx.showToast({ title: '無法返回，請重試', icon: 'none' });
+      }
+    });
   }
 });

@@ -3,6 +3,7 @@ import { HttpError } from './http.js';
 
 export const SUPPORTED_LANGS = Object.freeze(['zh', 'cn', 'en', 'pt']);
 export const GLOSSARY_CATEGORIES = Object.freeze(['battle', 'adventure', 'system', 'item', 'story', 'general']);
+export const GLOSSARY_TERM_CATEGORIES = Object.freeze(['battle', 'adventure', 'system', 'story', 'general']);
 export const ITEM_SUBCATEGORIES = Object.freeze([
   'upgrade_material',
   'zhishu',
@@ -21,6 +22,45 @@ export const ITEM_SUBCATEGORY_LABELS = Object.freeze({
   mission: '任務',
   valuable: '貴重物'
 });
+export const DEFAULT_ITEM_PROPS = Object.freeze({
+  canDirectUse: false,
+  canUpgrade: false,
+  returnOnUse: Object.freeze({
+    enabled: false,
+    itemKey: '',
+    itemLabel: '',
+    count: 0
+  })
+});
+export function normalizeItemProps(raw) {
+  if (!isPlainObject(raw)) {
+    return {
+      canDirectUse: false,
+      canUpgrade: false,
+      returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+    };
+  }
+  const canDirectUse = Boolean(raw.canDirectUse);
+  const canUpgrade = Boolean(raw.canUpgrade);
+  const ret = isPlainObject(raw.returnOnUse) ? raw.returnOnUse : {};
+  const enabled = Boolean(ret.enabled);
+  if (!enabled) {
+    return {
+      canDirectUse,
+      canUpgrade,
+      returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+    };
+  }
+  const itemKey = typeof ret.itemKey === 'string' ? ret.itemKey.trim() : '';
+  const itemLabel = typeof ret.itemLabel === 'string' ? cleanSingleLine(ret.itemLabel, 120) : '';
+  const countNum = Number(ret.count);
+  const count = Number.isInteger(countNum) && countNum >= 1 ? countNum : 1;
+  return {
+    canDirectUse,
+    canUpgrade,
+    returnOnUse: { enabled: true, itemKey, itemLabel, count }
+  };
+}
 export const GLOSSARY_CATEGORY_RULES = Object.freeze({
   system: '各種按鈕點擊的名稱',
   item: '可以放進背包的算道具（細分：養成素材、智樞、載道、其他素材、消耗品、任務、貴重物）',
@@ -80,10 +120,14 @@ export function buildGlossaryMap(rows = []) {
       ? row.sub_category
       : (typeof row.subCategory === 'string' ? row.subCategory : '');
     const subCategory = category === 'item' && ITEM_SUBCATEGORIES.includes(rawSub) ? rawSub : '';
+    const itemProps = category === 'item'
+      ? normalizeItemProps(row.item_props !== undefined ? row.item_props : row.itemProps)
+      : null;
     map[key] = {
       key,
       category,
       subCategory,
+      itemProps,
       labels,
       note: typeof row.note === 'string' ? row.note : '',
       updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : (row.updatedAt || '')
@@ -192,6 +236,21 @@ export function computeGlossaryUsage(glossaryRows = [], entities = {}) {
   addRefs('banner', entities.banners, r => [r.title, r.description, r.featured_items || r.featuredItems]);
   addRefs('event', entities.events, r => [r.title, r.description, r.rewards]);
   addRefs('ui', entities.ui, r => [r.title, r.text]);
+  const itemRows = Array.isArray(entities.items) ? entities.items : glossaryRows;
+  for (const row of itemRows || []) {
+    if (!row || row.category !== 'item') continue;
+    const ownerKey = row.term_key || row.key;
+    const ownerTitle = (row.labels && row.labels.zh) || row.label_zh || ownerKey;
+    const props = normalizeItemProps(row.item_props !== undefined ? row.item_props : row.itemProps);
+    if (!props.returnOnUse.enabled) continue;
+    const refKeys = new Set();
+    if (props.returnOnUse.itemKey) refKeys.add(props.returnOnUse.itemKey);
+    for (const k of extractTermRefs(props.returnOnUse.itemLabel)) refKeys.add(k);
+    for (const refKey of refKeys) {
+      if (!usage[refKey]) usage[refKey] = [];
+      usage[refKey].push({ type: 'item', id: ownerKey, title: ownerTitle });
+    }
+  }
   return usage;
 }
 
@@ -342,7 +401,55 @@ export function generateTermKey(labels = {}, existingKeys = new Set()) {
   return `term_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`.slice(0, 64);
 }
 
-export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
+export function validateItemProps(raw, category) {
+  if (raw === undefined || raw === null) {
+    return category === 'item' ? normalizeItemProps(null) : {};
+  }
+  if (!isPlainObject(raw)) {
+    throw new HttpError(400, 'INVALID_ITEM_PROPS', '道具屬性格式錯誤');
+  }
+  const hasAny = Boolean(raw.canDirectUse) || Boolean(raw.canUpgrade) || Boolean(raw.returnOnUse && raw.returnOnUse.enabled);
+  if (category !== 'item') {
+    if (hasAny) {
+      throw new HttpError(400, 'INVALID_ITEM_PROPS', '僅道具分類可設定道具屬性');
+    }
+    return {};
+  }
+  const canDirectUse = Boolean(raw.canDirectUse);
+  const canUpgrade = Boolean(raw.canUpgrade);
+  const rawRet = raw.returnOnUse;
+  if (rawRet !== undefined && rawRet !== null && !isPlainObject(rawRet)) {
+    throw new HttpError(400, 'INVALID_ITEM_PROPS', '使用後返還設定格式錯誤');
+  }
+  const ret = isPlainObject(rawRet) ? rawRet : {};
+  const enabled = Boolean(ret.enabled);
+  if (!enabled) {
+    return {
+      canDirectUse,
+      canUpgrade,
+      returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+    };
+  }
+  const itemKey = typeof ret.itemKey === 'string' ? ret.itemKey.trim() : '';
+  if (itemKey && !TERM_KEY_PATTERN.test(itemKey)) {
+    throw new HttpError(400, 'INVALID_RETURN_ITEM', '返還物件鍵值格式錯誤');
+  }
+  const itemLabel = typeof ret.itemLabel === 'string' ? cleanSingleLine(ret.itemLabel, 120) : '';
+  if (!itemKey && !itemLabel) {
+    throw new HttpError(400, 'MISSING_RETURN_ITEM', '勾選使用後返還時，請選擇或填寫返還物件');
+  }
+  const rawCount = ret.count === undefined || ret.count === null || ret.count === '' ? 1 : Number(ret.count);
+  if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > 9999999) {
+    throw new HttpError(400, 'INVALID_RETURN_COUNT', '返還數量須為 1 至 9999999 的整數');
+  }
+  return {
+    canDirectUse,
+    canUpgrade,
+    returnOnUse: { enabled: true, itemKey, itemLabel, count: rawCount }
+  };
+}
+
+export function validateGlossaryInput(body, { allowMissingKey = false, forceCategory = '' } = {}) {
   if (!isPlainObject(body)) throw new HttpError(400, 'INVALID_PAYLOAD', '資料格式錯誤');
   const rawKey = typeof body.key === 'string' ? body.key.trim() : '';
   if (rawKey) {
@@ -352,7 +459,12 @@ export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
   } else if (!allowMissingKey) {
     throw new HttpError(400, 'INVALID_TERM_KEY', '名詞鍵值須為小寫英數字或底線，以小寫字母開頭（2–64 字元）');
   }
-  const category = typeof body.category === 'string' ? body.category.trim() : 'general';
+  let category = typeof body.category === 'string' ? body.category.trim() : 'general';
+  if (forceCategory === 'item') {
+    category = 'item';
+  } else if (forceCategory === 'glossary' && category === 'item') {
+    throw new HttpError(400, 'INVALID_CATEGORY', '道具請至左側「道具管理」維護');
+  }
   if (!GLOSSARY_CATEGORIES.includes(category)) {
     throw new HttpError(400, 'INVALID_CATEGORY', '無效的名詞分類');
   }
@@ -378,8 +490,12 @@ export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
     }
     subCategory = rawSub;
   }
+  const itemProps = validateItemProps(
+    body.itemProps !== undefined ? body.itemProps : body.item_props,
+    category
+  );
   const note = cleanSingleLine(body.note, 300);
-  return { key: rawKey, category, subCategory, labels, note };
+  return { key: rawKey, category, subCategory, itemProps, labels, note };
 }
 
 export function validateLessonInput(body) {
@@ -532,6 +648,7 @@ export function formatGlossaryRow(row) {
     key: row.term_key,
     category: row.category,
     subCategory: row.category === 'item' ? (row.sub_category || '') : '',
+    itemProps: row.category === 'item' ? normalizeItemProps(row.item_props) : null,
     labels: {
       zh: row.label_zh,
       cn: row.label_cn,
@@ -652,6 +769,9 @@ export function formatPublicGameData({
       subCategory: entry.subCategory || '',
       note: entry.note || ''
     };
+    if (entry.category === 'item') {
+      glossaryMeta[key].itemProps = normalizeItemProps(entry.itemProps);
+    }
   }
 
   const lessonTemplates = lessonRows.map(formatLessonRow);

@@ -42,6 +42,7 @@ import {
 } from '../server/lib/mail.js';
 import {
   ITEM_SUBCATEGORIES,
+  GLOSSARY_TERM_CATEGORIES,
   buildGlossaryMap,
   computeGlossaryUsage,
   generateTermKey,
@@ -49,7 +50,8 @@ import {
   normalizeLang,
   resolveGlossaryText,
   validateBannerInput,
-  validateGlossaryInput
+  validateGlossaryInput,
+  validateItemProps
 } from '../server/lib/cms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1100,21 +1102,33 @@ function createCmsFakeDb() {
       return Array.from(glossary.keys()).map(term_key => ({ term_key }));
     }
     if (q.startsWith('INSERT INTO public.glossary_terms')) {
+      const hasProps = q.includes('item_props');
       const hasSub = q.includes('sub_category');
-      const [term_key, category, subOrZh, a, b, c, d] = params;
-      const sub_category = hasSub ? subOrZh : '';
-      const label_zh = hasSub ? a : subOrZh;
-      const label_cn = hasSub ? b : a;
-      const label_en = hasSub ? c : b;
-      const label_pt = hasSub ? d : c;
-      const note = hasSub ? params[7] : d;
+      let term_key, category, sub_category = '', item_props = {}, label_zh, label_cn, label_en, label_pt, note;
+      if (hasProps) {
+        [term_key, category, sub_category] = params;
+        item_props = typeof params[3] === 'string' ? JSON.parse(params[3]) : (params[3] || {});
+        [, , , , label_zh, label_cn, label_en, label_pt, note] = params;
+      } else {
+        const [k, c, subOrZh, a, b, d, e] = params;
+        term_key = k;
+        category = c;
+        sub_category = hasSub ? subOrZh : '';
+        label_zh = hasSub ? a : subOrZh;
+        label_cn = hasSub ? b : a;
+        label_en = hasSub ? d : b;
+        label_pt = hasSub ? e : d;
+        note = hasSub ? params[7] : e;
+      }
       if (q.includes('DO NOTHING') && glossary.has(term_key)) return [];
-      const row = { term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
+      const row = { term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
       glossary.set(term_key, row);
       return [row];
     }
     if (q.startsWith('DELETE FROM public.glossary_terms WHERE term_key = $1')) {
-      if (!glossary.has(params[0])) return [];
+      const existing = glossary.get(params[0]);
+      if (!existing) return [];
+      if (q.includes("category = 'item'") && existing.category !== 'item') return [];
       glossary.delete(params[0]);
       return [{ term_key: params[0] }];
     }
@@ -1396,7 +1410,15 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
   const adminCss = readFileSync(path.join(repoRoot, 'server/public/admin.css'), 'utf8');
   const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
   assert.match(adminHtml, /id="categoryFilterSelect"/);
+  assert.match(adminHtml, /data-tab="items"/);
+  assert.match(adminHtml, /道具管理/);
+  assert.match(adminCss, /\.admin-shell\s*\{[^}]*overflow-x:\s*clip;/);
+  assert.doesNotMatch(adminCss, /\.admin-shell\s*\{[^}]*overflow-x:\s*hidden;/);
+  assert.match(adminCss, /\.sidebar\s*\{[^}]*position:\s*sticky;[^}]*align-self:\s*flex-start;/);
+  assert.match(adminCss, /100dvh/);
   assert.match(adminJs, /glossaryCategory/);
+  assert.match(adminJs, /itemSubCategory/);
+  assert.match(adminJs, /itemPropFilter/);
   assert.match(adminJs, /待補/);
   assert.match(adminJs, /儲存後由系統自動生成/);
   assert.deepEqual(GLOSSARY_CATEGORY_RULES, {
@@ -1412,8 +1434,12 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
     assert.match(adminCss, new RegExp(`\\.filter-pill\\.cat-${cat}\\b`), `admin.css 缺少 .filter-pill.cat-${cat}`);
     assert.ok(adminJs.includes(rule), `admin.js 缺少分類規則：${rule}`);
   }
+  for (const cls of ['prop-use', 'prop-upgrade', 'prop-return']) {
+    assert.match(adminCss, new RegExp(`\\.chip\\.${cls}\\b`), `admin.css 缺少 .chip.${cls}`);
+  }
   assert.match(adminJs, /cat-/);
   assert.match(adminJs, /ui:\s*'遊戲介面'/);
+  assert.match(adminJs, /item:\s*'道具返還'/);
 
   const accountHtml = readFileSync(path.join(repoRoot, 'server/public/index.html'), 'utf8');
   const accountJs = readFileSync(path.join(repoRoot, 'server/public/account.js'), 'utf8');
@@ -1969,5 +1995,167 @@ test('道具細分驗證、db/008 遷移檔結構與 /api/game-data glossaryMeta
   const gd = makeRes();
   await gameDataHandler({ method: 'GET', query: { lang: 'zh' } }, gd);
   assert.equal(gd.statusCode, 200);
-  assert.deepEqual(gd.json.glossaryMeta.item_demo_cone, { category: 'item', subCategory: 'zhishu', note: '測試' });
+  assert.deepEqual(gd.json.glossaryMeta.item_demo_cone, {
+    category: 'item',
+    subCategory: 'zhishu',
+    note: '測試',
+    itemProps: {
+      canDirectUse: false,
+      canUpgrade: false,
+      returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+    }
+  });
+});
+
+test('道具獨立管理 API、三項屬性驗證、返還引用防誤刪與 db/009 遷移結構正常', async (t) => {
+  assert.deepEqual(
+    Array.from(GLOSSARY_TERM_CATEGORIES),
+    ['battle', 'adventure', 'system', 'story', 'general']
+  );
+
+  // 非 item 不可設定任何道具屬性
+  assert.throws(
+    () => validateItemProps({ canDirectUse: true }, 'battle'),
+    (err) => err && err.code === 'INVALID_ITEM_PROPS'
+  );
+  assert.throws(
+    () => validateItemProps({ returnOnUse: { enabled: true, itemKey: 'item_11', count: 1 } }, 'system'),
+    (err) => err && err.code === 'INVALID_ITEM_PROPS'
+  );
+  // forceCategory: glossary 拒絕 item
+  assert.throws(
+    () => validateGlossaryInput({ category: 'item', labels: { zh: '誤投道具' } }, { allowMissingKey: true, forceCategory: 'glossary' }),
+    (err) => err && err.code === 'INVALID_CATEGORY'
+  );
+  // 勾選 returnOnUse 但缺物件或數量非法 -> 錯誤
+  assert.throws(
+    () => validateItemProps({ returnOnUse: { enabled: true, itemKey: '', itemLabel: '', count: 10 } }, 'item'),
+    (err) => err && err.code === 'MISSING_RETURN_ITEM'
+  );
+  assert.throws(
+    () => validateItemProps({ returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 0 } }, 'item'),
+    (err) => err && err.code === 'INVALID_RETURN_COUNT'
+  );
+  assert.throws(
+    () => validateItemProps({ returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 1.5 } }, 'item'),
+    (err) => err && err.code === 'INVALID_RETURN_COUNT'
+  );
+
+  // 合法道具屬性與返還引用
+  const validItem = validateGlossaryInput({
+    category: 'general',
+    subCategory: 'valuable',
+    labels: { zh: '星軌燃料測試' },
+    itemProps: {
+      canDirectUse: true,
+      canUpgrade: false,
+      returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 60 }
+    }
+  }, { allowMissingKey: true, forceCategory: 'item' });
+  assert.equal(validItem.category, 'item');
+  assert.equal(validItem.subCategory, 'valuable');
+  assert.deepEqual(validItem.itemProps, {
+    canDirectUse: true,
+    canUpgrade: false,
+    returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 60 }
+  });
+
+  // db/009 遷移檔驗證：冪等新增 item_props、保留 content_version = 1、無第三方品牌字樣
+  const mig9 = readFileSync(path.join(repoRoot, 'db/009_item_properties.sql'), 'utf8');
+  assert.match(mig9, /ADD COLUMN IF NOT EXISTS item_props JSONB/);
+  assert.match(mig9, /chk_glossary_item_props/);
+  assert.match(mig9, /item_201/);
+  assert.match(mig9, /item_800/);
+  assert.match(mig9, /content_version = 1/);
+  assert.doesNotMatch(mig9, /miHoYo|HoYoverse|米哈遊|崩坏：星穹铁道|崩壞：星穹鐵道/);
+
+  // 透過 /api/admin entity:'item' 建立目標道具與返還來源道具，驗證防誤刪與 /api/game-data 同步
+  const db = createCmsFakeDb();
+  const prev = __setQueryExecutor(db.exec);
+  t.after(() => __setQueryExecutor(prev));
+  const admin = db.seedUser({ id: 'adm-item', username: 'AdminItem', password: 'AdminPass1!', isAdmin: true });
+  const adminLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: admin.username, password: 'AdminPass1!' } }, adminLogin);
+  const authHeaders = { authorization: `Bearer ${adminLogin.json.token}` };
+
+  const targetRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: {
+      entity: 'item',
+      action: 'upsert',
+      data: { key: 'item_11', subCategory: 'valuable', labels: { zh: '開拓力' }, note: '能量' }
+    }
+  }, targetRes);
+  assert.equal(targetRes.statusCode, 200);
+  assert.equal(targetRes.json.item.category, 'item');
+
+  const fuelRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: {
+      entity: 'item',
+      action: 'upsert',
+      data: {
+        key: 'item_201',
+        subCategory: 'valuable',
+        labels: { zh: '燃料' },
+        itemProps: {
+          canDirectUse: true,
+          canUpgrade: false,
+          returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 60 }
+        }
+      }
+    }
+  }, fuelRes);
+  assert.equal(fuelRes.statusCode, 200);
+
+  // GET /api/admin 回傳 glossaryTermCategories 與獨立 items 陣列及 item 引用統計
+  const snapRes = makeRes();
+  await adminHandler({ method: 'GET', headers: authHeaders }, snapRes);
+  assert.equal(snapRes.statusCode, 200);
+  assert.deepEqual(snapRes.json.glossaryTermCategories, ['battle', 'adventure', 'system', 'story', 'general']);
+  assert.equal(snapRes.json.items.length, 2);
+  assert.ok(snapRes.json.glossaryUsage.item_11.some(r => r.type === 'item' && r.id === 'item_201'));
+
+  // 嘗試刪除仍被返還引用的 item_11 -> 409 TERM_IN_USE
+  const delBlocked = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: { entity: 'item', action: 'delete', id: 'item_11' }
+  }, delBlocked);
+  assert.equal(delBlocked.statusCode, 409);
+  assert.equal(delBlocked.json.code, 'TERM_IN_USE');
+  assert.ok(delBlocked.json.references.some(r => r.type === 'item' && r.id === 'item_201'));
+
+  // /api/game-data 同步 glossaryMeta[key].itemProps 且 version 保持 1
+  const gd = makeRes();
+  await gameDataHandler({ method: 'GET', query: { lang: 'zh' } }, gd);
+  assert.equal(gd.statusCode, 200);
+  assert.equal(gd.json.version, 1);
+  assert.deepEqual(gd.json.glossaryMeta.item_201.itemProps, {
+    canDirectUse: true,
+    canUpgrade: false,
+    returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 60 }
+  });
+
+  // 先刪除返還來源 item_201，再刪除 item_11 -> 皆成功
+  const delFuel = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: { entity: 'item', action: 'delete', id: 'item_201' }
+  }, delFuel);
+  assert.equal(delFuel.statusCode, 200);
+
+  const delTarget = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: { entity: 'item', action: 'delete', id: 'item_11' }
+  }, delTarget);
+  assert.equal(delTarget.statusCode, 200);
 });

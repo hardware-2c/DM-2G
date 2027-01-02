@@ -10,6 +10,13 @@
     { code: 'en', label: 'English (en)' },
     { code: 'pt', label: 'Português (pt)' }
   ];
+  var GLOSSARY_TERM_CATS = [
+    { id: 'system', label: '系統', rule: '各種按鈕點擊的名稱' },
+    { id: 'battle', label: '戰鬥', rule: '與戰鬥系統計算相關的算戰鬥' },
+    { id: 'story', label: '劇情', rule: '只在劇情中使用的算劇情' },
+    { id: 'adventure', label: '冒險', rule: '會在平時遊玩的時候（非戰鬥）使用的算冒險' },
+    { id: 'general', label: '一般', rule: '其他分類到一般' }
+  ];
   var GLOSSARY_CATS = [
     { id: 'system', label: '系統', rule: '各種按鈕點擊的名稱' },
     { id: 'item', label: '道具', rule: '可以放進背包的算道具（細分：養成素材、智樞、載道、其他素材、消耗品、任務、貴重物）' },
@@ -26,6 +33,12 @@
     { id: 'consumable', label: '消耗品' },
     { id: 'mission', label: '任務' },
     { id: 'valuable', label: '貴重物' }
+  ];
+  var ITEM_PROP_FILTERS = [
+    { id: 'all', label: '全部屬性', cls: '' },
+    { id: 'canDirectUse', label: '可直接使用', cls: 'prop-use' },
+    { id: 'canUpgrade', label: '可升級', cls: 'prop-upgrade' },
+    { id: 'returnOnUse', label: '使用後返還', cls: 'prop-return' }
   ];
   var LESSON_CATS = [
     { id: 'battle', label: '戰鬥' },
@@ -50,7 +63,8 @@
     { id: 'notice', label: '公告活動' }
   ];
   var TAB_META = {
-    glossary: { title: '引用名詞', subtitle: '繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步', addText: '+ 新增名詞' },
+    glossary: { title: '引用名詞', subtitle: '繁體中文必填，其餘語系可日後補齊；鍵值由系統自動生成，以 {{term:key}} 引用後自動同步（道具已獨立至左側「道具管理」）', addText: '+ 新增名詞' },
+    items: { title: '道具管理', subtitle: '獨立維護背包 7 細分道具、四語譯名與屬性（可直接使用、可升級、使用後返還）', addText: '+ 新增道具' },
     lessons: { title: '教學目錄', subtitle: '動態維護教學目錄內容，標題與內文支援 {{term:key}} 與［］橙色重點', addText: '+ 新增教學' },
     drills: { title: '戰術訓練', subtitle: '支援［重點］橙色染色與戰鬥引導步驟，可引用 {{term:key}}', addText: '+ 新增訓練' },
     banners: { title: '卡池管理', subtitle: '動態設定限定與常駐卡池排程與 UP 項目', addText: '+ 新增卡池' },
@@ -58,7 +72,7 @@
     reset: { title: '密碼重設', subtitle: '為未綁定信箱帳號或測試帳號簽發 15 分鐘有效的一次性重設碼（僅存雜湊、審計不留明碼）', addText: '' },
     audit: { title: '異動紀錄', subtitle: '檢視最近 100 筆後台變更紀錄', addText: '' }
   };
-  var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動', ui: '遊戲介面' };
+  var REF_TYPE_LABELS = { lesson: '教學', drill: '訓練', banner: '卡池', event: '活動', ui: '遊戲介面', item: '道具返還' };
 
   var state = {
     token: readStorage(TOKEN_KEY),
@@ -66,6 +80,8 @@
     tab: 'glossary',
     glossaryCategory: 'all',
     glossarySubCategory: 'all',
+    itemSubCategory: 'all',
+    itemPropFilter: 'all',
     search: '',
     previewLang: 'zh',
     meta: { version: 1, updatedAt: '' },
@@ -234,16 +250,89 @@
     return id;
   }
 
+  function defaultItemProps() {
+    return {
+      canDirectUse: false,
+      canUpgrade: false,
+      returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 1 }
+    };
+  }
+
+  function normalizeItemPropsUi(raw) {
+    var base = defaultItemProps();
+    if (!raw || typeof raw !== 'object') return base;
+    base.canDirectUse = Boolean(raw.canDirectUse);
+    base.canUpgrade = Boolean(raw.canUpgrade);
+    var ret = raw.returnOnUse && typeof raw.returnOnUse === 'object' ? raw.returnOnUse : null;
+    if (ret && ret.enabled) {
+      var cnt = Number(ret.count);
+      base.returnOnUse = {
+        enabled: true,
+        itemKey: typeof ret.itemKey === 'string' ? ret.itemKey : '',
+        itemLabel: typeof ret.itemLabel === 'string' ? ret.itemLabel : '',
+        count: (Number.isInteger(cnt) && cnt >= 1) ? cnt : 1
+      };
+    } else {
+      base.returnOnUse = { enabled: false, itemKey: '', itemLabel: '', count: 1 };
+    }
+    return base;
+  }
+
+  function getGlossaryTerms() {
+    return state.glossary.filter(function (term) { return term.category !== 'item'; });
+  }
+
+  function getItemTerms() {
+    return state.glossary.filter(function (term) { return term.category === 'item'; });
+  }
+
+  function formatReturnOnUseText(returnOnUse) {
+    if (!returnOnUse || !returnOnUse.enabled) return '';
+    var label = (returnOnUse.itemLabel || '').trim();
+    if (!label && returnOnUse.itemKey) {
+      var map = glossaryMap();
+      var entry = map[returnOnUse.itemKey];
+      label = (entry && entry.zh) ? entry.zh : returnOnUse.itemKey;
+    } else if (label) {
+      label = resolveText(label, 'zh');
+    }
+    if (!label) return '返還未設定';
+    var cnt = Number(returnOnUse.count);
+    return '返還：' + label + ((Number.isInteger(cnt) && cnt >= 1) ? (' ×' + cnt) : '');
+  }
+
   function syncCategorySelect() {
     var sel = el('categoryFilterSelect');
     if (!sel) return;
-    var counts = { all: state.glossary.length };
-    GLOSSARY_CATS.forEach(function (c) { counts[c.id] = 0; });
-    state.glossary.forEach(function (term) {
+    clearNode(sel);
+    if (state.tab === 'items') {
+      var items = getItemTerms();
+      var subCounts = { all: items.length, __none__: 0 };
+      ITEM_SUBCATS.forEach(function (c) { subCounts[c.id] = 0; });
+      items.forEach(function (term) {
+        if (term.subCategory && Object.prototype.hasOwnProperty.call(subCounts, term.subCategory)) {
+          subCounts[term.subCategory] += 1;
+        } else {
+          subCounts.__none__ += 1;
+        }
+      });
+      var subOptions = [{ id: 'all', label: '全部道具' }].concat(ITEM_SUBCATS);
+      if (subCounts.__none__ > 0) subOptions.push({ id: '__none__', label: '未細分' });
+      subOptions.forEach(function (c) {
+        var opt = h('option', { value: c.id, text: c.label + ' (' + (subCounts[c.id] || 0) + ')' });
+        if ((state.itemSubCategory || 'all') === c.id) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.value = state.itemSubCategory || 'all';
+      return;
+    }
+    var terms = getGlossaryTerms();
+    var counts = { all: terms.length };
+    GLOSSARY_TERM_CATS.forEach(function (c) { counts[c.id] = 0; });
+    terms.forEach(function (term) {
       counts[term.category] = (counts[term.category] || 0) + 1;
     });
-    clearNode(sel);
-    var options = [{ id: 'all', label: '全部分類' }].concat(GLOSSARY_CATS);
+    var options = [{ id: 'all', label: '全部分類' }].concat(GLOSSARY_TERM_CATS);
     options.forEach(function (c) {
       var opt = h('option', { value: c.id, text: c.label + ' (' + (counts[c.id] || 0) + ')' });
       if ((state.glossaryCategory || 'all') === c.id) opt.selected = true;
@@ -302,7 +391,9 @@
   }
 
   function updateCounts() {
-    el('countGlossary').textContent = String(state.glossary.length);
+    el('countGlossary').textContent = String(getGlossaryTerms().length);
+    var itemsCountEl = el('countItems');
+    if (itemsCountEl) itemsCountEl.textContent = String(getItemTerms().length);
     el('countLessons').textContent = String(state.lessons.length);
     el('countDrills').textContent = String(state.drills.length);
     el('countBanners').textContent = String(state.banners.length);
@@ -379,8 +470,12 @@
     el('pageSubtitle').textContent = meta.subtitle;
     var catSel = el('categoryFilterSelect');
     if (catSel) {
-      catSel.hidden = state.tab !== 'glossary';
-      if (state.tab === 'glossary') syncCategorySelect();
+      var showCatSel = state.tab === 'glossary' || state.tab === 'items';
+      catSel.hidden = !showCatSel;
+      if (showCatSel) {
+        catSel.setAttribute('aria-label', state.tab === 'items' ? '按道具細分篩選' : '按分類篩選');
+        syncCategorySelect();
+      }
     }
     var searchInp = el('searchInput');
     if (searchInp) {
@@ -402,6 +497,7 @@
     var mount = el('contentMount');
     clearNode(mount);
     if (state.tab === 'glossary') renderGlossary(mount);
+    else if (state.tab === 'items') renderItems(mount);
     else if (state.tab === 'lessons') renderLessons(mount);
     else if (state.tab === 'drills') renderDrills(mount);
     else if (state.tab === 'banners') renderBanners(mount);
@@ -518,17 +614,28 @@
     }
   }
 
+  function renderOptionalLangCell(val) {
+    if (val && String(val).trim()) {
+      return h('td', { className: 'nowrap', text: val });
+    }
+    return h('td', { className: 'nowrap' }, [h('span', { className: 'cell-missing', text: '待補' })]);
+  }
+
   function renderGlossary(mount) {
-    var catCounts = { all: state.glossary.length };
-    GLOSSARY_CATS.forEach(function (c) { catCounts[c.id] = 0; });
-    state.glossary.forEach(function (term) {
+    var terms = getGlossaryTerms();
+    var catCounts = { all: terms.length };
+    GLOSSARY_TERM_CATS.forEach(function (c) { catCounts[c.id] = 0; });
+    terms.forEach(function (term) {
       catCounts[term.category] = (catCounts[term.category] || 0) + 1;
     });
 
     var activeCat = state.glossaryCategory || 'all';
-    var activeSub = activeCat === 'item' ? (state.glossarySubCategory || 'all') : 'all';
+    if (activeCat === 'item') {
+      activeCat = 'all';
+      state.glossaryCategory = 'all';
+    }
     var pills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '引用名詞分類篩選' });
-    var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_CATS);
+    var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_TERM_CATS);
     allCats.forEach(function (c) {
       var isActive = activeCat === c.id;
       var cls = 'filter-pill' + (c.id !== 'all' ? ' cat-' + c.id : '') + (isActive ? ' active' : '');
@@ -540,27 +647,17 @@
         text: c.label + ' (' + (catCounts[c.id] || 0) + ')',
         onClick: function () {
           state.glossaryCategory = c.id;
-          if (c.id !== 'item') state.glossarySubCategory = 'all';
           renderActiveTab();
         }
       }));
     });
 
-    var rows = state.glossary.filter(function (term) {
+    var rows = terms.filter(function (term) {
       if (activeCat !== 'all' && term.category !== activeCat) return false;
-      if (activeCat === 'item' && activeSub !== 'all') {
-        if (activeSub === '__none__') {
-          if (term.subCategory) return false;
-        } else if (term.subCategory !== activeSub) {
-          return false;
-        }
-      }
       return matchesSearch([
         term.key,
         term.category,
-        categoryLabel(GLOSSARY_CATS, term.category),
-        term.subCategory || '',
-        term.category === 'item' ? itemSubcatLabel(term.subCategory) : '',
+        categoryLabel(GLOSSARY_TERM_CATS, term.category),
         term.labels.zh,
         term.labels.cn,
         term.labels.en,
@@ -569,9 +666,9 @@
       ].join(' '));
     });
 
-    var hasFilter = activeCat !== 'all' || activeSub !== 'all' || state.search.trim() !== '';
+    var hasFilter = activeCat !== 'all' || state.search.trim() !== '';
     var metaChildren = [
-      h('span', { text: '顯示 ' + rows.length + ' / ' + state.glossary.length + ' 筆' })
+      h('span', { text: '顯示 ' + rows.length + ' / ' + terms.length + ' 筆' })
     ];
     if (hasFilter) {
       metaChildren.push(h('button', {
@@ -580,7 +677,6 @@
         text: '清除篩選',
         onClick: function () {
           state.glossaryCategory = 'all';
-          state.glossarySubCategory = 'all';
           state.search = '';
           el('searchInput').value = '';
           renderActiveTab();
@@ -593,43 +689,8 @@
       h('div', { className: 'filter-meta' }, metaChildren)
     ]));
 
-    if (activeCat === 'item') {
-      var itemRows = state.glossary.filter(function (t) { return t.category === 'item'; });
-      var subCounts = { all: itemRows.length, __none__: 0 };
-      ITEM_SUBCATS.forEach(function (sc) { subCounts[sc.id] = 0; });
-      itemRows.forEach(function (t) {
-        if (t.subCategory && Object.prototype.hasOwnProperty.call(subCounts, t.subCategory)) {
-          subCounts[t.subCategory] += 1;
-        } else {
-          subCounts.__none__ += 1;
-        }
-      });
-      var subPills = h('div', { className: 'subfilter-pills', role: 'group', 'aria-label': '道具細分篩選' });
-      var subOptions = [{ id: 'all', label: '全部道具' }].concat(ITEM_SUBCATS);
-      if (subCounts.__none__ > 0) subOptions.push({ id: '__none__', label: '未細分' });
-      subOptions.forEach(function (sc) {
-        var isSubActive = activeSub === sc.id;
-        var scClass = sc.id === 'all' ? '' : (sc.id === '__none__' ? ' subcat-none' : ' subcat-' + sc.id);
-        subPills.appendChild(h('button', {
-          type: 'button',
-          className: 'filter-pill' + scClass + (isSubActive ? ' active' : ''),
-          'data-subcat': sc.id,
-          'aria-pressed': isSubActive ? 'true' : 'false',
-          text: sc.label + ' (' + (subCounts[sc.id] || 0) + ')',
-          onClick: function () {
-            state.glossarySubCategory = sc.id;
-            renderActiveTab();
-          }
-        }));
-      });
-      mount.appendChild(h('div', { className: 'subfilter-bar' }, [
-        h('span', { className: 'subfilter-label', text: '道具細分' }),
-        subPills
-      ]));
-    }
-
     var rulesGrid = h('div', { className: 'rules-grid' });
-    GLOSSARY_CATS.forEach(function (c) {
+    GLOSSARY_TERM_CATS.forEach(function (c) {
       rulesGrid.appendChild(h('div', { className: 'rule-item' }, [
         h('span', { className: 'chip cat-' + c.id, text: c.label }),
         h('span', { text: c.rule })
@@ -637,7 +698,8 @@
     });
     mount.appendChild(h('details', { className: 'rules-panel', open: 'open' }, [
       h('summary', { text: '分類規則' }),
-      rulesGrid
+      rulesGrid,
+      h('p', { className: 'field-hint', style: 'margin-top:8px;', text: '道具分類已獨立至左側「道具管理」，支援 7 種背包細分與道具屬性設定（仍共用 {{term:key}} 引用與防誤刪保護）。' })
     ]));
 
     if (!rows.length) {
@@ -647,25 +709,13 @@
       return;
     }
 
-    function renderOptionalLangCell(val) {
-      if (val && String(val).trim()) {
-        return h('td', { className: 'nowrap', text: val });
-      }
-      return h('td', { className: 'nowrap' }, [h('span', { className: 'cell-missing', text: '待補' })]);
-    }
-
     var tbody = h('tbody');
     rows.forEach(function (term) {
       var refs = state.glossaryUsage[term.key] || [];
       tbody.appendChild(h('tr', null, [
         h('td', { className: 'mono sticky-col', text: term.key }),
         h('td', { className: 'nowrap' }, [
-          term.category === 'item' && term.subCategory
-            ? h('div', { className: 'cat-cell-stack' }, [
-                h('span', { className: 'chip cat-item', text: categoryLabel(GLOSSARY_CATS, term.category) }),
-                h('span', { className: 'chip subcat-' + term.subCategory, text: itemSubcatLabel(term.subCategory) })
-              ])
-            : h('span', { className: 'chip cat-' + term.category, text: categoryLabel(GLOSSARY_CATS, term.category) })
+          h('span', { className: 'chip cat-' + term.category, text: categoryLabel(GLOSSARY_TERM_CATS, term.category) })
         ]),
         h('td', { className: 'nowrap', text: term.labels.zh }),
         renderOptionalLangCell(term.labels.cn),
@@ -696,6 +746,186 @@
           h('th', { text: '简体 (cn)' }),
           h('th', { text: 'English (en)' }),
           h('th', { text: 'Português (pt)' }),
+          h('th', { text: '引用' }),
+          h('th', { className: 'col-actions', text: '操作' })
+        ])
+      ]),
+      tbody
+    ]);
+    mount.appendChild(h('div', { className: 'panel' }, [
+      h('div', { className: 'table-scroll' }, [table])
+    ]));
+  }
+
+  function renderItems(mount) {
+    var allItems = getItemTerms();
+    var subCounts = { all: allItems.length, __none__: 0 };
+    ITEM_SUBCATS.forEach(function (sc) { subCounts[sc.id] = 0; });
+    allItems.forEach(function (t) {
+      if (t.subCategory && Object.prototype.hasOwnProperty.call(subCounts, t.subCategory)) {
+        subCounts[t.subCategory] += 1;
+      } else {
+        subCounts.__none__ += 1;
+      }
+    });
+
+    var activeSub = state.itemSubCategory || 'all';
+    var activeProp = state.itemPropFilter || 'all';
+
+    var subFiltered = allItems.filter(function (term) {
+      if (activeSub === 'all') return true;
+      if (activeSub === '__none__') return !term.subCategory;
+      return term.subCategory === activeSub;
+    });
+
+    var propCounts = { all: subFiltered.length, canDirectUse: 0, canUpgrade: 0, returnOnUse: 0 };
+    subFiltered.forEach(function (term) {
+      var p = normalizeItemPropsUi(term.itemProps);
+      if (p.canDirectUse) propCounts.canDirectUse += 1;
+      if (p.canUpgrade) propCounts.canUpgrade += 1;
+      if (p.returnOnUse.enabled) propCounts.returnOnUse += 1;
+    });
+
+    var subPills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '道具細分篩選' });
+    var subOptions = [{ id: 'all', label: '全部道具' }].concat(ITEM_SUBCATS);
+    if (subCounts.__none__ > 0) subOptions.push({ id: '__none__', label: '未細分' });
+    subOptions.forEach(function (sc) {
+      var isSubActive = activeSub === sc.id;
+      var scClass = sc.id === 'all' ? '' : (sc.id === '__none__' ? ' subcat-none' : ' subcat-' + sc.id);
+      subPills.appendChild(h('button', {
+        type: 'button',
+        className: 'filter-pill' + scClass + (isSubActive ? ' active' : ''),
+        'data-subcat': sc.id,
+        'aria-pressed': isSubActive ? 'true' : 'false',
+        text: sc.label + ' (' + (subCounts[sc.id] || 0) + ')',
+        onClick: function () {
+          state.itemSubCategory = sc.id;
+          renderActiveTab();
+        }
+      }));
+    });
+
+    var rows = subFiltered.filter(function (term) {
+      var p = normalizeItemPropsUi(term.itemProps);
+      if (activeProp === 'canDirectUse' && !p.canDirectUse) return false;
+      if (activeProp === 'canUpgrade' && !p.canUpgrade) return false;
+      if (activeProp === 'returnOnUse' && !p.returnOnUse.enabled) return false;
+      var retText = p.returnOnUse.enabled ? formatReturnOnUseText(p.returnOnUse) : '';
+      return matchesSearch([
+        term.key,
+        term.subCategory || '',
+        itemSubcatLabel(term.subCategory),
+        term.labels.zh,
+        term.labels.cn,
+        term.labels.en,
+        term.labels.pt,
+        term.note,
+        p.canDirectUse ? '可直接使用' : '',
+        p.canUpgrade ? '可升級' : '',
+        p.returnOnUse.enabled ? ('使用後返還 ' + retText + ' ' + p.returnOnUse.itemKey + ' ' + p.returnOnUse.itemLabel) : ''
+      ].join(' '));
+    });
+
+    var hasFilter = activeSub !== 'all' || activeProp !== 'all' || state.search.trim() !== '';
+    var metaChildren = [
+      h('span', { text: '顯示 ' + rows.length + ' / ' + allItems.length + ' 筆' })
+    ];
+    if (hasFilter) {
+      metaChildren.push(h('button', {
+        type: 'button',
+        className: 'btn btn-ghost btn-xs',
+        text: '清除篩選',
+        onClick: function () {
+          state.itemSubCategory = 'all';
+          state.itemPropFilter = 'all';
+          state.search = '';
+          el('searchInput').value = '';
+          renderActiveTab();
+        }
+      }));
+    }
+
+    mount.appendChild(h('div', { className: 'filter-bar' }, [
+      subPills,
+      h('div', { className: 'filter-meta' }, metaChildren)
+    ]));
+
+    var propPills = h('div', { className: 'subfilter-pills', role: 'group', 'aria-label': '道具屬性篩選' });
+    ITEM_PROP_FILTERS.forEach(function (pf) {
+      var isPropActive = activeProp === pf.id;
+      var pCls = 'filter-pill' + (pf.cls ? ' ' + pf.cls : '') + (isPropActive ? ' active' : '');
+      propPills.appendChild(h('button', {
+        type: 'button',
+        className: pCls,
+        'data-prop': pf.id,
+        'aria-pressed': isPropActive ? 'true' : 'false',
+        text: pf.label + ' (' + (propCounts[pf.id] || 0) + ')',
+        onClick: function () {
+          state.itemPropFilter = pf.id;
+          renderActiveTab();
+        }
+      }));
+    });
+    mount.appendChild(h('div', { className: 'subfilter-bar' }, [
+      h('span', { className: 'subfilter-label', text: '屬性篩選' }),
+      propPills
+    ]));
+
+    if (!rows.length) {
+      mount.appendChild(h('div', { className: 'empty-state' }, [
+        h('div', { text: '找不到符合條件的道具' })
+      ]));
+      return;
+    }
+
+    var tbody = h('tbody');
+    rows.forEach(function (term) {
+      var refs = state.glossaryUsage[term.key] || [];
+      var p = normalizeItemPropsUi(term.itemProps);
+      var propNodes = [];
+      if (p.canDirectUse) propNodes.push(h('span', { className: 'chip prop-use', text: '可直接使用' }));
+      if (p.canUpgrade) propNodes.push(h('span', { className: 'chip prop-upgrade', text: '可升級' }));
+      if (p.returnOnUse.enabled) {
+        propNodes.push(h('span', { className: 'chip prop-return', text: formatReturnOnUseText(p.returnOnUse) }));
+      }
+      var propsCell = propNodes.length
+        ? h('div', { className: 'item-props-stack' }, propNodes)
+        : h('span', { className: 'cell-missing', text: '—' });
+
+      tbody.appendChild(h('tr', null, [
+        h('td', { className: 'mono sticky-col', text: term.key }),
+        h('td', { className: 'nowrap' }, [
+          term.subCategory
+            ? h('span', { className: 'chip subcat-' + term.subCategory, text: itemSubcatLabel(term.subCategory) })
+            : h('span', { className: 'chip chip-muted', text: '未細分' })
+        ]),
+        h('td', { className: 'nowrap', text: term.labels.zh }),
+        renderOptionalLangCell(term.labels.cn),
+        h('td', { className: 'nowrap' }, [propsCell]),
+        h('td', { className: 'nowrap' }, [h('span', { className: refs.length ? 'chip' : 'chip chip-muted', text: refs.length + ' 處' })]),
+        h('td', { className: 'col-actions' }, [
+          h('div', { className: 'row-actions' }, [
+            h('button', {
+              type: 'button', className: 'btn btn-ghost btn-xs', text: '複製引用',
+              onClick: function () { copyTermToken(term.key); }
+            }),
+            h('button', {
+              type: 'button', className: 'btn btn-ghost btn-xs', text: '編輯',
+              onClick: function () { openEditor('item', term); }
+            })
+          ])
+        ])
+      ]));
+    });
+
+    var table = h('table', { className: 'data-table' }, [
+      h('thead', null, [
+        h('tr', null, [
+          h('th', { className: 'sticky-col', text: '鍵值' }),
+          h('th', { text: '細分' }),
+          h('th', { text: '繁體 (zh)' }),
+          h('th', { text: '简体 (cn)' }),
+          h('th', { text: '道具屬性' }),
           h('th', { text: '引用' }),
           h('th', { className: 'col-actions', text: '操作' })
         ])
@@ -948,14 +1178,23 @@
   function openEditor(entity, existing) {
     var isNew = !existing;
     var draft;
-    if (entity === 'glossary') {
-      var defaultCat = state.glossaryCategory && state.glossaryCategory !== 'all' ? state.glossaryCategory : 'battle';
-      var defaultSub = defaultCat === 'item' && state.glossarySubCategory && state.glossarySubCategory !== 'all' && state.glossarySubCategory !== '__none__'
-        ? state.glossarySubCategory
-        : (defaultCat === 'item' ? 'upgrade_material' : '');
-      draft = existing ? clone(existing) : { key: '', category: defaultCat, subCategory: defaultSub, labels: emptyLoc(), note: '' };
-      if (draft.category !== 'item') draft.subCategory = '';
-      else if (typeof draft.subCategory !== 'string') draft.subCategory = '';
+    if (entity === 'item') {
+      var defaultSub = state.itemSubCategory && state.itemSubCategory !== 'all' && state.itemSubCategory !== '__none__'
+        ? state.itemSubCategory
+        : 'upgrade_material';
+      draft = existing
+        ? clone(existing)
+        : { key: '', category: 'item', subCategory: defaultSub, itemProps: defaultItemProps(), labels: emptyLoc(), note: '' };
+      draft.category = 'item';
+      if (typeof draft.subCategory !== 'string') draft.subCategory = '';
+      draft.itemProps = normalizeItemPropsUi(draft.itemProps);
+    } else if (entity === 'glossary') {
+      var defaultCat = state.glossaryCategory && state.glossaryCategory !== 'all' && state.glossaryCategory !== 'item'
+        ? state.glossaryCategory
+        : 'battle';
+      draft = existing ? clone(existing) : { key: '', category: defaultCat, subCategory: '', labels: emptyLoc(), note: '' };
+      if (draft.category === 'item') draft.category = 'general';
+      draft.subCategory = '';
     } else if (entity === 'lesson') {
       draft = existing ? clone(existing) : {
         id: '', category: 'battle', sortOrder: 100, enabled: true, title: emptyLoc(),
@@ -985,13 +1224,17 @@
     el('editorError').hidden = true;
     el('editorErrorRefs').hidden = true;
     el('editorDeleteBtn').hidden = isNew;
-    el('termToolbar').hidden = entity === 'glossary';
+    el('termToolbar').hidden = entity === 'glossary' || entity === 'item';
 
-    var labels = { glossary: '引用名詞', lesson: '教學目錄', drill: '戰術訓練', banner: '卡池', event: '活動' };
+    var labels = { glossary: '引用名詞', item: '道具', lesson: '教學目錄', drill: '戰術訓練', banner: '卡池', event: '活動' };
     el('editorTitle').textContent = (isNew ? '新增' : '編輯') + labels[entity];
-    el('editorHint').textContent = entity === 'glossary'
-      ? '繁體中文為必填，其餘三語可稍後補齊；名詞鍵值由系統自動生成，建立後不可修改'
-      : '使用 {{term:key}} 插入引用名詞，儲存後將即時同步至遊戲';
+    if (entity === 'item') {
+      el('editorHint').textContent = '繁體中文為必填，其餘三語可稍後補齊；道具鍵值由系統自動生成，建立後不可修改；屬性會即時同步至遊戲背包';
+    } else if (entity === 'glossary') {
+      el('editorHint').textContent = '繁體中文為必填，其餘三語可稍後補齊；名詞鍵值由系統自動生成，建立後不可修改';
+    } else {
+      el('editorHint').textContent = '使用 {{term:key}} 插入引用名詞，儲存後將即時同步至遊戲';
+    }
 
     renderEditorFields();
     renderEditorPreview();
@@ -1006,7 +1249,7 @@
 
   function renderEditorPreview() {
     var box = el('editorPreview');
-    if (!state.editor || state.editor.entity === 'glossary') {
+    if (!state.editor || state.editor.entity === 'glossary' || state.editor.entity === 'item') {
       box.hidden = true;
       return;
     }
@@ -1072,7 +1315,13 @@
     if (!ed) return;
     var d = ed.draft;
 
-    if (ed.entity === 'glossary') {
+    if (ed.entity === 'glossary' || ed.entity === 'item') {
+      var isItem = ed.entity === 'item';
+      if (isItem) {
+        d.category = 'item';
+        d.itemProps = normalizeItemPropsUi(d.itemProps);
+      }
+
       var keyInput = h('input', {
         className: 'input mono',
         type: 'text',
@@ -1092,48 +1341,141 @@
         }));
       }
 
-      var noteInput = h('input', { className: 'input', type: 'text', value: d.note || '', placeholder: '術語用途備註' });
+      var noteInput = h('input', {
+        className: 'input',
+        type: 'text',
+        value: d.note || '',
+        placeholder: isItem ? '道具用途或來源備註' : '術語用途備註'
+      });
       noteInput.addEventListener('input', function () { d.note = noteInput.value; });
 
-      var catBadge = h('span', { className: 'chip cat-' + d.category, text: categoryLabel(GLOSSARY_CATS, d.category) });
-      var catRuleText = h('span', { text: categoryRule(d.category) });
-      var catRuleHint = h('div', { className: 'cat-rule-hint' }, [catBadge, catRuleText]);
+      if (isItem) {
+        var subOptions = [{ id: '', label: '未細分' }].concat(ITEM_SUBCATS);
+        var subSelect = makeSelect(subOptions, d.subCategory || '', function (v) {
+          d.subCategory = v || '';
+        });
+        mount.appendChild(h('div', { className: 'grid-2' }, [
+          h('label', { className: 'field' }, [
+            h('span', { className: 'field-label', text: '道具鍵值 key（系統生成）' }),
+            h('div', { className: 'key-row' }, keyChildren),
+            ed.isNew ? h('span', { className: 'field-hint', text: '建立後將自動產生唯一鍵值並可複製 {{term:key}}' }) : null
+          ]),
+          h('label', { className: 'field' }, [
+            h('span', { className: 'field-label', text: '道具細分（7 類）' }),
+            subSelect,
+            h('span', { className: 'field-hint', text: '選擇道具在背包頁面所屬的細分分頁' })
+          ])
+        ]));
 
-      var subOptions = [{ id: '', label: '未細分' }].concat(ITEM_SUBCATS);
-      var subSelect = makeSelect(subOptions, d.subCategory || '', function (v) {
-        d.subCategory = v || '';
-      });
-      var subField = h('label', { className: 'field', hidden: d.category !== 'item' }, [
-        h('span', { className: 'field-label', text: '道具細分（7 類）' }),
-        subSelect,
-        h('span', { className: 'field-hint', text: '選擇道具在背包頁面所屬的細分分頁' })
-      ]);
+        var props = d.itemProps;
+        var directUseChk = h('input', { type: 'checkbox', checked: Boolean(props.canDirectUse) });
+        directUseChk.addEventListener('change', function () { props.canDirectUse = directUseChk.checked; });
 
-      mount.appendChild(h('div', { className: 'grid-2' }, [
-        h('label', { className: 'field' }, [
-          h('span', { className: 'field-label', text: '名詞鍵值 key（系統生成）' }),
-          h('div', { className: 'key-row' }, keyChildren),
-          ed.isNew ? h('span', { className: 'field-hint', text: '建立後將自動產生唯一鍵值並可複製 {{term:key}}' }) : null
-        ]),
-        h('label', { className: 'field' }, [
-          h('span', { className: 'field-label', text: '分類 *' }),
-          makeSelect(GLOSSARY_CATS, d.category, function (v) {
-            d.category = v;
-            if (v !== 'item') {
-              d.subCategory = '';
-              subSelect.value = '';
-              subField.hidden = true;
-            } else {
-              subField.hidden = false;
-            }
-            catBadge.className = 'chip cat-' + v;
-            catBadge.textContent = categoryLabel(GLOSSARY_CATS, v);
-            catRuleText.textContent = categoryRule(v);
-          }),
-          catRuleHint
-        ])
-      ]));
-      mount.appendChild(subField);
+        var upgradeChk = h('input', { type: 'checkbox', checked: Boolean(props.canUpgrade) });
+        upgradeChk.addEventListener('change', function () { props.canUpgrade = upgradeChk.checked; });
+
+        var retPreviewText = h('span', { className: 'field-hint', text: '' });
+        function refreshReturnPreview() {
+          retPreviewText.textContent = props.returnOnUse.enabled
+            ? ('預覽顯示：' + formatReturnOnUseText(props.returnOnUse))
+            : '';
+        }
+
+        var retEnabledChk = h('input', { type: 'checkbox', checked: Boolean(props.returnOnUse.enabled) });
+        var retOptions = [{ id: '', label: '— 不連結引用鍵值（僅自訂文字）—' }];
+        state.glossary.forEach(function (term) {
+          if (d.key && term.key === d.key) return;
+          var kindLabel = term.category === 'item'
+            ? ('[道具/' + itemSubcatLabel(term.subCategory) + '] ')
+            : ('[' + categoryLabel(GLOSSARY_TERM_CATS, term.category) + '] ');
+          retOptions.push({ id: term.key, label: kindLabel + term.labels.zh + ' (' + term.key + ')' });
+        });
+        var retKeySel = makeSelect(retOptions, props.returnOnUse.itemKey || '', function (v) {
+          props.returnOnUse.itemKey = v || '';
+          refreshReturnPreview();
+        });
+        var retLabelInp = h('input', {
+          className: 'input',
+          type: 'text',
+          value: props.returnOnUse.itemLabel || '',
+          placeholder: '選填；留空則顯示所選物件繁中名稱，支援 {{term:key}}'
+        });
+        retLabelInp.addEventListener('input', function () {
+          props.returnOnUse.itemLabel = retLabelInp.value;
+          refreshReturnPreview();
+        });
+        var retCountInp = h('input', {
+          className: 'input',
+          type: 'number',
+          min: '1',
+          max: '9999999',
+          step: '1',
+          value: props.returnOnUse.enabled ? String(props.returnOnUse.count || 1) : '1'
+        });
+        retCountInp.addEventListener('input', function () {
+          props.returnOnUse.count = retCountInp.value;
+          refreshReturnPreview();
+        });
+        var retBox = h('div', { className: 'prop-return-box', hidden: !props.returnOnUse.enabled }, [
+          h('label', { className: 'field' }, [
+            h('span', { className: 'field-label', text: '返還引用物件（選填，可防誤刪）' }),
+            retKeySel
+          ]),
+          h('div', { className: 'grid-2' }, [
+            h('label', { className: 'field' }, [
+              h('span', { className: 'field-label', text: '自訂返還顯示名稱' }),
+              retLabelInp
+            ]),
+            h('label', { className: 'field' }, [
+              h('span', { className: 'field-label', text: '返還數量 *' }),
+              retCountInp
+            ])
+          ]),
+          retPreviewText
+        ]);
+        retEnabledChk.addEventListener('change', function () {
+          props.returnOnUse.enabled = retEnabledChk.checked;
+          if (retEnabledChk.checked && (!props.returnOnUse.count || Number(props.returnOnUse.count) < 1)) {
+            props.returnOnUse.count = 1;
+            retCountInp.value = '1';
+          }
+          retBox.hidden = !retEnabledChk.checked;
+          refreshReturnPreview();
+        });
+        refreshReturnPreview();
+
+        mount.appendChild(h('div', { className: 'sub-card' }, [
+          h('h4', { className: 'sub-card-title', text: '道具屬性' }),
+          h('div', { className: 'prop-checks-row' }, [
+            h('label', { className: 'checkbox-row' }, [directUseChk, h('span', { text: '可直接使用' })]),
+            h('label', { className: 'checkbox-row' }, [upgradeChk, h('span', { text: '可升級' })]),
+            h('label', { className: 'checkbox-row' }, [retEnabledChk, h('span', { text: '使用後返還其他物件' })])
+          ]),
+          retBox
+        ]));
+      } else {
+        var catBadge = h('span', { className: 'chip cat-' + d.category, text: categoryLabel(GLOSSARY_TERM_CATS, d.category) });
+        var catRuleText = h('span', { text: categoryRule(d.category) });
+        var catRuleHint = h('div', { className: 'cat-rule-hint' }, [catBadge, catRuleText]);
+
+        mount.appendChild(h('div', { className: 'grid-2' }, [
+          h('label', { className: 'field' }, [
+            h('span', { className: 'field-label', text: '名詞鍵值 key（系統生成）' }),
+            h('div', { className: 'key-row' }, keyChildren),
+            ed.isNew ? h('span', { className: 'field-hint', text: '建立後將自動產生唯一鍵值並可複製 {{term:key}}' }) : null
+          ]),
+          h('label', { className: 'field' }, [
+            h('span', { className: 'field-label', text: '分類 *' }),
+            makeSelect(GLOSSARY_TERM_CATS, d.category, function (v) {
+              d.category = v;
+              catBadge.className = 'chip cat-' + v;
+              catBadge.textContent = categoryLabel(GLOSSARY_TERM_CATS, v);
+              catRuleText.textContent = categoryRule(v);
+            }),
+            catRuleHint
+          ])
+        ]));
+      }
 
       var langWrap = h('div', { className: 'sub-card' }, [
         h('h4', { className: 'sub-card-title', text: '四種語言譯名（繁體中文必填，其他語系可稍後補齊）' })
@@ -1161,10 +1503,10 @@
       if (!ed.isNew) {
         var refs = state.glossaryUsage[d.key] || [];
         var refsCard = h('div', { className: 'sub-card' }, [
-          h('h4', { className: 'sub-card-title', text: '目前引用此名詞的資料（' + refs.length + ' 筆）' })
+          h('h4', { className: 'sub-card-title', text: '目前引用此' + (isItem ? '道具' : '名詞') + '的資料（' + refs.length + ' 筆）' })
         ]);
         if (!refs.length) {
-          refsCard.appendChild(h('p', { className: 'field-hint', text: '目前沒有其他內容引用此名詞，可安全刪除。' }));
+          refsCard.appendChild(h('p', { className: 'field-hint', text: '目前沒有其他內容引用此' + (isItem ? '道具' : '名詞') + '，可安全刪除。' }));
         } else {
           var ul = h('div', { className: 'row-actions', style: 'flex-wrap:wrap;' });
           refs.forEach(function (r) {
@@ -1369,13 +1711,44 @@
     if (!state.editor) return;
     var ed = state.editor;
     var d = clone(ed.draft);
-    if (ed.entity === 'glossary') {
+    if (ed.entity === 'glossary' || ed.entity === 'item') {
+      var isItem = ed.entity === 'item';
       if (!d.labels || !String(d.labels.zh || '').trim()) {
-        showEditorError('引用名詞的繁體中文（zh）為必填');
+        showEditorError(isItem ? '道具的繁體中文（zh）為必填' : '引用名詞的繁體中文（zh）為必填');
         return;
       }
       if (ed.isNew) {
         delete d.key;
+      }
+      if (isItem) {
+        d.category = 'item';
+        var rawProps = (ed.draft && ed.draft.itemProps && typeof ed.draft.itemProps === 'object') ? ed.draft.itemProps : {};
+        var rawRet = (rawProps.returnOnUse && typeof rawProps.returnOnUse === 'object') ? rawProps.returnOnUse : {};
+        var retEnabled = Boolean(rawRet.enabled);
+        var retItemKey = typeof rawRet.itemKey === 'string' ? rawRet.itemKey.trim() : '';
+        var retItemLabel = typeof rawRet.itemLabel === 'string' ? rawRet.itemLabel.trim() : '';
+        var retCount = 0;
+        if (retEnabled) {
+          if (!retItemKey && !retItemLabel) {
+            showEditorError('勾選使用後返還時，請選擇或填寫返還物件');
+            return;
+          }
+          retCount = Number(rawRet.count);
+          if (!Number.isInteger(retCount) || retCount < 1 || retCount > 9999999) {
+            showEditorError('返還數量須為 1 至 9999999 的整數');
+            return;
+          }
+        }
+        d.itemProps = {
+          canDirectUse: Boolean(rawProps.canDirectUse),
+          canUpgrade: Boolean(rawProps.canUpgrade),
+          returnOnUse: retEnabled
+            ? { enabled: true, itemKey: retItemKey, itemLabel: retItemLabel, count: retCount }
+            : { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+        };
+      } else {
+        d.subCategory = '';
+        delete d.itemProps;
       }
     }
     if (ed.entity === 'drill') {
@@ -1394,7 +1767,9 @@
     }).then(function (res) {
       saveBtn.disabled = false;
       closeEditor();
-      if (ed.entity === 'glossary' && ed.isNew && res && res.id) {
+      if (ed.entity === 'item' && ed.isNew && res && res.id) {
+        showToast('已新增道具並生成引用 {{term:' + res.id + '}}');
+      } else if (ed.entity === 'glossary' && ed.isNew && res && res.id) {
         showToast('已新增名詞並生成引用 {{term:' + res.id + '}}');
       } else {
         showToast('已儲存並更新版本');
@@ -1409,7 +1784,7 @@
   function deleteCurrent() {
     if (!state.editor || state.editor.isNew) return;
     var ed = state.editor;
-    var id = ed.entity === 'glossary' ? ed.draft.key : ed.draft.id;
+    var id = (ed.entity === 'glossary' || ed.entity === 'item') ? ed.draft.key : ed.draft.id;
     var delBtn = el('editorDeleteBtn');
     delBtn.disabled = true;
     el('editorError').hidden = true;
@@ -1497,8 +1872,11 @@
     var catSel = el('categoryFilterSelect');
     if (catSel) {
       catSel.addEventListener('change', function () {
-        state.glossaryCategory = catSel.value || 'all';
-        if (state.glossaryCategory !== 'item') state.glossarySubCategory = 'all';
+        if (state.tab === 'items') {
+          state.itemSubCategory = catSel.value || 'all';
+        } else {
+          state.glossaryCategory = catSel.value || 'all';
+        }
         renderActiveTab();
       });
     }
@@ -1513,7 +1891,7 @@
     });
 
     el('createBtn').addEventListener('click', function () {
-      var map = { glossary: 'glossary', lessons: 'lesson', drills: 'drill', banners: 'banner', events: 'event' };
+      var map = { glossary: 'glossary', items: 'item', lessons: 'lesson', drills: 'drill', banners: 'banner', events: 'event' };
       if (map[state.tab]) openEditor(map[state.tab], null);
     });
 

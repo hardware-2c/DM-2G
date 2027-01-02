@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     const lang = readLang(req);
     const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows] = await Promise.all([
       query(`SELECT content_version, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
-      query(`SELECT term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, sub_category ASC, term_key ASC`),
+      query(`SELECT term_key, category, sub_category, item_props, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, sub_category ASC, term_key ASC`),
       query(`SELECT id, category, sort_order, title, pages, enabled, updated_at FROM public.cms_lessons WHERE enabled = TRUE ORDER BY sort_order ASC, id ASC`),
       query(`SELECT id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at FROM public.cms_drills WHERE enabled = TRUE ORDER BY sort_order ASC, id ASC`),
       query(`SELECT id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_banners WHERE enabled = TRUE ORDER BY sort_order ASC, id ASC`),

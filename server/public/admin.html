@@ -17,7 +17,7 @@
         <span class="private-badge">不公開</span>
       </div>
       <h1 class="login-title">管理控制台登入</h1>
-      <p class="login-desc">僅限已授權的管理員帳號存取，用於動態維護四語引用名詞、教學目錄、戰術訓練、卡池與活動資料。</p>
+      <p class="login-desc">僅限已授權的管理員帳號存取，用於動態維護四語引用名詞、道具管理與屬性、教學目錄、戰術訓練、卡池與活動資料。</p>
       <p id="loginError" class="alert alert-error" role="alert" hidden></p>
       <form id="loginForm" class="stack-md" novalidate>
         <label class="field">
@@ -62,6 +62,10 @@
         <button type="button" class="nav-item active" data-tab="glossary">
           <span class="nav-label">引用名詞</span>
           <span class="nav-count" id="countGlossary">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="items">
+          <span class="nav-label">道具管理</span>
+          <span class="nav-count" id="countItems">0</span>
         </button>
         <button type="button" class="nav-item" data-tab="lessons">
           <span class="nav-label">教學目錄</span>

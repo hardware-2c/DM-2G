@@ -61,10 +61,12 @@ test('背包頁依序顯示 7 個道具細分，不包含左下角鈴鐺／隨�
 test('背包切換分頁、篩選、排序、收藏與未開放按鈕提示皆正常', (t) => {
   const store = new Map();
   const toasts = [];
+  const redirects = [];
   const wxObj = {
     ...makeWx(store),
     showToast: ({ title }) => toasts.push(title),
-    navigateBack: ({ delta }) => assert.equal(delta, 1)
+    redirectTo: (opts) => redirects.push(opts.url),
+    navigateBack: () => assert.fail('遊戲內切頁不可使用 navigateBack 滑動返回')
   };
   gameData.__resetForTests();
   const page = loadBagPage(t, wxObj);
@@ -76,7 +78,7 @@ test('背包切換分頁、篩選、排序、收藏與未開放按鈕提示皆�
   assert.equal(page.data.items.length, 24);
   assert.ok(page.data.selected);
 
-  // 切換至智樞（目前 0 筆）與載道（4 筆位面飾品）
+  // 切換至智樞（目前 0 筆）與載道（4 筆位面飾品，預設可升級）
   page.onTabTap({ currentTarget: { dataset: { key: 'zhishu' } } });
   assert.equal(page.data.activeTabMode, 'equipment');
   assert.equal(page.data.items.length, 0);
@@ -85,8 +87,18 @@ test('背包切換分頁、篩選、排序、收藏與未開放按鈕提示皆�
   page.onTabTap({ currentTarget: { dataset: { key: 'zaidao' } } });
   assert.equal(page.data.items.length, 4);
   assert.equal(page.data.items[0].rarity, 5);
+  assert.equal(page.data.selected.itemProps.canUpgrade, true);
+  assert.ok(page.data.selected.propTags.some(tag => tag.text === '可升級'));
   page.onSortOrderToggle();
   assert.equal(page.data.items[0].rarity, 2);
+
+  // 貴重物中的燃料預設可直接使用並返還開拓力 ×60
+  page.onTabTap({ currentTarget: { dataset: { key: 'valuable' } } });
+  const fuel = page.data.items.find(it => it.id === '201');
+  assert.ok(fuel);
+  assert.equal(fuel.itemProps.canDirectUse, true);
+  assert.ok(fuel.propTags.some(tag => tag.text === '可直接使用'));
+  assert.ok(fuel.propTags.some(tag => tag.text === '使用後返還 開拓力 ×60'));
 
   // 切換至消耗品並測試收藏＋篩選＋排序循環
   page.onTabTap({ currentTarget: { dataset: { key: 'consumable' } } });
@@ -114,16 +126,19 @@ test('背包切換分頁、篩選、排序、收藏與未開放按鈕提示皆�
   page.onSortCycle();
   assert.equal(page.data.sortBy, 'name');
 
-  // 誠實提示未開放功能
+  // 誠實提示未開放功能與無滑動返回
   page.onActionTap({ currentTarget: { dataset: { label: '使用' } } });
   page.onCurrencyAddTap();
+  page.onClose();
+  page.onClose();
   assert.equal(toasts[0], '使用尚未開放');
   assert.match(toasts[1], /尚未開放$/);
+  assert.deepEqual(redirects, ['/pages/game/game']);
 
   page.onHide();
 });
 
-test('背包即時同步：修改名稱／細分、新增與刪除道具引用名詞皆立即反映', (t) => {
+test('背包即時同步：修改名稱／細分／屬性、新增與刪除道具引用名詞皆立即反映', (t) => {
   const store = new Map();
   gameData.__resetForTests();
   const page = loadBagPage(t, makeWx(store));
@@ -133,6 +148,7 @@ test('背包即時同步：修改名稱／細分、新增與刪除道具引用�
   const customGlossary = {
     ...glossary.DEFAULT_GLOSSARY,
     term_sys_001: { zh: '核心智樞', cn: '核心智枢', en: '', pt: '' },
+    item_11: { zh: '星能值', cn: '星能值', en: '', pt: '' },
     item_213: { zh: '進階旅者指南', cn: '进阶旅者指南', en: '', pt: '' },
     item_custom_01: { zh: '測試新智樞', cn: '测试新智枢', en: '', pt: '' }
   };
@@ -141,7 +157,26 @@ test('背包即時同步：修改名稱／細分、新增與刪除道具引用�
   const customMeta = {
     ...glossary.DEFAULT_GLOSSARY_META,
     item_212: { category: 'item', subCategory: 'other_material', note: '移至其他素材' },
-    item_custom_01: { category: 'item', subCategory: 'zhishu', note: '由後台動態新增' }
+    item_213: {
+      category: 'item',
+      subCategory: 'upgrade_material',
+      note: '已開放使用並返還星能值',
+      itemProps: {
+        canDirectUse: true,
+        canUpgrade: true,
+        returnOnUse: { enabled: true, itemKey: 'item_11', itemLabel: '', count: 25 }
+      }
+    },
+    item_custom_01: {
+      category: 'item',
+      subCategory: 'zhishu',
+      note: '由後台動態新增',
+      itemProps: {
+        canDirectUse: false,
+        canUpgrade: true,
+        returnOnUse: { enabled: false, itemKey: '', itemLabel: '', count: 0 }
+      }
+    }
   };
   delete customMeta.item_211;
 
@@ -157,15 +192,21 @@ test('背包即時同步：修改名稱／細分、新增與刪除道具引用�
     events: []
   });
 
-  // 養成素材中：item_211 已刪除、item_212 已移出、item_213 名稱已更新
+  // 養成素材中：item_211 已刪除、item_212 已移出、item_213 名稱與屬性即時更新（且返還名詞隨 item_11 解析）
   assert.equal(page.data.items.find(it => it.id === '211'), undefined);
   assert.equal(page.data.items.find(it => it.id === '212'), undefined);
-  assert.equal(page.data.items.find(it => it.id === '213').name, '進階旅者指南');
+  const updated213 = page.data.items.find(it => it.id === '213');
+  assert.equal(updated213.name, '進階旅者指南');
+  assert.deepEqual(
+    updated213.propTags.map(tag => tag.text),
+    ['可直接使用', '可升級', '使用後返還 星能值 ×25']
+  );
 
   // 智樞分頁名稱隨 term_sys_001 更新，且出現動態新增的 item_custom_01
   page.onTabTap({ currentTarget: { dataset: { key: 'zhishu' } } });
   assert.equal(page.data.activeTabName, '核心智樞');
   assert.deepEqual(page.data.items.map(it => it.name), ['測試新智樞']);
+  assert.equal(page.data.items[0].itemProps.canUpgrade, true);
 
   // 其他素材分頁收到被移動過來的 item_212
   page.onTabTap({ currentTarget: { dataset: { key: 'other_material' } } });

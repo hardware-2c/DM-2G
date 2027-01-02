@@ -51,6 +51,7 @@ test('所有頁面在根節點套用安全區，選單及設定叉不會另外�
 function pageFor(route, t) {
   let page;
   const file = require.resolve(`../miniprogram/pages/${route}/${route}.js`);
+  delete require.cache[file];
   global.Page = config => { page = config; };
   t.after(() => { delete global.Page; delete global.wx; delete require.cache[file]; });
   require(file);
@@ -351,17 +352,26 @@ test('搖桿只跟首指，斜向限幅，切換隊員不打斷，回中／取�
   }
 });
 
-test('教學燈泡開啟獨立頁，防連點，關閉返回原隊員位置；其他左上入口不變', needsWcc, t => {
+test('教學燈泡以無滑動直接切頁開啟獨立頁，防連點，關閉後保留原隊員與位置', needsWcc, t => {
+  const gameState = require('../miniprogram/utils/game-state.js');
+  gameState.resetState();
+  t.after(() => gameState.resetState());
   const game = pageFor('game', t);
   const requests = [];
   const messages = [];
-  global.wx = { navigateTo: req => requests.push(req), showToast: o => messages.push(o.title) };
+  global.wx = {
+    redirectTo: req => requests.push(req),
+    navigateTo: () => assert.fail('遊戲內切頁不可使用 navigateTo 滑動動畫'),
+    navigateBack: () => assert.fail('遊戲內返回不可使用 navigateBack 滑動動畫'),
+    showToast: o => messages.push(o.title)
+  };
   const tools = render('game', game.data);
   function tap(key) {
     const n = tools.find(a => a['data-key'] === key);
     game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
   }
   game.setPosition({ x: 7, y: 20 });
+  game.onMemberTap({ currentTarget: { dataset: { key: 'slot3' } } });
   tap('tasks');
   tap('lesson');
   tap('lesson');
@@ -371,14 +381,21 @@ test('教學燈泡開啟獨立頁，防連點，關閉返回原隊員位置；�
   requests[0].fail();
   tap('lesson');
   assert.equal(requests.length, 2);
-  game.onHide();
+  game.onUnload();
+
   const lesson = pageFor('lesson', t);
-  global.wx.navigateBack = ({ delta }) => assert.equal(delta, 1);
+  const returns = [];
+  global.wx.redirectTo = req => returns.push(req);
   const close = render('lesson', lesson.data).find(a => a['data-key'] === 'close');
   lesson[close.catchtap]();
-  game.onShow();
-  assert.deepEqual(game.data.position, { x: 7, y: 20 });
-  game.onUnload();
+  assert.deepEqual(returns.map(r => r.url), ['/pages/game/game']);
+
+  const gameReloaded = pageFor('game', t);
+  gameReloaded.onLoad();
+  gameReloaded.onShow();
+  assert.deepEqual(gameReloaded.data.position, { x: 7, y: 20 });
+  assert.equal(gameReloaded.data.activeMember, 'slot3');
+  gameReloaded.onUnload();
 });
 
 test('教學頁兩側欄、四個目錄分類及三個訓練分類按壓及圖示正常，搜尋只在目錄', needsWcc, t => {
@@ -442,17 +459,26 @@ test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及�
   }
 });
 
-test('背包捷徑開啟獨立頁，防連點，關閉返回原隊員位置；其他右上捷徑仍顯示尚未開放', needsWcc, t => {
+test('背包捷徑以無滑動直接切頁開啟獨立頁，防連點，關閉後保留原隊員與位置；其他右上捷徑仍顯示尚未開放', needsWcc, t => {
+  const gameState = require('../miniprogram/utils/game-state.js');
+  gameState.resetState();
+  t.after(() => gameState.resetState());
   const game = pageFor('game', t);
   const requests = [];
   const messages = [];
-  global.wx = { navigateTo: req => requests.push(req), showToast: o => messages.push(o.title) };
+  global.wx = {
+    redirectTo: req => requests.push(req),
+    navigateTo: () => assert.fail('遊戲內切頁不可使用 navigateTo 滑動動畫'),
+    navigateBack: () => assert.fail('遊戲內返回不可使用 navigateBack 滑動動畫'),
+    showToast: o => messages.push(o.title)
+  };
   const shortcuts = render('game', game.data).filter(n => /\bshortcut\b/.test(n.class || ''));
   function tap(key) {
     const n = shortcuts.find(a => a['data-key'] === key);
     game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
   }
   game.setPosition({ x: 12, y: 34 });
+  game.onMemberTap({ currentTarget: { dataset: { key: 'slot2' } } });
   tap('guide');
   tap('bag');
   tap('bag');
@@ -462,10 +488,25 @@ test('背包捷徑開啟獨立頁，防連點，關閉返回原隊員位置；�
   requests[0].fail();
   tap('bag');
   assert.equal(requests.length, 2);
-  game.onHide();
-  game.onShow();
-  assert.deepEqual(game.data.position, { x: 12, y: 34 });
   game.onUnload();
+
+  const gameReloaded = pageFor('game', t);
+  gameReloaded.onLoad();
+  gameReloaded.onShow();
+  assert.deepEqual(gameReloaded.data.position, { x: 12, y: 34 });
+  assert.equal(gameReloaded.data.activeMember, 'slot2');
+  gameReloaded.onUnload();
+});
+
+test('遊戲內頁面不使用 navigateTo / navigateBack 滑動轉場，進入遊戲前維持原樣', () => {
+  for (const rel of ['pages/game/game.js', 'pages/lesson/lesson.js', 'pages/bag/bag.js']) {
+    const src = readFileSync(path.join(root, rel), 'utf8');
+    assert.doesNotMatch(src, /wx\.navigateTo\b|wx\.navigateBack\b/, `${rel} 不應呼叫滑動轉場 API`);
+  }
+  const mainSrc = readFileSync(path.join(root, 'pages/main/main.js'), 'utf8');
+  assert.match(mainSrc, /wx\.navigateTo\(\{\s*url:\s*'\/pages\/account\/account'/);
+  const accountSrc = readFileSync(path.join(root, 'pages/account/account.js'), 'utf8');
+  assert.match(accountSrc, /wx\.navigateBack\(/);
 });
 
 test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘影與條紋', needsWcc, (t) => {

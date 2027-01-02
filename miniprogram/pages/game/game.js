@@ -4,6 +4,7 @@ const { locate } = require('./field.js');
 const notices = require('../../utils/notices.js');
 const auth = require('../../utils/auth.js');
 const gameData = require('../../utils/game-data.js');
+const gameState = require('../../utils/game-state.js');
 const { langFromIndex, resolveUiLabel, resolveUiLabels } = require('../../utils/glossary.js');
 
 const stickRadius = 6; // vmin，16vmin 底座扣除搖桿頭的半徑
@@ -171,7 +172,29 @@ function stopStick(page) {
   page.setData({ dragging: false, knobX: 0, knobY: 0 });
 }
 
+function persistGameState(page) {
+  if (!page || !page.data) return;
+  gameState.saveState({
+    position: page.data.position,
+    heading: page.data.heading,
+    activeMember: page.data.activeMember,
+    actionIcons: page.data.actionIcons
+  });
+}
+
+function restoreGameState(page) {
+  const saved = gameState.getState();
+  if (!saved) return;
+  page.setData({
+    ...locate(saved.position),
+    heading: saved.heading,
+    activeMember: page.data.members.some(m => m.id === saved.activeMember) ? saved.activeMember : page.data.activeMember,
+    actionIcons: saved.actionIcons
+  });
+}
+
 function leaveGame() {
+  persistGameState(this);
   this._pageActive = false;
   unwatchSafeArea(this);
   gameData.stopLiveSync(this);
@@ -238,6 +261,7 @@ Page({
 
   onLoad() {
     updateSafeArea.call(this);
+    restoreGameState(this);
     this.applyGameData();
   },
   onReady: updateSafeArea,
@@ -245,6 +269,7 @@ Page({
     this._pageActive = true;
     this._openingLesson = false;
     this._openingBag = false;
+    restoreGameState(this);
     watchSafeArea(this, () => stopStick(this));
     this.applyGameData();
     const session = auth.getStoredSession();
@@ -279,9 +304,9 @@ Page({
     if (this._openingLesson) return;
     this._openingLesson = true;
     stopStick(this);
-    wx.navigateTo({
-      url: '/pages/lesson/lesson',
-      fail: () => {
+    persistGameState(this);
+    gameState.switchInGamePage('/pages/lesson/lesson', {
+      onFail: () => {
         this._openingLesson = false;
         wx.showToast({ title: '無法開啟教學，請重試', icon: 'none' });
       }
@@ -293,9 +318,9 @@ Page({
     if (this._openingBag) return;
     this._openingBag = true;
     stopStick(this);
-    wx.navigateTo({
-      url: '/pages/bag/bag',
-      fail: () => {
+    persistGameState(this);
+    gameState.switchInGamePage('/pages/bag/bag', {
+      onFail: () => {
         this._openingBag = false;
         wx.showToast({ title: '無法開啟背包，請重試', icon: 'none' });
       }
@@ -306,7 +331,10 @@ Page({
     if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
     const next = locate(position);
     const { x, y } = this.data.position;
-    if (next.position.x !== x || next.position.y !== y) this.setData(next);
+    if (next.position.x !== x || next.position.y !== y) {
+      this.setData(next);
+      persistGameState(this);
+    }
   },
 
   onStickStart(event) {
@@ -354,6 +382,7 @@ Page({
       knobX: stick.vx * stickRadius, knobY: stick.vy * stickRadius,
       heading: Math.atan2(dx, -dy) * 180 / Math.PI
     });
+    persistGameState(this);
     if (stick.timer !== null) return;
     // 手指保持偏移時不會再收到 touchmove，仍須按經過時間連續行走。
     stick.last = Date.now();
@@ -371,12 +400,14 @@ Page({
   setActionIcons(id, { attack = '', summon = '' } = {}) {
     if (!this.data.members.some(member => member.id === id)) return;
     this.setData({ actionIcons: { ...this.data.actionIcons, [id]: { attack, summon } } });
+    persistGameState(this);
   },
 
   onMemberTap(e) {
     const id = e.currentTarget.dataset.key;
     if (this.data.members.some(member => member.id === id)) {
       this.setData({ activeMember: id });
+      persistGameState(this);
     }
   }
 });
