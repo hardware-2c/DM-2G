@@ -194,7 +194,8 @@ test('app.wxss 含直屏 90° 旋轉防護，所有遊戲頁面 WXSS 不再殘�
     'pages/main/main.wxss',
     'pages/main/settings.wxss',
     'pages/game/game.wxss',
-    'pages/lesson/lesson.wxss'
+    'pages/lesson/lesson.wxss',
+    'pages/bag/bag.wxss'
   ]) {
     const css = readFileSync(path.join(root, rel), 'utf8');
     const stripped = rel === 'app.wxss' ? css.replace(/left:\s*100vw\s*!important;/, '') : css;

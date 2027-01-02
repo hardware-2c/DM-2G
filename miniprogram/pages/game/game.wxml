@@ -23,7 +23,7 @@
     <view class="shortcuts">
       <view wx:for="{{shortcuts}}" wx:key="id" class="shortcut {{pressed === item.id ? 'is-pressed' : ''}}"
         aria-role="button" aria-label="{{item.label}}" data-key="{{item.id}}" data-label="{{item.label}}"
-        bindtouchstart="onPress" catchtap="onPreviewTap">
+        bindtouchstart="onPress" catchtap="onShortcutTap">
         <image class="tool-icon ink-icon" src="/assets/hud/{{item.id}}.png" mode="aspectFit" />
         <view wx:if="{{unread[item.id]}}" class="notice-dot" data-entry="{{item.id}}">!</view>
       </view>

@@ -1,0 +1,230 @@
+<view class="bag ui-screen" style="{{safeStyle}}" bindtouchend="onRelease" bindtouchcancel="onRelease">
+  <view class="backdrop"></view>
+  <view class="orbit orbit-a"></view>
+  <view class="orbit orbit-b"></view>
+
+  <view class="bag-frame safe-frame">
+    <!-- 頂部標題與貨幣／容量／關閉列 -->
+    <view class="header">
+      <view class="heading">
+        <image class="bag-emblem" src="/assets/hud/bag.png" mode="aspectFit" />
+        <view class="heading-text">
+          <text class="kicker">背包</text>
+          <text class="category">{{activeTabName}}</text>
+        </view>
+      </view>
+
+      <view class="header-right">
+        <view wx:if="{{activeTabMode === 'equipment'}}" class="capacity-pill" aria-label="{{activeTabName}}數量">
+          <text class="cap-label">{{activeTabName}}數量</text>
+          <text class="cap-value">{{tabItemCount}}/{{activeTabCap}}</text>
+        </view>
+        <view wx:else class="currencies">
+          <view class="currency-pill" aria-label="{{currencies.creditLabel}}">
+            <image class="currency-icon" src="/assets/bag/currency_credit.png" mode="aspectFit" />
+            <text class="currency-value">{{currencies.credit}}</text>
+          </view>
+          <view class="currency-pill currency-jade" aria-label="{{currencies.jadeLabel}}">
+            <image class="currency-icon" src="/assets/bag/currency_jade.png" mode="aspectFit" />
+            <text class="currency-value">{{currencies.jade}}</text>
+            <view class="currency-add {{pressed === 'jadeAdd' ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="獲取{{currencies.jadeLabel}}"
+              data-key="jadeAdd" bindtouchstart="onPress" catchtap="onCurrencyAddTap">+</view>
+          </view>
+        </view>
+
+        <view class="exit {{pressed === 'close' ? 'is-pressed' : ''}}"
+          aria-role="button" aria-label="關閉背包"
+          data-key="close" bindtouchstart="onPress" catchtap="onClose">
+          <image class="ink-icon" src="/assets/lesson/exit.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
+    <!-- 左側垂直 7 分類圖示軸（依需求不含左下鈴鐺） -->
+    <view class="rail" aria-label="道具細分分類">
+      <view wx:for="{{tabs}}" wx:key="id"
+        class="rail-tab {{activeTabId === item.id ? 'selected' : ''}} {{pressed === item.id ? 'is-pressed' : ''}}"
+        aria-role="button" aria-label="{{item.label}}"
+        data-key="{{item.id}}" bindtouchstart="onPress" catchtap="onTabTap">
+        <image class="rail-icon ink-icon" src="{{item.icon}}" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- 中間 7 欄道具網格與底部工具列 -->
+    <view class="grid-pane">
+      <scroll-view class="grid-scroll" scroll-y enable-flex>
+        <view wx:if="{{items.length}}" class="item-grid">
+          <view wx:for="{{items}}" wx:key="id"
+            class="item-card {{item.rarityClass}} {{selectedId === item.id ? 'chosen' : ''}} {{pressed === ('item_' + item.id) ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="{{item.name}}"
+            data-key="item_{{item.id}}" data-id="{{item.id}}"
+            bindtouchstart="onPress" catchtap="onSelectItem">
+            <view class="card-top">
+              <text class="card-monogram">{{item.badgeText}}</text>
+              <view wx:if="{{item.favorite}}" class="card-fav">
+                <image class="card-fav-icon" src="/assets/bag/star.png" mode="aspectFit" />
+              </view>
+              <view class="card-stars">
+                <view wx:for="{{item.stars}}" wx:key="*this" class="star-dot"></view>
+              </view>
+            </view>
+            <view class="card-foot">
+              <text class="card-qty">{{item.isEquipment ? item.levelText : item.count}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:else class="grid-empty">
+          <text class="grid-empty-title">尚無{{activeTabName}}道具</text>
+          <text class="grid-empty-sub">於管理後台新增並指定「{{activeTabName}}」細分後將即時同步顯示</text>
+        </view>
+      </scroll-view>
+      <view class="grid-fade"></view>
+
+      <!-- 行內篩選列（消耗品／智樞／載道） -->
+      <view wx:if="{{showFilterBar && canFilter}}" class="filter-strip">
+        <view wx:for="{{filterOptions}}" wx:key="id"
+          class="filter-chip {{filterBy === item.id ? 'active' : ''}} {{pressed === ('flt_' + item.id) ? 'is-pressed' : ''}}"
+          aria-role="button" aria-label="篩選{{item.label}}"
+          data-key="flt_{{item.id}}" data-value="{{item.id}}"
+          bindtouchstart="onPress" catchtap="onFilterSelect">{{item.label}}</view>
+      </view>
+
+      <!-- 底部控制列 -->
+      <view class="toolbar">
+        <view class="toolbar-left">
+          <view wx:if="{{canFilter}}"
+            class="circle-btn {{showFilterBar || filterBy !== 'all' ? 'active' : ''}} {{pressed === 'filter' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="篩選道具"
+            data-key="filter" bindtouchstart="onPress" catchtap="onFilterToggle">
+            <image class="btn-icon" src="/assets/bag/filter.png" mode="aspectFit" />
+          </view>
+
+          <view class="sort-pill">
+            <view class="sort-label {{pressed === 'sortCycle' ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="切換排序方式"
+              data-key="sortCycle" bindtouchstart="onPress" catchtap="onSortCycle">{{sortLabel}}</view>
+            <view class="sort-divider"></view>
+            <view class="sort-dir {{sortOrder === 'asc' ? 'asc' : 'desc'}} {{pressed === 'sortDir' ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="切換升冪或降冪"
+              data-key="sortDir" bindtouchstart="onPress" catchtap="onSortOrderToggle">
+              <image class="btn-icon" src="/assets/bag/sort.png" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+
+        <view class="toolbar-right">
+          <view wx:if="{{activeTabMode === 'material'}}"
+            class="tool-pill {{pressed === 'destroy' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="銷毀"
+            data-key="destroy" data-label="銷毀"
+            bindtouchstart="onPress" catchtap="onActionTap">
+            <image class="btn-icon" src="/assets/bag/trash.png" mode="aspectFit" />
+            <text>銷毀</text>
+          </view>
+
+          <block wx:elif="{{activeTabId === 'zhishu'}}">
+            <view class="tool-pill {{pressed === 'batchMerge' ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="批次疊影"
+              data-key="batchMerge" data-label="批次疊影"
+              bindtouchstart="onPress" catchtap="onActionTap">
+              <text>批次疊影</text>
+            </view>
+            <view class="tool-pill {{pressed === 'salvage' ? 'is-pressed' : ''}}"
+              aria-role="button" aria-label="分解"
+              data-key="salvage" data-label="分解"
+              bindtouchstart="onPress" catchtap="onActionTap">
+              <text>分解</text>
+            </view>
+          </block>
+
+          <view wx:elif="{{activeTabId === 'zaidao'}}"
+            class="tool-pill {{pressed === 'salvage' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="分解"
+            data-key="salvage" data-label="分解"
+            bindtouchstart="onPress" catchtap="onActionTap">
+            <text>分解</text>
+          </view>
+
+          <view wx:elif="{{activeTabMode === 'consumable'}}"
+            class="active-buff-pill {{pressed === 'activeBuff' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="生效中消耗品"
+            data-key="activeBuff" data-label="生效中消耗品"
+            bindtouchstart="onPress" catchtap="onActionTap">
+            <text class="buff-label">生效中消耗品</text>
+            <view class="buff-slot">+</view>
+            <view class="buff-slot">+</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 中右分隔線 -->
+    <view class="pane-divider"></view>
+
+    <!-- 右側詳情面板 -->
+    <view class="detail-pane">
+      <block wx:if="{{selected}}">
+        <view class="detail-head">
+          <text class="detail-name r-text-{{selected.rarity}}">{{selected.name}}</text>
+          <view class="detail-rule r-rule-{{selected.rarity}}"></view>
+        </view>
+
+        <view class="showcase r-banner-{{selected.rarity}}">
+          <view class="showcase-arc"></view>
+          <text class="showcase-type">{{selected.typeLabel}}</text>
+          <text class="showcase-art">{{selected.badgeText}}</text>
+          <text class="showcase-count">{{selected.isEquipment ? '等級 1/80' : ('× ' + selected.count)}}</text>
+          <view wx:if="{{activeTabMode === 'consumable'}}"
+            class="fav-btn {{selected.favorite ? 'is-fav' : ''}} {{pressed === 'fav' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="{{selected.favorite ? '取消收藏' : '加入收藏'}}"
+            data-key="fav" bindtouchstart="onPress" catchtap="onFavoriteTap">
+            <image class="fav-icon" src="/assets/bag/star.png" mode="aspectFit" />
+          </view>
+          <view wx:elif="{{selected.isEquipment}}"
+            class="lock-btn {{pressed === 'lock' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="鎖定"
+            data-key="lock" data-label="鎖定"
+            bindtouchstart="onPress" catchtap="onActionTap">
+            <image class="fav-icon" src="/assets/bag/lock.png" mode="aspectFit" />
+          </view>
+        </view>
+
+        <scroll-view class="detail-scroll" scroll-y>
+          <text class="detail-desc">{{selected.desc}}</text>
+          <view class="detail-sep"></view>
+          <text wx:if="{{selected.lore}}" class="detail-lore">{{selected.lore}}</text>
+          <text class="detail-meta">物件編號 #{{selected.itemId}}｜持有上限 {{selected.cap}}</text>
+          <text class="detail-note">附表35 預覽資料，尚未接入伺服器存檔</text>
+          <view class="source-block">
+            <text class="source-title">取得途徑</text>
+            <text class="source-item">待後續探索與商店系統接入</text>
+          </view>
+        </scroll-view>
+
+        <view wx:if="{{activeTabMode === 'consumable'}}" class="detail-actions">
+          <view class="cta-pill {{pressed === 'use' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="使用"
+            data-key="use" data-label="使用"
+            bindtouchstart="onPress" catchtap="onActionTap">使用</view>
+        </view>
+        <view wx:elif="{{activeTabMode === 'equipment'}}" class="detail-actions dual">
+          <view class="cta-pill {{pressed === 'detail' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="詳情"
+            data-key="detail" data-label="詳情"
+            bindtouchstart="onPress" catchtap="onActionTap">詳情</view>
+          <view class="cta-pill {{pressed === 'enhance' ? 'is-pressed' : ''}}"
+            aria-role="button" aria-label="強化"
+            data-key="enhance" data-label="強化"
+            bindtouchstart="onPress" catchtap="onActionTap">強化</view>
+        </view>
+      </block>
+
+      <view wx:else class="detail-empty">
+        <text class="detail-empty-text">請選擇或等待同步道具資料</text>
+      </view>
+    </view>
+
+    <text class="uid">UID: {{uid || '—'}}</text>
+  </view>
+</view>

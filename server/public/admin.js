@@ -12,11 +12,20 @@
   ];
   var GLOSSARY_CATS = [
     { id: 'system', label: '系統', rule: '各種按鈕點擊的名稱' },
-    { id: 'item', label: '道具', rule: '可以放進背包的算道具' },
+    { id: 'item', label: '道具', rule: '可以放進背包的算道具（細分：養成素材、智樞、載道、其他素材、消耗品、任務、貴重物）' },
     { id: 'battle', label: '戰鬥', rule: '與戰鬥系統計算相關的算戰鬥' },
     { id: 'story', label: '劇情', rule: '只在劇情中使用的算劇情' },
     { id: 'adventure', label: '冒險', rule: '會在平時遊玩的時候（非戰鬥）使用的算冒險' },
     { id: 'general', label: '一般', rule: '其他分類到一般' }
+  ];
+  var ITEM_SUBCATS = [
+    { id: 'upgrade_material', label: '養成素材' },
+    { id: 'zhishu', label: '智樞' },
+    { id: 'zaidao', label: '載道' },
+    { id: 'other_material', label: '其他素材' },
+    { id: 'consumable', label: '消耗品' },
+    { id: 'mission', label: '任務' },
+    { id: 'valuable', label: '貴重物' }
   ];
   var LESSON_CATS = [
     { id: 'battle', label: '戰鬥' },
@@ -56,11 +65,13 @@
     adminKey: readStorage(ADMIN_KEY_STORAGE),
     tab: 'glossary',
     glossaryCategory: 'all',
+    glossarySubCategory: 'all',
     search: '',
     previewLang: 'zh',
     meta: { version: 1, updatedAt: '' },
     admin: null,
     mailConfigured: false,
+    mailMode: 'none',
     resetResult: null,
     glossary: [],
     glossaryUsage: {},
@@ -215,6 +226,14 @@
     return '';
   }
 
+  function itemSubcatLabel(id) {
+    if (!id) return '未細分';
+    for (var i = 0; i < ITEM_SUBCATS.length; i++) {
+      if (ITEM_SUBCATS[i].id === id) return ITEM_SUBCATS[i].label;
+    }
+    return id;
+  }
+
   function syncCategorySelect() {
     var sel = el('categoryFilterSelect');
     if (!sel) return;
@@ -300,9 +319,12 @@
     var sel = el('termInsertSelect');
     clearNode(sel);
     state.glossary.forEach(function (term) {
+      var prefix = term.category === 'item' && term.subCategory
+        ? '[' + categoryLabel(GLOSSARY_CATS, term.category) + '/' + itemSubcatLabel(term.subCategory) + '] '
+        : '[' + categoryLabel(GLOSSARY_CATS, term.category) + '] ';
       sel.appendChild(h('option', {
         value: term.key,
-        text: term.labels.zh + ' (' + term.key + ')'
+        text: prefix + term.labels.zh + ' (' + term.key + ')'
       }));
     });
     if (!state.glossary.length) {
@@ -317,6 +339,7 @@
         state.meta = data.meta || { version: 1, updatedAt: '' };
         state.admin = data.admin || null;
         state.mailConfigured = Boolean(data.mailConfigured);
+        state.mailMode = data.mailMode || (state.mailConfigured ? 'smtp' : 'none');
         state.glossary = Array.isArray(data.glossary) ? data.glossary : [];
         state.glossaryUsage = data.glossaryUsage || {};
         state.lessons = Array.isArray(data.lessons) ? data.lessons : [];
@@ -400,7 +423,9 @@
   function renderReset(mount) {
     var statusChip = h('span', {
       className: state.mailConfigured ? 'chip chip-on' : 'chip chip-warn',
-      text: state.mailConfigured ? '已啟用自動寄信' : '未設定 RESEND_API_KEY / MAIL_FROM'
+      text: state.mailConfigured
+        ? ('已啟用自動寄信（' + (state.mailMode === 'smtp' ? 'SMTP' : (state.mailMode === 'resend' ? 'Resend' : '已設定')) + '）')
+        : '未設定 SMTP / Resend 寄信參數'
     });
     var accountInput = h('input', {
       id: 'resetAccountInput',
@@ -501,6 +526,7 @@
     });
 
     var activeCat = state.glossaryCategory || 'all';
+    var activeSub = activeCat === 'item' ? (state.glossarySubCategory || 'all') : 'all';
     var pills = h('div', { className: 'filter-pills', role: 'group', 'aria-label': '引用名詞分類篩選' });
     var allCats = [{ id: 'all', label: '全部' }].concat(GLOSSARY_CATS);
     allCats.forEach(function (c) {
@@ -514,6 +540,7 @@
         text: c.label + ' (' + (catCounts[c.id] || 0) + ')',
         onClick: function () {
           state.glossaryCategory = c.id;
+          if (c.id !== 'item') state.glossarySubCategory = 'all';
           renderActiveTab();
         }
       }));
@@ -521,10 +548,19 @@
 
     var rows = state.glossary.filter(function (term) {
       if (activeCat !== 'all' && term.category !== activeCat) return false;
+      if (activeCat === 'item' && activeSub !== 'all') {
+        if (activeSub === '__none__') {
+          if (term.subCategory) return false;
+        } else if (term.subCategory !== activeSub) {
+          return false;
+        }
+      }
       return matchesSearch([
         term.key,
         term.category,
         categoryLabel(GLOSSARY_CATS, term.category),
+        term.subCategory || '',
+        term.category === 'item' ? itemSubcatLabel(term.subCategory) : '',
         term.labels.zh,
         term.labels.cn,
         term.labels.en,
@@ -533,7 +569,7 @@
       ].join(' '));
     });
 
-    var hasFilter = activeCat !== 'all' || state.search.trim() !== '';
+    var hasFilter = activeCat !== 'all' || activeSub !== 'all' || state.search.trim() !== '';
     var metaChildren = [
       h('span', { text: '顯示 ' + rows.length + ' / ' + state.glossary.length + ' 筆' })
     ];
@@ -544,6 +580,7 @@
         text: '清除篩選',
         onClick: function () {
           state.glossaryCategory = 'all';
+          state.glossarySubCategory = 'all';
           state.search = '';
           el('searchInput').value = '';
           renderActiveTab();
@@ -555,6 +592,41 @@
       pills,
       h('div', { className: 'filter-meta' }, metaChildren)
     ]));
+
+    if (activeCat === 'item') {
+      var itemRows = state.glossary.filter(function (t) { return t.category === 'item'; });
+      var subCounts = { all: itemRows.length, __none__: 0 };
+      ITEM_SUBCATS.forEach(function (sc) { subCounts[sc.id] = 0; });
+      itemRows.forEach(function (t) {
+        if (t.subCategory && Object.prototype.hasOwnProperty.call(subCounts, t.subCategory)) {
+          subCounts[t.subCategory] += 1;
+        } else {
+          subCounts.__none__ += 1;
+        }
+      });
+      var subPills = h('div', { className: 'subfilter-pills', role: 'group', 'aria-label': '道具細分篩選' });
+      var subOptions = [{ id: 'all', label: '全部道具' }].concat(ITEM_SUBCATS);
+      if (subCounts.__none__ > 0) subOptions.push({ id: '__none__', label: '未細分' });
+      subOptions.forEach(function (sc) {
+        var isSubActive = activeSub === sc.id;
+        var scClass = sc.id === 'all' ? '' : (sc.id === '__none__' ? ' subcat-none' : ' subcat-' + sc.id);
+        subPills.appendChild(h('button', {
+          type: 'button',
+          className: 'filter-pill' + scClass + (isSubActive ? ' active' : ''),
+          'data-subcat': sc.id,
+          'aria-pressed': isSubActive ? 'true' : 'false',
+          text: sc.label + ' (' + (subCounts[sc.id] || 0) + ')',
+          onClick: function () {
+            state.glossarySubCategory = sc.id;
+            renderActiveTab();
+          }
+        }));
+      });
+      mount.appendChild(h('div', { className: 'subfilter-bar' }, [
+        h('span', { className: 'subfilter-label', text: '道具細分' }),
+        subPills
+      ]));
+    }
 
     var rulesGrid = h('div', { className: 'rules-grid' });
     GLOSSARY_CATS.forEach(function (c) {
@@ -587,7 +659,14 @@
       var refs = state.glossaryUsage[term.key] || [];
       tbody.appendChild(h('tr', null, [
         h('td', { className: 'mono sticky-col', text: term.key }),
-        h('td', { className: 'nowrap' }, [h('span', { className: 'chip cat-' + term.category, text: categoryLabel(GLOSSARY_CATS, term.category) })]),
+        h('td', { className: 'nowrap' }, [
+          term.category === 'item' && term.subCategory
+            ? h('div', { className: 'cat-cell-stack' }, [
+                h('span', { className: 'chip cat-item', text: categoryLabel(GLOSSARY_CATS, term.category) }),
+                h('span', { className: 'chip subcat-' + term.subCategory, text: itemSubcatLabel(term.subCategory) })
+              ])
+            : h('span', { className: 'chip cat-' + term.category, text: categoryLabel(GLOSSARY_CATS, term.category) })
+        ]),
         h('td', { className: 'nowrap', text: term.labels.zh }),
         renderOptionalLangCell(term.labels.cn),
         renderOptionalLangCell(term.labels.en),
@@ -871,7 +950,12 @@
     var draft;
     if (entity === 'glossary') {
       var defaultCat = state.glossaryCategory && state.glossaryCategory !== 'all' ? state.glossaryCategory : 'battle';
-      draft = existing ? clone(existing) : { key: '', category: defaultCat, labels: emptyLoc(), note: '' };
+      var defaultSub = defaultCat === 'item' && state.glossarySubCategory && state.glossarySubCategory !== 'all' && state.glossarySubCategory !== '__none__'
+        ? state.glossarySubCategory
+        : (defaultCat === 'item' ? 'upgrade_material' : '');
+      draft = existing ? clone(existing) : { key: '', category: defaultCat, subCategory: defaultSub, labels: emptyLoc(), note: '' };
+      if (draft.category !== 'item') draft.subCategory = '';
+      else if (typeof draft.subCategory !== 'string') draft.subCategory = '';
     } else if (entity === 'lesson') {
       draft = existing ? clone(existing) : {
         id: '', category: 'battle', sortOrder: 100, enabled: true, title: emptyLoc(),
@@ -1015,6 +1099,16 @@
       var catRuleText = h('span', { text: categoryRule(d.category) });
       var catRuleHint = h('div', { className: 'cat-rule-hint' }, [catBadge, catRuleText]);
 
+      var subOptions = [{ id: '', label: '未細分' }].concat(ITEM_SUBCATS);
+      var subSelect = makeSelect(subOptions, d.subCategory || '', function (v) {
+        d.subCategory = v || '';
+      });
+      var subField = h('label', { className: 'field', hidden: d.category !== 'item' }, [
+        h('span', { className: 'field-label', text: '道具細分（7 類）' }),
+        subSelect,
+        h('span', { className: 'field-hint', text: '選擇道具在背包頁面所屬的細分分頁' })
+      ]);
+
       mount.appendChild(h('div', { className: 'grid-2' }, [
         h('label', { className: 'field' }, [
           h('span', { className: 'field-label', text: '名詞鍵值 key（系統生成）' }),
@@ -1025,6 +1119,13 @@
           h('span', { className: 'field-label', text: '分類 *' }),
           makeSelect(GLOSSARY_CATS, d.category, function (v) {
             d.category = v;
+            if (v !== 'item') {
+              d.subCategory = '';
+              subSelect.value = '';
+              subField.hidden = true;
+            } else {
+              subField.hidden = false;
+            }
             catBadge.className = 'chip cat-' + v;
             catBadge.textContent = categoryLabel(GLOSSARY_CATS, v);
             catRuleText.textContent = categoryRule(v);
@@ -1032,6 +1133,7 @@
           catRuleHint
         ])
       ]));
+      mount.appendChild(subField);
 
       var langWrap = h('div', { className: 'sub-card' }, [
         h('h4', { className: 'sub-card-title', text: '四種語言譯名（繁體中文必填，其他語系可稍後補齊）' })
@@ -1396,6 +1498,7 @@
     if (catSel) {
       catSel.addEventListener('change', function () {
         state.glossaryCategory = catSel.value || 'all';
+        if (state.glossaryCategory !== 'item') state.glossarySubCategory = 'all';
         renderActiveTab();
       });
     }

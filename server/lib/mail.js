@@ -1,9 +1,31 @@
+import nodemailer from 'nodemailer';
 import { HttpError } from './http.js';
 
 let customSender = null;
+let smtpTransportFactory = (options) => nodemailer.createTransport(options);
 
 export function __setMailSender(fn) {
   customSender = typeof fn === 'function' ? fn : null;
+}
+
+export function __setSmtpTransportFactory(fn) {
+  smtpTransportFactory = typeof fn === 'function'
+    ? fn
+    : (options) => nodemailer.createTransport(options);
+}
+
+function getSmtpConfig() {
+  const user = typeof process.env.SMTP_USER === 'string' ? process.env.SMTP_USER.trim() : '';
+  const pass = typeof process.env.SMTP_PASS === 'string' ? process.env.SMTP_PASS.replace(/\s+/g, '') : '';
+  const hostRaw = typeof process.env.SMTP_HOST === 'string' ? process.env.SMTP_HOST.trim() : '';
+  const host = hostRaw || (/@(?:gmail|googlemail)\.com$/i.test(user) ? 'smtp.gmail.com' : '');
+  const portRaw = Number(process.env.SMTP_PORT);
+  const port = Number.isInteger(portRaw) && portRaw > 0 ? portRaw : 465;
+  const secureRaw = typeof process.env.SMTP_SECURE === 'string' ? process.env.SMTP_SECURE.trim() : '';
+  const secure = secureRaw ? /^(1|true|yes)$/i.test(secureRaw) : port === 465;
+  const fromRaw = typeof process.env.MAIL_FROM === 'string' ? process.env.MAIL_FROM.trim() : '';
+  const from = fromRaw || (user ? `DM-2G <${user}>` : '');
+  return { host, port, secure, user, pass, from };
 }
 
 function getResendConfig() {
@@ -15,10 +37,17 @@ function getResendConfig() {
   return { apiKey, from };
 }
 
+export function getMailTransportMode() {
+  if (customSender) return 'custom';
+  const smtp = getSmtpConfig();
+  if (smtp.user && smtp.pass && smtp.host && smtp.from) return 'smtp';
+  const resend = getResendConfig();
+  if (resend.apiKey && resend.from) return 'resend';
+  return 'none';
+}
+
 export function isMailConfigured() {
-  if (customSender) return true;
-  const { apiKey, from } = getResendConfig();
-  return Boolean(apiKey && from);
+  return getMailTransportMode() !== 'none';
 }
 
 function escapeHtml(raw) {
@@ -33,6 +62,7 @@ function escapeHtml(raw) {
 export async function sendPasswordResetEmail({ to, username, code, expiresMinutes = 10 }) {
   const safeName = String(username || '').trim() || '玩家';
   const safeCode = String(code || '').trim();
+  const subject = 'DM-2G 密碼重設驗證碼';
   const text = [
     `您好 ${safeName}：`,
     '',
@@ -52,7 +82,35 @@ export async function sendPasswordResetEmail({ to, username, code, expiresMinute
   ].join('');
 
   if (customSender) {
-    return customSender({ to, username: safeName, code: safeCode, expiresMinutes, subject: 'DM-2G 密碼重設驗證碼', text, html });
+    return customSender({ to, username: safeName, code: safeCode, expiresMinutes, subject, text, html });
+  }
+
+  const smtp = getSmtpConfig();
+  if (smtp.user && smtp.pass && smtp.host && smtp.from) {
+    try {
+      const transport = smtpTransportFactory({
+        host: smtp.host,
+        port: smtp.port,
+        secure: smtp.secure,
+        auth: {
+          user: smtp.user,
+          pass: smtp.pass
+        },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000
+      });
+      await transport.sendMail({
+        from: smtp.from,
+        to,
+        subject,
+        text,
+        html
+      });
+      return { sent: true, mode: 'smtp' };
+    } catch {
+      throw new HttpError(502, 'MAIL_SEND_FAILED', '驗證碼郵件發送失敗，請稍後再試或聯繫管理員');
+    }
   }
 
   const { apiKey, from } = getResendConfig();
@@ -76,7 +134,7 @@ export async function sendPasswordResetEmail({ to, username, code, expiresMinute
       body: JSON.stringify({
         from,
         to: [to],
-        subject: 'DM-2G 密碼重設驗證碼',
+        subject,
         text,
         html
       })
@@ -88,5 +146,5 @@ export async function sendPasswordResetEmail({ to, username, code, expiresMinute
   if (!response.ok) {
     throw new HttpError(502, 'MAIL_SEND_FAILED', '驗證碼郵件發送失敗，請稍後再試或聯繫管理員');
   }
-  return { sent: true };
+  return { sent: true, mode: 'resend' };
 }

@@ -68,13 +68,22 @@ test('小程序離線備援與 db/006 最終精簡版逐欄一致，且所有引
   const sql = readFileSync(require.resolve('../db/006_cms_final_content.sql'), 'utf8');
   const raw = sql.match(/\$cms\$([\s\S]*?)\$cms\$/)[1];
   const final = JSON.parse(raw);
-  assert.deepEqual([final.glossary.length, final.lessons.length, final.drills.length], [12, 4, 1]);
+  assert.deepEqual([final.glossary.length, final.lessons.length, final.drills.length], [222, 4, 1]);
 
   const labels = Object.fromEntries(final.glossary.map(t =>
     [t.term_key, { zh: t.label_zh, cn: t.label_cn, en: t.label_en, pt: t.label_pt }]));
+  const metas = Object.fromEntries(final.glossary.map(t =>
+    [t.term_key, { category: t.category, subCategory: t.sub_category || '', note: t.note || '' }]));
   assert.deepEqual(glossary.DEFAULT_GLOSSARY, labels);
+  assert.deepEqual(glossary.DEFAULT_GLOSSARY_META, metas);
   assert.equal(labels.term_sys_001.cn, '智枢');
   assert.equal(labels.term_sys_004.cn, '讯息');
+  assert.equal(metas.item_213.subCategory, 'upgrade_material');
+  assert.equal(metas.item_400006.subCategory, 'consumable');
+  assert.equal(metas.item_140000.subCategory, 'mission');
+  assert.equal(metas.item_101.subCategory, 'valuable');
+  assert.equal(metas.item_89004.subCategory, 'zaidao');
+  assert.doesNotMatch(raw, /miHoYo|HoYoverse|米哈遊|米哈游|崩坏：星穹铁道|崩壞：星穹鐵道/);
   assert.deepEqual(content.lessonTemplates, final.lessons.map(l => (
     { id: l.id, category: l.category, sortOrder: l.sort_order, title: l.title, pages: l.pages })));
   assert.deepEqual(content.drillTemplates, final.drills.map(d => ({

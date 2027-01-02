@@ -3,9 +3,27 @@ import { HttpError } from './http.js';
 
 export const SUPPORTED_LANGS = Object.freeze(['zh', 'cn', 'en', 'pt']);
 export const GLOSSARY_CATEGORIES = Object.freeze(['battle', 'adventure', 'system', 'item', 'story', 'general']);
+export const ITEM_SUBCATEGORIES = Object.freeze([
+  'upgrade_material',
+  'zhishu',
+  'zaidao',
+  'other_material',
+  'consumable',
+  'mission',
+  'valuable'
+]);
+export const ITEM_SUBCATEGORY_LABELS = Object.freeze({
+  upgrade_material: '養成素材',
+  zhishu: '智樞',
+  zaidao: '載道',
+  other_material: '其他素材',
+  consumable: '消耗品',
+  mission: '任務',
+  valuable: '貴重物'
+});
 export const GLOSSARY_CATEGORY_RULES = Object.freeze({
   system: '各種按鈕點擊的名稱',
-  item: '可以放進背包的算道具',
+  item: '可以放進背包的算道具（細分：養成素材、智樞、載道、其他素材、消耗品、任務、貴重物）',
   battle: '與戰鬥系統計算相關的算戰鬥',
   story: '只在劇情中使用的算劇情',
   adventure: '會在平時遊玩的時候（非戰鬥）使用的算冒險',
@@ -57,9 +75,15 @@ export function buildGlossaryMap(rows = []) {
           en: String(row.label_en || ''),
           pt: String(row.label_pt || '')
         };
+    const category = GLOSSARY_CATEGORIES.includes(row.category) ? row.category : 'general';
+    const rawSub = typeof row.sub_category === 'string'
+      ? row.sub_category
+      : (typeof row.subCategory === 'string' ? row.subCategory : '');
+    const subCategory = category === 'item' && ITEM_SUBCATEGORIES.includes(rawSub) ? rawSub : '';
     map[key] = {
       key,
-      category: GLOSSARY_CATEGORIES.includes(row.category) ? row.category : 'general',
+      category,
+      subCategory,
       labels,
       note: typeof row.note === 'string' ? row.note : '',
       updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : (row.updatedAt || '')
@@ -141,7 +165,10 @@ export function extractTermRefs(value) {
 export const CLIENT_UI_TERM_REFS = Object.freeze([
   { id: 'game.mapTools.lesson', title: { zh: '遊戲主頁入口按鈕' }, text: '{{term:lesson_catalog}}' },
   { id: 'lesson.sections.catalog', title: { zh: '教學頁標題與分頁' }, text: '{{term:lesson_catalog}}' },
-  { id: 'lesson.sections.training', title: { zh: '教學頁分頁與徽章' }, text: '{{term:tactical_training}}' }
+  { id: 'lesson.sections.training', title: { zh: '教學頁分頁與徽章' }, text: '{{term:tactical_training}}' },
+  { id: 'bag.tabs.zhishu', title: { zh: '背包頁智樞分頁' }, text: '{{term:term_sys_001}}' },
+  { id: 'bag.currency.jade', title: { zh: '背包頁頂部貨幣（星瓊）' }, text: '{{term:item_1}}' },
+  { id: 'bag.currency.credit', title: { zh: '背包頁頂部貨幣（信用點）' }, text: '{{term:item_2}}' }
 ]);
 
 export function computeGlossaryUsage(glossaryRows = [], entities = {}) {
@@ -337,8 +364,22 @@ export function validateGlossaryInput(body, { allowMissingKey = false } = {}) {
   if (!labels.zh) {
     throw new HttpError(400, 'MISSING_TERM_ZH', '引用名詞的繁體中文（zh）為必填');
   }
+  const rawSub = typeof body.subCategory === 'string'
+    ? body.subCategory.trim()
+    : (typeof body.sub_category === 'string' ? body.sub_category.trim() : '');
+  let subCategory = '';
+  if (category !== 'item') {
+    if (rawSub) {
+      throw new HttpError(400, 'INVALID_SUB_CATEGORY', '僅道具分類可設定細分');
+    }
+  } else if (rawSub) {
+    if (!ITEM_SUBCATEGORIES.includes(rawSub)) {
+      throw new HttpError(400, 'INVALID_SUB_CATEGORY', '無效的道具細分');
+    }
+    subCategory = rawSub;
+  }
   const note = cleanSingleLine(body.note, 300);
-  return { key: rawKey, category, labels, note };
+  return { key: rawKey, category, subCategory, labels, note };
 }
 
 export function validateLessonInput(body) {
@@ -490,6 +531,7 @@ export function formatGlossaryRow(row) {
   return {
     key: row.term_key,
     category: row.category,
+    subCategory: row.category === 'item' ? (row.sub_category || '') : '',
     labels: {
       zh: row.label_zh,
       cn: row.label_cn,
@@ -597,6 +639,7 @@ export function formatPublicGameData({
   const glossaryMap = buildGlossaryMap(glossaryRows);
   const glossary = {};
   const glossaryFull = {};
+  const glossaryMeta = {};
   for (const [key, entry] of Object.entries(glossaryMap)) {
     const picked = entry.labels[targetLang];
     const fallback = entry.labels.zh;
@@ -604,6 +647,11 @@ export function formatPublicGameData({
       ? picked
       : ((typeof fallback === 'string' && fallback.trim()) ? fallback : key);
     glossaryFull[key] = entry.labels;
+    glossaryMeta[key] = {
+      category: entry.category,
+      subCategory: entry.subCategory || '',
+      note: entry.note || ''
+    };
   }
 
   const lessonTemplates = lessonRows.map(formatLessonRow);
@@ -669,6 +717,7 @@ export function formatPublicGameData({
     lang: targetLang,
     glossary,
     glossaryFull,
+    glossaryMeta,
     lessons,
     drills,
     banners,

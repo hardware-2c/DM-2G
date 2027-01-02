@@ -15,7 +15,7 @@ test('團隊換圖表涵蓋所有登入及遊戲圖示，檔名與實際 PNG 一
   assert.ok(existsSync(guide), '缺少圖示替換說明');
   const text = readFileSync(guide, 'utf8');
   const documented = Array.from(text.matchAll(/`([\w-]+\.png)`/g), m => m[1]);
-  const assets = ['icons', 'hud'].flatMap(dir => readdirSync(path.join(root, 'assets', dir)))
+  const assets = ['icons', 'hud', 'bag'].flatMap(dir => readdirSync(path.join(root, 'assets', dir)))
     .filter(file => file.endsWith('.png'));
   assert.deepEqual(new Set(documented), new Set(assets));
 });
@@ -39,7 +39,7 @@ function render(route, data) {
 
 test('所有頁面在根節點套用安全區，選單及設定叉不會另外覆蓋定位', needsWcc, () => {
   const safeStyle = '--pad-left:62px;--pad-right:62px;--pad-top:51px;--pad-bottom:21px;';
-  for (const name of ['login', 'main', 'game', 'lesson']) {
+  for (const name of ['login', 'main', 'game', 'lesson', 'bag']) {
     const nodes = render(name, { safeStyle, loggedIn: true, showEntry: true, showSettings: true });
     assert.equal(nodes[0].style, safeStyle, name);
     for (const { class: classes, style } of nodes) {
@@ -440,6 +440,32 @@ test('主介面依架構排列七個捷徑，另有地圖、隊列、狀態及�
     'slot1', 'slot2', 'slot3', 'slot4', 'summon', 'attack', 'sprint']) {
     assert.ok(keys.includes(key), key);
   }
+});
+
+test('背包捷徑開啟獨立頁，防連點，關閉返回原隊員位置；其他右上捷徑仍顯示尚未開放', needsWcc, t => {
+  const game = pageFor('game', t);
+  const requests = [];
+  const messages = [];
+  global.wx = { navigateTo: req => requests.push(req), showToast: o => messages.push(o.title) };
+  const shortcuts = render('game', game.data).filter(n => /\bshortcut\b/.test(n.class || ''));
+  function tap(key) {
+    const n = shortcuts.find(a => a['data-key'] === key);
+    game[n.catchtap]({ currentTarget: { dataset: { key, label: n['data-label'] } } });
+  }
+  game.setPosition({ x: 12, y: 34 });
+  tap('guide');
+  tap('bag');
+  tap('bag');
+  assert.deepEqual(requests.map(r => r.url), ['/pages/bag/bag']);
+  assert.deepEqual(messages, ['指南尚未開放']);
+  assert.ok(require('../miniprogram/app.json').pages.includes('pages/bag/bag'));
+  requests[0].fail();
+  tap('bag');
+  assert.equal(requests.length, 2);
+  game.onHide();
+  game.onShow();
+  assert.deepEqual(game.data.position, { x: 12, y: 34 });
+  game.onUnload();
 });
 
 test('搖桿與移動指針不使用容器 filter，避免真機拖動出現殘影與條紋', needsWcc, (t) => {

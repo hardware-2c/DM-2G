@@ -244,6 +244,7 @@ Page({
   onShow() {
     this._pageActive = true;
     this._openingLesson = false;
+    this._openingBag = false;
     watchSafeArea(this, () => stopStick(this));
     this.applyGameData();
     const session = auth.getStoredSession();
@@ -283,6 +284,20 @@ Page({
       fail: () => {
         this._openingLesson = false;
         wx.showToast({ title: '無法開啟教學，請重試', icon: 'none' });
+      }
+    });
+  },
+
+  onShortcutTap(event) {
+    if (event.currentTarget.dataset.key !== 'bag') return onPreviewTap(event);
+    if (this._openingBag) return;
+    this._openingBag = true;
+    stopStick(this);
+    wx.navigateTo({
+      url: '/pages/bag/bag',
+      fail: () => {
+        this._openingBag = false;
+        wx.showToast({ title: '無法開啟背包，請重試', icon: 'none' });
       }
     });
   },

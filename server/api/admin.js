@@ -8,9 +8,10 @@ import {
   hashResetCode,
   validateResetIdentifier
 } from '../lib/auth.js';
-import { isMailConfigured } from '../lib/mail.js';
+import { getMailTransportMode, isMailConfigured } from '../lib/mail.js';
 import {
   CLIENT_UI_TERM_REFS,
+  ITEM_SUBCATEGORIES,
   computeGlossaryUsage,
   formatAuditRow,
   formatBannerRow,
@@ -99,7 +100,7 @@ async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
 async function loadAllContent() {
   const [metaRows, glossaryRows, lessonRows, drillRows, bannerRows, eventRows, auditRows] = await Promise.all([
     query(`SELECT content_version, updated_at FROM public.cms_meta WHERE id = 1 LIMIT 1`),
-    query(`SELECT term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, term_key ASC`),
+    query(`SELECT term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at FROM public.glossary_terms ORDER BY category ASC, sub_category ASC, term_key ASC`),
     query(`SELECT id, category, sort_order, title, pages, enabled, updated_at FROM public.cms_lessons ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, category, sort_order, title, image, summary, mechanic, guides, rewards, note, enabled, updated_at FROM public.cms_drills ORDER BY sort_order ASC, id ASC`),
     query(`SELECT id, pool_type, title, description, image, featured_items, start_at, end_at, sort_order, enabled, updated_at FROM public.cms_banners ORDER BY sort_order ASC, id ASC`),
@@ -148,6 +149,8 @@ export default async function handler(req, res) {
         },
         requiresAccessKey: Boolean(process.env.ADMIN_ACCESS_KEY && process.env.ADMIN_ACCESS_KEY.trim()),
         mailConfigured: isMailConfigured(),
+        mailMode: getMailTransportMode(),
+        itemSubcategories: ITEM_SUBCATEGORIES,
         glossary: data.glossaryRows.map(formatGlossaryRow),
         glossaryUsage,
         lessons: data.lessonRows.map(formatLessonRow),
@@ -306,11 +309,11 @@ export default async function handler(req, res) {
           const candidate = generateTermKey(term.labels, existingKeys);
           existingKeys.add(candidate);
           const inserted = await query(
-            `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+            `INSERT INTO public.glossary_terms (term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
              ON CONFLICT (term_key) DO NOTHING
-             RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
-            [candidate, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+             RETURNING term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+            [candidate, term.category, term.subCategory, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
           );
           if (inserted.length) {
             savedRow = inserted[0];
@@ -323,10 +326,11 @@ export default async function handler(req, res) {
         }
       } else {
         const rows = await query(
-          `INSERT INTO public.glossary_terms (term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+          `INSERT INTO public.glossary_terms (term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_by, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
            ON CONFLICT (term_key) DO UPDATE SET
              category = EXCLUDED.category,
+             sub_category = EXCLUDED.sub_category,
              label_zh = EXCLUDED.label_zh,
              label_cn = EXCLUDED.label_cn,
              label_en = EXCLUDED.label_en,
@@ -334,8 +338,8 @@ export default async function handler(req, res) {
              note = EXCLUDED.note,
              updated_by = EXCLUDED.updated_by,
              updated_at = NOW()
-           RETURNING term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
-          [finalKey, term.category, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
+           RETURNING term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at`,
+          [finalKey, term.category, term.subCategory, term.labels.zh, term.labels.cn, term.labels.en, term.labels.pt, term.note, session.row.id]
         );
         savedRow = rows[0];
       }

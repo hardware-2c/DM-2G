@@ -77,6 +77,12 @@ function resolveSnapshot(payload, lang) {
         ? { ...payload.glossary }
         : glossary.DEFAULT_GLOSSARY);
 
+  const glossaryMeta = payload.glossaryMeta && typeof payload.glossaryMeta === 'object'
+    ? { ...payload.glossaryMeta }
+    : glossary.DEFAULT_GLOSSARY_META;
+
+  const isServerSynced = Boolean(payload.glossaryFull || payload.glossary);
+
   const templates = payload.templates && typeof payload.templates === 'object' ? payload.templates : null;
   const lessonTemplates = templates && Array.isArray(templates.lessons) ? templates.lessons : null;
   const drillTemplates = templates && Array.isArray(templates.drills) ? templates.drills : null;
@@ -156,6 +162,8 @@ function resolveSnapshot(payload, lang) {
     updatedAt: payload.updatedAt || '',
     lang: targetLang,
     glossaryFull: glossaryMap,
+    glossaryMeta,
+    isServerSynced,
     lessons,
     drills,
     banners,
@@ -178,6 +186,19 @@ function getGlossaryMap() {
     return { ...cachedPayload.glossary };
   }
   return glossary.DEFAULT_GLOSSARY;
+}
+
+function getGlossaryMeta() {
+  ensureLoaded();
+  if (cachedPayload && cachedPayload.glossaryMeta && typeof cachedPayload.glossaryMeta === 'object') {
+    return { ...cachedPayload.glossaryMeta };
+  }
+  return glossary.DEFAULT_GLOSSARY_META;
+}
+
+function isServerSynced() {
+  ensureLoaded();
+  return Boolean(cachedPayload && (cachedPayload.glossaryFull || cachedPayload.glossary));
 }
 
 function notify() {
@@ -350,6 +371,8 @@ module.exports = {
   getActiveLang,
   setActiveLang,
   getGlossaryMap,
+  getGlossaryMeta,
+  isServerSynced,
   getSnapshot,
   applyPayload,
   syncGameData,

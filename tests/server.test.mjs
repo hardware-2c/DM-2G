@@ -33,8 +33,15 @@ import accountHandler from '../server/api/account.js';
 import portalTicketHandler from '../server/api/portal-ticket.js';
 import gameDataHandler from '../server/api/game-data.js';
 import adminHandler from '../server/api/admin.js';
-import { __setMailSender } from '../server/lib/mail.js';
 import {
+  __setMailSender,
+  __setSmtpTransportFactory,
+  getMailTransportMode,
+  isMailConfigured,
+  sendPasswordResetEmail
+} from '../server/lib/mail.js';
+import {
+  ITEM_SUBCATEGORIES,
   buildGlossaryMap,
   computeGlossaryUsage,
   generateTermKey,
@@ -1086,16 +1093,23 @@ function createCmsFakeDb() {
     }
 
     // glossary
-    if (q.startsWith('SELECT term_key, category, label_zh')) {
+    if (q.startsWith('SELECT term_key, category,')) {
       return Array.from(glossary.values());
     }
     if (q.startsWith('SELECT term_key FROM public.glossary_terms')) {
       return Array.from(glossary.keys()).map(term_key => ({ term_key }));
     }
     if (q.startsWith('INSERT INTO public.glossary_terms')) {
-      const [term_key, category, label_zh, label_cn, label_en, label_pt, note] = params;
+      const hasSub = q.includes('sub_category');
+      const [term_key, category, subOrZh, a, b, c, d] = params;
+      const sub_category = hasSub ? subOrZh : '';
+      const label_zh = hasSub ? a : subOrZh;
+      const label_cn = hasSub ? b : a;
+      const label_en = hasSub ? c : b;
+      const label_pt = hasSub ? d : c;
+      const note = hasSub ? params[7] : d;
       if (q.includes('DO NOTHING') && glossary.has(term_key)) return [];
-      const row = { term_key, category, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
+      const row = { term_key, category, sub_category, label_zh, label_cn, label_en, label_pt, note, updated_at: new Date().toISOString() };
       glossary.set(term_key, row);
       return [row];
     }
@@ -1387,7 +1401,7 @@ test('不公開後台具 noindex、分類篩選與帳號中心未登入顯示登
   assert.match(adminJs, /儲存後由系統自動生成/);
   assert.deepEqual(GLOSSARY_CATEGORY_RULES, {
     system: '各種按鈕點擊的名稱',
-    item: '可以放進背包的算道具',
+    item: '可以放進背包的算道具（細分：養成素材、智樞、載道、其他素材、消耗品、任務、貴重物）',
     battle: '與戰鬥系統計算相關的算戰鬥',
     story: '只在劇情中使用的算劇情',
     adventure: '會在平時遊玩的時候（非戰鬥）使用的算冒險',
@@ -1839,4 +1853,121 @@ test('忘記密碼（管理員軌）：未登入 401、非管理員 403、不留
   const newBetaLogin = makeRes();
   await loginHandler({ method: 'POST', body: { account: 'BetaBot', password: 'NewBetaPass9!' } }, newBetaLogin);
   assert.equal(newBetaLogin.statusCode, 200);
+});
+
+test('mail.js 支援 B 方案 SMTP（含 Gmail 預設、應用程式密碼去空白與 Resend 向下相容）', async (t) => {
+  const keys = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM', 'RESEND_API_KEY', 'RESEND_FROM'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  t.after(() => {
+    __setMailSender(null);
+    __setSmtpTransportFactory(null);
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+  for (const k of keys) delete process.env[k];
+  __setMailSender(null);
+
+  assert.equal(getMailTransportMode(), 'none');
+  assert.equal(isMailConfigured(), false);
+
+  // Gmail App Password 自動推斷 smtp.gmail.com:465 secure=true 並移除密碼空白
+  process.env.SMTP_USER = 'tester@gmail.com';
+  process.env.SMTP_PASS = 'abcd efgh ijkl mnop';
+  assert.equal(getMailTransportMode(), 'smtp');
+  assert.equal(isMailConfigured(), true);
+
+  let capturedOpts = null;
+  let capturedMail = null;
+  __setSmtpTransportFactory((opts) => {
+    capturedOpts = opts;
+    return {
+      async sendMail(msg) {
+        capturedMail = msg;
+        return { messageId: 'fake-id' };
+      }
+    };
+  });
+  const sent = await sendPasswordResetEmail({ to: 'player@example.com', username: 'Hero', code: '123456' });
+  assert.deepEqual(sent, { sent: true, mode: 'smtp' });
+  assert.equal(capturedOpts.host, 'smtp.gmail.com');
+  assert.equal(capturedOpts.port, 465);
+  assert.equal(capturedOpts.secure, true);
+  assert.equal(capturedOpts.auth.pass, 'abcdefghijklmnop');
+  assert.match(capturedMail.from, /tester@gmail\.com/);
+  assert.equal(capturedMail.to, 'player@example.com');
+  assert.match(capturedMail.text, /123456/);
+
+  // 寄信失敗回傳 502 MAIL_SEND_FAILED
+  __setSmtpTransportFactory(() => ({ async sendMail() { throw new Error('SMTP auth failed'); } }));
+  await assert.rejects(
+    () => sendPasswordResetEmail({ to: 'player@example.com', username: 'Hero', code: '654321' }),
+    (err) => err && err.status === 502 && err.code === 'MAIL_SEND_FAILED'
+  );
+
+  // 未設 SMTP 時仍兼容既有 Resend 設定
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
+  process.env.RESEND_API_KEY = 're_test_key';
+  process.env.MAIL_FROM = 'noreply@example.com';
+  assert.equal(getMailTransportMode(), 'resend');
+  assert.equal(isMailConfigured(), true);
+});
+
+test('道具細分驗證、db/008 遷移檔結構與 /api/game-data glossaryMeta 同步正常', async (t) => {
+  assert.deepEqual(
+    Array.from(ITEM_SUBCATEGORIES),
+    ['upgrade_material', 'zhishu', 'zaidao', 'other_material', 'consumable', 'mission', 'valuable']
+  );
+
+  // 非 item 不可設定 subCategory
+  assert.throws(
+    () => validateGlossaryInput({ category: 'system', subCategory: 'consumable', labels: { zh: '按鈕' } }, { allowMissingKey: true }),
+    (err) => err && err.code === 'INVALID_SUB_CATEGORY'
+  );
+  // item 不可傳無效 subCategory
+  assert.throws(
+    () => validateGlossaryInput({ category: 'item', subCategory: 'pets', labels: { zh: '隨寵' } }, { allowMissingKey: true }),
+    (err) => err && err.code === 'INVALID_SUB_CATEGORY'
+  );
+  // item 合法 subCategory 正常通過
+  const okItem = validateGlossaryInput({ category: 'item', subCategory: 'zhishu', labels: { zh: '測試智樞' } }, { allowMissingKey: true });
+  assert.equal(okItem.subCategory, 'zhishu');
+
+  // db/008 遷移檔驗證：含 210 筆道具、維持 content_version = 1、無第三方品牌字樣
+  const mig8 = readFileSync(path.join(repoRoot, 'db/008_glossary_item_subcategories.sql'), 'utf8');
+  assert.match(mig8, /ADD COLUMN IF NOT EXISTS sub_category/);
+  assert.match(mig8, /chk_glossary_sub_category/);
+  assert.match(mig8, /content_version = 1/);
+  assert.doesNotMatch(mig8, /miHoYo|HoYoverse|米哈遊|崩坏：星穹铁道|崩壞：星穹鐵道/);
+  const itemsRaw = mig8.match(/\$items\$([\s\S]*?)\$items\$/)[1];
+  const parsedItems = JSON.parse(itemsRaw);
+  assert.equal(parsedItems.length, 210);
+
+  // /api/game-data 與 /api/admin 保留 subCategory 與 glossaryMeta
+  const db = createCmsFakeDb();
+  const prev = __setQueryExecutor(db.exec);
+  t.after(() => __setQueryExecutor(prev));
+  const admin = db.seedUser({ id: 'adm-sub', username: 'AdminSub', password: 'AdminPass1!', isAdmin: true });
+  const adminLogin = makeRes();
+  await loginHandler({ method: 'POST', body: { account: admin.username, password: 'AdminPass1!' } }, adminLogin);
+  const authHeaders = { authorization: `Bearer ${adminLogin.json.token}` };
+  const createRes = makeRes();
+  await adminHandler({
+    method: 'POST',
+    headers: authHeaders,
+    body: {
+      entity: 'glossary',
+      action: 'upsert',
+      data: { key: 'item_demo_cone', category: 'item', subCategory: 'zhishu', labels: { zh: '範例智樞' }, note: '測試' }
+    }
+  }, createRes);
+  assert.equal(createRes.statusCode, 200);
+  assert.equal(createRes.json.item.subCategory, 'zhishu');
+
+  const gd = makeRes();
+  await gameDataHandler({ method: 'GET', query: { lang: 'zh' } }, gd);
+  assert.equal(gd.statusCode, 200);
+  assert.deepEqual(gd.json.glossaryMeta.item_demo_cone, { category: 'item', subCategory: 'zhishu', note: '測試' });
 });
