@@ -69,7 +69,7 @@ async function requireAdmin(req, res) {
 async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
   let metaRows = await query(
     `UPDATE public.cms_meta
-     SET content_version = content_version + 1, updated_at = NOW(), updated_by = $1
+     SET content_version = 1, updated_at = NOW(), updated_by = $1
      WHERE id = 1
      RETURNING content_version, updated_at`,
     [actor.row.id]
@@ -77,9 +77,9 @@ async function bumpMetaAndAudit(actor, action, entityType, entityId, summary) {
   if (!metaRows.length) {
     metaRows = await query(
       `INSERT INTO public.cms_meta (id, content_version, updated_at, updated_by)
-       VALUES (1, 2, NOW(), $1)
+       VALUES (1, 1, NOW(), $1)
        ON CONFLICT (id) DO UPDATE
-       SET content_version = public.cms_meta.content_version + 1, updated_at = NOW(), updated_by = $1
+       SET content_version = 1, updated_at = NOW(), updated_by = $1
        RETURNING content_version, updated_at`,
       [actor.row.id]
     );

@@ -37,16 +37,16 @@
   - 查無帳號或未綁定信箱統一回傳 `200` 且不寄信、不洩漏帳號存在性；重設成功後原子消費驗證碼並撤銷該帳號全部既有 `sessions` 與 `portal_tickets`。
 - **管理員簽發一次性重設碼（`channel='admin'`）**：
   - 管理員可於 `/admin`「密碼重設」分頁（呼叫 `POST /api/admin` `{ entity: 'accountReset', action: 'issue', account }`）為未綁定信箱帳號或開發測試帳號簽發 8 碼一次性重設碼（`XXXX-XXXX`，15 分鐘有效）。
-  - 簽發操作不遞增 `cms_meta.content_version`，異動紀錄僅記摘要不含明碼重設碼；使用者於小程序登入面板或 `/account`「忘記密碼」輸入該重設碼與新密碼即可完成重設。
+  - 簽發操作不改變 `cms_meta.content_version`（永久維持 `1`），異動紀錄僅記摘要不含明碼重設碼；使用者於小程序登入面板或 `/account`「忘記密碼」輸入該重設碼與新密碼即可完成重設。
 - **端點數量**：沿用 `server/api/account.js` 與 `server/api/admin.js`，`server/api/*.js` 維持 **12/12**（Vercel Hobby 上限）。
 
 ## 不公開管理員後台與四語引用名詞同步（`server/public/admin.*`、`db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`）
 
 - 靜態頁面位於 `server/public/admin.html`、`admin.css`、`admin.js`，`server/vercel.json` 將 `/admin` 與 `/admin/*` 重寫至 `/admin.html`，並對 `/admin*`（含 `.js`/`.css`）與 `/api/admin` 加上 `X-Robots-Tag: noindex, nofollow, noarchive` 與 `Cache-Control: no-store`（`/account*` 靜態檔亦設 `Cache-Control: no-store`）；`server/public/robots.txt` 封鎖搜尋引擎爬取 `/admin`、`/admin.html` 與 `/api/admin`。帳號中心與小程序皆不放任何 `/admin` 連結。
-  - **側欄版本顯示**：固定顯示為 `v1.0`（內部 `cms_meta.content_version` 仍持續遞增，供同步與審計使用）。
+  - **側欄與資料庫版本**：側欄固定顯示 `v1.0`，且所有 Neon 分支的 `public.cms_meta.content_version` 永遠保持 `1`（`v1`）；每次後台編輯更新 `updated_at` 並寫入 `cms_audit_logs`，客戶端透過完整回應摘要即時同步。
   - **穩定分支 Preview 網址**：`https://dm-2g-git-develop-rimuru0417tempest-9362.vercel.app/admin`（與 `/account`），會自動追蹤最新 `develop` 部署，避免停留在舊版固定 deployment URL。
 - **管理員權限**：`public.users.is_admin` 預設 `FALSE`，可透過 `node server/scripts/set-admin.mjs <username> [--revoke]` 設定（已將既有帳號 `Rimuru` 設為 `is_admin = TRUE`）。若 Vercel 環境變數有設定 `ADMIN_ACCESS_KEY`，`/api/admin` 會額外以 `crypto.timingSafeEqual` 驗證 `X-Admin-Key`。
-- **遷移檔 `db/004_admin_cms.sql`、`db/005_cms_glossary_and_lessons.sql`、`db/006_cms_final_content.sql`**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（對齊後台 `content_version = 37`：12 組引用名詞、4 篇教學 `T001`–`T004`、1 個戰術訓練 `F001` 且 `rewards: []`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改），Neon `preview/develop`（`br-small-sound-br321lki`）已透過 MD5 驗證與 `preview/feat/miniprogram-login`（`br-late-cake-brcexaij`）及小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
+- **遷移檔與全量遷移原則（`db/004`–`db/007`）**：`004` 與 `005` 僅維護結構與約束（不內嵌舊種子，重跑不會復活已刪除項目）；`006` 封裝最終精簡版內容（12 組引用名詞、4 篇教學 `T001`–`T004`、1 個戰術訓練 `F001` 且 `rewards: []`、卡池與活動為空；若 `cms_audit_logs` 已有後台編修紀錄則整份略過，不覆寫人手修改）。資料庫遷移採**全量遷移原則**：每次結構或內容變動皆同步至全部活躍 Neon 分支（`main`、`preview/develop`、PR preview 分支、`vercel-dev` 與既有功能預覽分支），並以 MD5 驗證一致性與 `content_version = 1`，與小程序離線備援（`miniprogram/utils/glossary.js`、`miniprogram/pages/lesson/content.js`）逐欄一致。原暫存 `docs/DM-2G-教學填寫表.xlsx` 已匯入並刪除。
 - **引用名詞與規則**：新增引用名詞時**僅繁體中文（`zh`）必填**，`cn`、`en`、`pt` 皆為選填（留空在列表顯示「待補」且遊戲端自動回退顯示繁體中文）；**名詞鍵值 `key` 由系統自動生成**（有英文譯名轉小寫蛇形並自動避撞，無英文則產生 `term_<8hex>`），建立後唯讀不可修改。引用名詞頁面提供**頂部「分類篩選選單」＋彩色膠囊列雙重同步篩選**（顯示筆數、可搭配搜尋與清除篩選），並附可收合的 **6 條分類規則說明**與**分類專屬顏色**：
   - `system`（系統・藍）：各種按鈕點擊的名稱
   - `item`（道具・金橙）：可以放進背包的算道具

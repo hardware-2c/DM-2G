@@ -907,7 +907,7 @@
     el('editorTitle').textContent = (isNew ? '新增' : '編輯') + labels[entity];
     el('editorHint').textContent = entity === 'glossary'
       ? '繁體中文為必填，其餘三語可稍後補齊；名詞鍵值由系統自動生成，建立後不可修改'
-      : '使用 {{term:key}} 插入引用名詞，儲存後將遞增版本號並同步至遊戲';
+      : '使用 {{term:key}} 插入引用名詞，儲存後將即時同步至遊戲';
 
     renderEditorFields();
     renderEditorPreview();

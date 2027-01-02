@@ -1066,8 +1066,8 @@ function createCmsFakeDb() {
     if (q.startsWith('SELECT content_version, updated_at FROM public.cms_meta')) {
       return [{ ...meta }];
     }
-    if (q.startsWith('UPDATE public.cms_meta SET content_version = content_version + 1')) {
-      meta = { content_version: meta.content_version + 1, updated_at: new Date().toISOString() };
+    if (q.startsWith('UPDATE public.cms_meta SET content_version = 1') || q.startsWith('INSERT INTO public.cms_meta')) {
+      meta = { content_version: 1, updated_at: new Date().toISOString() };
       return [{ ...meta }];
     }
     if (q.startsWith('INSERT INTO public.cms_audit_logs')) {
@@ -1512,7 +1512,7 @@ test('/api/admin 的 glossaryUsage 與刪除保護納入遊戲介面（ui）引�
   assert.ok(delRes.json.references.some(r => r.type === 'ui'));
 });
 
-test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞增', async (t) => {
+test('管理後台側欄固定顯示 v1.0，Neon content_version 永久保持 1 且內容變更即時同步', async (t) => {
   const adminHtml = readFileSync(path.join(repoRoot, 'server/public/admin.html'), 'utf8');
   const adminJs = readFileSync(path.join(repoRoot, 'server/public/admin.js'), 'utf8');
   assert.match(adminHtml, /id="sidebarVersion"[^>]*>v1\.0<\/span>/);
@@ -1520,6 +1520,17 @@ test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞�
   assert.match(adminJs, /var ADMIN_APP_VERSION = 'v1\.0';/);
   assert.match(adminJs, /el\('sidebarVersion'\)\.textContent = ADMIN_APP_VERSION;/);
   assert.doesNotMatch(adminJs, /'版本 v'\s*\+/);
+
+  const mig6 = readFileSync(path.join(repoRoot, 'db/006_cms_final_content.sql'), 'utf8');
+  assert.match(mig6, /INSERT INTO public\.cms_meta \(id, content_version, updated_at\)\s*VALUES \(1, 1, NOW\(\)\)/);
+  assert.match(mig6, /content_version = 1,/);
+  assert.doesNotMatch(mig6, /cms_meta\.content_version,\s*37/);
+
+  const ciYml = readFileSync(path.join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+  assert.match(ciYml, /contents:\s*read/);
+  assert.match(ciYml, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(ciYml, /actions\/setup-node@[0-9a-f]{40}/);
+  assert.match(ciYml, /run:\s*node --test/);
 
   const db = createCmsFakeDb();
   db.seedUser({ id: 'u-admin', username: 'Rimuru', password: 'AdminPass123!', isAdmin: true });
@@ -1539,7 +1550,7 @@ test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞�
   const beforeRes = makeRes();
   await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, beforeRes);
   assert.equal(beforeRes.statusCode, 200);
-  const v0 = beforeRes.json.version;
+  assert.equal(beforeRes.json.version, 1);
 
   const upRes = makeRes();
   await adminHandler({
@@ -1551,7 +1562,8 @@ test('管理後台側欄顯示固定 v1.0，不影響內部 content_version 遞�
   const afterRes = makeRes();
   await gameDataHandler({ method: 'GET', url: '/api/game-data?lang=zh' }, afterRes);
   assert.equal(afterRes.statusCode, 200);
-  assert.equal(afterRes.json.version, v0 + 1);
+  assert.equal(afterRes.json.version, 1);
+  assert.equal(afterRes.json.glossary.version_check, '測試詞');
 });
 
 test('專有名詞已全面改名為引用名詞，且忘記密碼資料表與靜態頁就緒', () => {

@@ -1,4 +1,4 @@
--- DM-2G 後台內容最終精簡版：取自 Preview 後台 content_version 37（2027-01-01 定稿）。
+-- DM-2G 後台內容最終精簡版（全量遷移定稿，Neon 分支維持 content_version = 1）。
 -- develop／main 合入後沿用這份內容：名詞 12、教學 4、訓練 1，不在清單內的舊種子會移除。
 -- 只寫入從未在 /admin 編修過的資料庫；cms_audit_logs 一旦有紀錄就整份略過，不覆寫人手編修。可重複執行。
 
@@ -88,9 +88,9 @@ BEGIN
     updated_at = NOW();
 
   INSERT INTO public.cms_meta (id, content_version, updated_at)
-  VALUES (1, 37, NOW())
+  VALUES (1, 1, NOW())
   ON CONFLICT (id) DO UPDATE SET
-    content_version = GREATEST(public.cms_meta.content_version, 37),
+    content_version = 1,
     updated_at = NOW();
 END
 $migration$;
